@@ -200,6 +200,13 @@ function officeCards(items) {
         return '<div class="grade-card" onclick="' + item.click + '" style="border-top-color:#f97316;"><h3>' + officeEsc(item.title) + '</h3><p>' + officeEsc(item.text || '') + '</p><span class="card-action">Gir</span></div>';
     }).join('') + '</div>';
 }
+function officeMiniTable(rows) {
+    if (!rows || !rows.length) return '<p style="color:#fff;margin-top:12px;">Henüz kayıt yok.</p>';
+    var body = rows.map(function(row) {
+        return '<tr><td>' + officeEsc(row.name || '') + '</td><td>' + officeEsc(row.info || '') + '</td><td style="white-space:nowrap;">' + (row.actions || '') + '</td></tr>';
+    }).join('');
+    return '<div style="overflow-x:auto;background:#fff7ed;border-radius:12px;margin-top:14px;"><table class="data-table doc-table"><thead><tr><th>Ad</th><th>Bilgi</th><th>İşlem</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+}
 function officeStudents(grade, branch) {
     var bag = (typeof fenData !== 'undefined' && fenData[grade] && fenData[grade].branches) || {};
     var key = branch;
@@ -359,15 +366,19 @@ function parsePlanSheet(name, rows) {
 }
 function renderYearUpload() {
     var bag = officeBag();
-    var list = '<p style="color:#fff;margin-top:18px;">Henüz çerçeve yok.</p>';
+    var rows = [];
     if (bag.workbook) {
         var info = bag.framework || {};
-        list = '<div class="grade-cards-grid" style="margin-top:18px;"><div class="grade-card" style="cursor:default;"><button class="auth-btn" style="margin:0 0 8px;background:#b91c1c;" onclick="deleteYearFramework()">Sil</button><h3>Yüklü çerçeve</h3><p>' + officeEsc(info.name || 'Excel') + '</p><p>' + officeEsc(info.when || '') + '</p></div></div>';
+        rows.push({
+            name: info.name || 'Excel çerçeve',
+            info: info.when || '',
+            actions: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="deleteYearFramework()">Sil</button>'
+        });
     }
     officeShell('Çerçeve Yükle',
         '<p style="color:#fff;margin-bottom:10px;">Exceldeki her sayfa kendi sınıfına yazılır. 5. sayfa 5. sınıf, 3. sayfa 3. sınıf olur. Sınıf seçmene gerek yok.</p>' +
         '<input id="year-file" type="file" accept=".xlsx,.xls" class="auth-input">' +
-        '<button class="auth-btn" onclick="saveYearFile()">Kaydet</button>' + list,
+        '<button class="auth-btn" onclick="saveYearFile()">Kaydet</button>' + officeMiniTable(rows),
         '', 'year-upload');
 }
 function openYearUpload() { openEvrakScreen('year-upload'); }
@@ -411,6 +422,73 @@ function retitlePlan(text, grade, school, year) {
     next = next.replace(/\s*TASLAK\s+ÇERÇEVE\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
     return next;
 }
+function planSharedTexts(xml) {
+    var list = [];
+    var re = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+    var match;
+    while ((match = re.exec(xml))) {
+        var bits = [];
+        var textRe = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+        var text;
+        while ((text = textRe.exec(match[1]))) bits.push(text[1]);
+        list.push(bits.join(''));
+    }
+    return list;
+}
+function planCellText(cell, strings) {
+    var kind = (cell.match(/\bt="([^"]+)"/) || [])[1] || '';
+    if (kind === 'inlineStr' || cell.indexOf('<is>') >= 0) {
+        var bits = [];
+        var re = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+        var hit;
+        while ((hit = re.exec(cell))) bits.push(hit[1]);
+        return bits.join('');
+    }
+    var value = (cell.match(/<v>([\s\S]*?)<\/v>/) || [])[1] || '';
+    if (kind === 's') return strings[parseInt(value, 10)] || '';
+    return value;
+}
+function planIsSignText(text) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length > 80) return false;
+    if (/kazanım|hafta|ünite|konu|saat|açıklama|süreç/i.test(clean)) return false;
+    return /öğretmen|ogretmen|müdür|mudur|uygundur|imza|ad soyad/i.test(clean);
+}
+function planIsDateLine(text) {
+    return /^\d{1,2}\s*[./]\s*\d{1,2}\s*[./]\s*\d{2,4}$/.test(String(text || '').replace(/\s+/g, ' ').trim());
+}
+function planContentEnd(sheet, strings) {
+    var rows = [];
+    var re = /<row\b([^>]*)>([\s\S]*?)<\/row>/g;
+    var hit;
+    while ((hit = re.exec(sheet))) {
+        var num = parseInt((hit[1].match(/\br="(\d+)"/) || [])[1] || '0', 10);
+        if (!num || num > 400) continue;
+        var texts = [];
+        var cellRe = /<c\b[^>]*>[\s\S]*?<\/c>/g;
+        var cell;
+        while ((cell = cellRe.exec(hit[2]))) {
+            var text = planCellText(cell[0], strings).replace(/\s+/g, ' ').trim();
+            if (text) texts.push(text);
+        }
+        if (!texts.length) continue;
+        var blob = texts.join(' ');
+        rows.push({ n: num, sign: texts.every(planIsSignText) || planIsDateLine(blob) });
+    }
+    var last = 0;
+    var seenSign = false;
+    rows.forEach(function(row) {
+        if (last && row.n - last > 40) return;
+        if (row.sign) {
+            if (last) seenSign = true;
+            return;
+        }
+        if (seenSign && row.n - last < 18) return;
+        seenSign = false;
+        last = row.n;
+    });
+    return last;
+}
 function downloadPlanExcel(grade, principal, date) {
     var bag = officeBag();
     if (!bag.workbook) return alert('Çerçeve Excelini yeniden yükle.');
@@ -441,11 +519,25 @@ function downloadPlanExcel(grade, principal, date) {
         return next === text ? all : '<t' + attrs + '>' + xmlEsc(next) + '</t>';
     });
     var sheet = decode(files[sheetPath]);
-    var last = 0;
-    (sheet.match(/<row r="(\d+)"/g) || []).forEach(function(row) {
-        var n = parseInt(row.replace(/\D/g, ''), 10);
-        if (n > last) last = n;
-    });
+    var shared = planSharedTexts(strings);
+    var last = planContentEnd(sheet, shared);
+    if (last) {
+        sheet = sheet.replace(/<row\b[^>]*\br="(\d+)"[^>]*\/>/g, function(all, n) {
+            return parseInt(n, 10) > last ? '' : all;
+        });
+        sheet = sheet.replace(/<row\b[^>]*\br="(\d+)"[^>]*>[\s\S]*?<\/row>/g, function(all, n) {
+            return parseInt(n, 10) > last ? '' : all;
+        });
+        sheet = sheet.replace(/<mergeCell ref="[A-Z]+\d+:[A-Z]+\d+"\/>/g, function(all) {
+            var nums = all.match(/\d+/g) || [];
+            return nums.some(function(n) { return parseInt(n, 10) > last; }) ? '' : all;
+        });
+    } else {
+        (sheet.match(/<row r="(\d+)"/g) || []).forEach(function(row) {
+            var n = parseInt(row.replace(/\D/g, ''), 10);
+            if (n > last && n < 250) last = n;
+        });
+    }
     var lastCol = ((sheet.match(/<dimension ref="[A-Z]+\d+:([A-Z]+)\d+"/) || [])[1]) || 'N';
     var styles = decode(files['xl/styles.xml']);
     var styleCount = parseInt((styles.match(/<cellXfs count="(\d+)"/) || [])[1] || '0', 10);
@@ -476,23 +568,29 @@ function downloadPlanExcel(grade, principal, date) {
         return '<row r="' + r + '" ht="22" customHeight="1"><c r="A' + r + '" t="inlineStr" s="' + block.style + '"><is><t xml:space="preserve">' + xmlEsc(block.text) + '</t></is></c></row>';
     }).join('');
     var merges = blocks.map(function(_, i) { return 'A' + (start + i) + ':' + lastCol + (start + i); });
-    sheet = sheet.replace('</sheetData>', extra + '</sheetData>');
+    if (sheet.indexOf('</sheetData>') >= 0) sheet = sheet.replace('</sheetData>', extra + '</sheetData>');
+    else if (/<sheetData\b[^>]*\/>/.test(sheet)) sheet = sheet.replace(/<sheetData\b[^>]*\/>/, '<sheetData>' + extra + '</sheetData>');
+    else sheet = sheet.replace('</worksheet>', '<sheetData>' + extra + '</sheetData></worksheet>');
     sheet = sheet.replace(/<dimension ref="([A-Z]+\d+:[A-Z]+)(\d+)"/, function(all, head) {
         return '<dimension ref="' + head + (start + blocks.length - 1) + '"';
     });
     if (sheet.indexOf('<mergeCells') >= 0) {
-        sheet = sheet.replace(/<mergeCells count="(\d+)">/, function(_, n) {
-            return '<mergeCells count="' + (parseInt(n, 10) + merges.length) + '">';
-        });
         sheet = sheet.replace('</mergeCells>', merges.map(function(ref) { return '<mergeCell ref="' + ref + '"/>'; }).join('') + '</mergeCells>');
+        var mergeCount = (sheet.match(/<mergeCell\b/g) || []).length;
+        sheet = sheet.replace(/<mergeCells count="\d+"/, '<mergeCells count="' + mergeCount + '"');
     }
     var keepTag = tags[index] || '';
     wbXml = wbXml.replace(/<sheets>[\s\S]*?<\/sheets>/, '<sheets>' + keepTag + '</sheets>');
+    var signEnd = start + blocks.length - 1;
     wbXml = wbXml.replace(/<definedNames>[\s\S]*?<\/definedNames>/, function(block) {
         var names = block.match(/<definedName\b[^>]*>[\s\S]*?<\/definedName>/g) || [];
         var kept = names.filter(function(tag) {
             return (tag.match(/localSheetId="(\d+)"/) || [])[1] === String(index);
-        }).map(function(tag) { return tag.replace(/localSheetId="\d+"/, 'localSheetId="0"'); });
+        }).map(function(tag) {
+            tag = tag.replace(/localSheetId="\d+"/, 'localSheetId="0"');
+            if (/Print_Area/i.test(tag)) tag = tag.replace(/(\$[A-Z]+\$)(\d+)(\s*<\/definedName>)/, function(_, col) { return col + signEnd + '</definedName>'; });
+            return tag;
+        });
         return kept.length ? '<definedNames>' + kept.join('') + '</definedNames>' : '';
     });
     if (/activeTab="/.test(wbXml)) wbXml = wbXml.replace(/activeTab="\d+"/, 'activeTab="0"');
@@ -667,12 +765,15 @@ function renderZumreUpload() {
     var meta = officeBag().zumreTpl || {};
     Promise.all(zumreKinds().map(function(kind) {
         return officeFileGet('zumre-tpl-' + kind.id).then(function(buf) {
-            if (!buf) return '';
+            if (!buf) return null;
             var info = meta[kind.id] || {};
-            return '<div class="grade-card" style="cursor:default;"><button class="auth-btn" style="margin:0 0 8px;background:#b91c1c;" onclick="deleteZumreTemplate(\'' + kind.id + '\')">Sil</button><h3>' + officeEsc(kind.label) + '</h3><p>' + officeEsc(info.name || 'Word taslağı') + '</p><p>' + officeEsc(info.when || '') + '</p></div>';
+            return {
+                name: kind.label,
+                info: (info.name || 'Word taslağı') + (info.when ? ' · ' + info.when : ''),
+                actions: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="deleteZumreTemplate(\'' + kind.id + '\')">Sil</button>'
+            };
         });
-    })).then(function(cards) {
-        var list = cards.filter(Boolean).join('');
+    })).then(function(rows) {
         var prev = window._skipHistory;
         window._skipHistory = skip || prev;
         officeShell('Zümre Ekle',
@@ -680,7 +781,7 @@ function renderZumreUpload() {
             '<select id="zumre-up-kind" class="auth-input">' + zumreKindOptions() + '</select>' +
             '<input id="zumre-up-file" type="file" accept=".docx" class="auth-input">' +
             '<button class="auth-btn" onclick="saveZumreTemplate()">Kaydet</button>' +
-            (list ? '<div class="grade-cards-grid" style="margin-top:18px;">' + list + '</div>' : '<p style="color:#fff;margin-top:18px;">Henüz taslak yok.</p>'),
+            officeMiniTable(rows.filter(Boolean)),
             '', 'zumre-upload');
         window._skipHistory = prev;
     }).catch(function() { alert('Taslaklar okunamadı.'); });
@@ -1254,12 +1355,15 @@ function renderSokUpload() {
     var meta = officeBag().sokTpl || {};
     Promise.all(sokKinds().map(function(kind) {
         return officeFileGet('sok-tpl-' + kind.id).then(function(buf) {
-            if (!buf) return '';
+            if (!buf) return null;
             var info = meta[kind.id] || {};
-            return '<div class="grade-card" style="cursor:default;"><button class="auth-btn" style="margin:0 0 8px;background:#b91c1c;" onclick="deleteSokTemplate(\'' + kind.id + '\')">Sil</button><h3>' + officeEsc(kind.label) + '</h3><p>' + officeEsc(info.name || 'Word taslağı') + '</p><p>' + officeEsc(info.when || '') + '</p></div>';
+            return {
+                name: kind.label,
+                info: (info.name || 'Word taslağı') + (info.when ? ' · ' + info.when : ''),
+                actions: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="deleteSokTemplate(\'' + kind.id + '\')">Sil</button>'
+            };
         });
-    })).then(function(cards) {
-        var list = cards.filter(Boolean).join('');
+    })).then(function(rows) {
         var prev = window._skipHistory;
         window._skipHistory = skip || prev;
         officeShell('ŞÖK Ekle',
@@ -1267,7 +1371,7 @@ function renderSokUpload() {
             '<select id="sok-up-kind" class="auth-input">' + sokKindOptions() + '</select>' +
             '<input id="sok-up-file" type="file" accept=".docx" class="auth-input">' +
             '<button class="auth-btn" onclick="saveSokTemplate()">Kaydet</button>' +
-            (list ? '<div class="grade-cards-grid" style="margin-top:18px;">' + list + '</div>' : '<p style="color:#fff;margin-top:18px;">Henüz taslak yok.</p>'),
+            officeMiniTable(rows.filter(Boolean)),
             '', 'sok-upload');
         window._skipHistory = prev;
     }).catch(function() { alert('Taslaklar okunamadı.'); });
@@ -1761,23 +1865,31 @@ function openRehberPlanUpload() {
     var skip = window._skipHistory;
     var plans = officeBag().rehberPlans || {};
     var counselors = officeBag().counselors || [];
-    var cards = ['5', '6', '7', '8'].map(function(grade) {
+    var planRows = ['5', '6', '7', '8'].map(function(grade) {
         var info = plans[grade];
-        if (!info) return '';
-        return '<div class="grade-card" style="cursor:default;"><button class="auth-btn" style="margin:0 0 8px;background:#b91c1c;" onclick="deleteRehberPlan(\'' + grade + '\')">Sil</button><h3>' + grade + '. sınıf</h3><p>' + officeEsc(info.name || 'Word') + '</p><p>' + officeEsc(info.when || '') + '</p></div>';
-    }).join('');
+        if (!info) return null;
+        return {
+            name: grade + '. sınıf',
+            info: (info.name || 'Word') + (info.when ? ' · ' + info.when : ''),
+            actions: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="deleteRehberPlan(\'' + grade + '\')">Sil</button>'
+        };
+    }).filter(Boolean);
     var people = counselors.map(function(name, index) {
-        return '<div class="grade-card" style="cursor:default;"><button class="auth-btn" style="margin:0 0 8px;background:#b91c1c;" onclick="deleteRehberCounselor(' + index + ')">Sil</button><h3>' + officeEsc(name) + '</h3><p>Okul rehber öğretmeni</p></div>';
-    }).join('');
+        return {
+            name: name,
+            info: 'Okul rehber öğretmeni',
+            actions: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="deleteRehberCounselor(' + index + ')">Sil</button>'
+        };
+    });
     officeShell('Yıllık plan ekle',
         '<p style="color:#fff;">Sınıfı seçip o sınıfın yıllık rehberlik planını yükle. Varsa okul rehber öğretmenini de kaydet.</p>' +
         '<select id="rehber-up-grade" class="auth-input">' + rehberGradeOptions() + '</select>' +
         '<input id="rehber-up-file" type="file" accept=".docx" class="auth-input">' +
         '<button class="auth-btn" onclick="saveRehberPlan()">Yükle</button>' +
-        (cards ? '<div class="grade-cards-grid">' + cards + '</div>' : '<p style="color:#fff;">Henüz yıllık plan yok.</p>') +
+        officeMiniTable(planRows) +
         '<input id="rehber-counselor" class="auth-input" placeholder="Okul rehber öğretmeni ad soyad">' +
         '<button class="auth-btn" onclick="saveRehberCounselor()">Rehber öğretmeni kaydet</button>' +
-        (people ? '<div class="grade-cards-grid">' + people + '</div>' : ''),
+        officeMiniTable(people),
         '', 'rehber-yillik-up');
     if (skip) window._skipHistory = false;
 }
@@ -1850,11 +1962,15 @@ function openRehberMonthHome() {
 function openRehberMonthUpload() {
     var skip = window._skipHistory;
     var info = officeBag().rehberMonthTpl;
-    var card = info ? '<div class="grade-card" style="cursor:default;"><button class="auth-btn" style="margin:0 0 8px;background:#b91c1c;" onclick="deleteRehberMonthTpl()">Sil</button><h3>Aylık taslak</h3><p>' + officeEsc(info.name || 'Word') + '</p><p>' + officeEsc(info.when || '') + '</p></div>' : '<p style="color:#fff;">Henüz taslak yok.</p>';
+    var rows = info ? [{
+        name: info.name || 'Aylık taslak',
+        info: info.when || '',
+        actions: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="deleteRehberMonthTpl()">Sil</button>'
+    }] : [];
     officeShell('Aylık taslak',
         '<p style="color:#fff;">Boş aylık rehberlik raporunu bir kez yükle. Her ay bu taslağın üzerine yazılır.</p>' +
         '<input id="rehber-month-file" type="file" accept=".docx" class="auth-input">' +
-        '<button class="auth-btn" onclick="saveRehberMonthTpl()">Yükle</button>' + card,
+        '<button class="auth-btn" onclick="saveRehberMonthTpl()">Yükle</button>' + officeMiniTable(rows),
         '', 'rehber-month-up');
     if (skip) window._skipHistory = false;
 }
@@ -2053,17 +2169,52 @@ function rehberSetLines(cell, lines) {
 function rehberCellText(cell) {
     return Array.prototype.map.call(cell.getElementsByTagName('w:t'), function(node) { return node.textContent || ''; }).join('').replace(/\s+/g, ' ').trim();
 }
+function officeContentWidth(doc) {
+    var width = 9000;
+    try {
+        var sects = doc.getElementsByTagName('w:sectPr');
+        var sect = sects.length ? sects[sects.length - 1] : null;
+        if (!sect) return width;
+        var pg = sect.getElementsByTagName('w:pgSz')[0];
+        var mar = sect.getElementsByTagName('w:pgMar')[0];
+        function attr(el, name) {
+            if (!el) return '';
+            return el.getAttribute('w:' + name) || el.getAttribute(name) || '';
+        }
+        var page = parseInt(attr(pg, 'w') || '11906', 10);
+        var left = parseInt(attr(mar, 'left') || '1134', 10);
+        var right = parseInt(attr(mar, 'right') || '1134', 10);
+        var inner = page - left - right - 60;
+        if (inner > 5000 && inner < 14000) width = inner;
+    } catch (err) {}
+    return width;
+}
+function officeColWidths(total, count) {
+    var each = Math.floor(total / count);
+    var widths = [];
+    for (var i = 0; i < count; i++) widths.push(i === count - 1 ? total - each * (count - 1) : each);
+    return widths;
+}
 function officeSignTable(doc, columns) {
     var ns = (doc.documentElement && doc.documentElement.namespaceURI) || 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
     function node(name) { return doc.createElementNS(ns, name); }
     var table = node('w:tbl');
     var props = node('w:tblPr');
+    var total = officeContentWidth(doc);
+    var widths = officeColWidths(total, columns.length || 1);
     var width = node('w:tblW');
-    width.setAttribute('w:w', '5000');
-    width.setAttribute('w:type', 'pct');
+    width.setAttribute('w:w', String(total));
+    width.setAttribute('w:type', 'dxa');
+    var indent = node('w:tblInd');
+    indent.setAttribute('w:w', '0');
+    indent.setAttribute('w:type', 'dxa');
+    var layout = node('w:tblLayout');
+    layout.setAttribute('w:type', 'fixed');
     var align = node('w:jc');
     align.setAttribute('w:val', 'center');
     props.appendChild(width);
+    props.appendChild(indent);
+    props.appendChild(layout);
     props.appendChild(align);
     var borders = node('w:tblBorders');
     ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].forEach(function(edge) {
@@ -2074,9 +2225,9 @@ function officeSignTable(doc, columns) {
     props.appendChild(borders);
     table.appendChild(props);
     var grid = node('w:tblGrid');
-    columns.forEach(function() {
+    columns.forEach(function(_, index) {
         var col = node('w:gridCol');
-        col.setAttribute('w:w', String(Math.max(1400, Math.floor(9360 / columns.length))));
+        col.setAttribute('w:w', String(widths[index]));
         grid.appendChild(col);
     });
     table.appendChild(grid);
@@ -2085,11 +2236,11 @@ function officeSignTable(doc, columns) {
         var trPr = node('w:trPr');
         trPr.appendChild(node('w:cantSplit'));
         line.appendChild(trPr);
-        columns.forEach(function(column) {
+        columns.forEach(function(column, index) {
             var cell = node('w:tc');
             var cellProps = node('w:tcPr');
             var cellWidth = node('w:tcW');
-            cellWidth.setAttribute('w:w', String(Math.max(1400, Math.floor(9360 / columns.length))));
+            cellWidth.setAttribute('w:w', String(widths[index]));
             cellWidth.setAttribute('w:type', 'dxa');
             cellProps.appendChild(cellWidth);
             cell.appendChild(cellProps);
@@ -2561,20 +2712,20 @@ function openRehberVote() {
                 if (used[value] && value !== row.who) return '';
                 return '<option value="' + officeEsc(value) + '"' + (value === row.who ? ' selected' : '') + '>' + officeEsc(student.no + ' ' + student.name) + '</option>';
             }).join('');
-            return '<div style="display:flex;gap:8px;align-items:center;">' +
-                '<select class="vote-who-' + key + ' auth-input" style="flex:1;" onchange="voteCapture();openRehberVote()">' + options + '</select>' +
-                '<input class="vote-oy-' + key + ' auth-input" type="number" min="0" value="' + officeEsc(row.vote) + '" placeholder="Oy" style="width:90px;" onchange="voteCapture()">' +
-                '<button class="auth-btn doc-mini" style="background:#b91c1c;margin:0;" onclick="voteDrop(\'' + key + '\',' + index + ')">Sil</button></div>';
+            return '<div style="display:flex;gap:4px;align-items:center;margin-bottom:6px;flex-wrap:nowrap;">' +
+                '<select class="vote-who-' + key + ' auth-input" style="flex:1;min-width:0;margin:0;padding:6px;" onchange="voteCapture();openRehberVote()">' + options + '</select>' +
+                '<input class="vote-oy-' + key + ' auth-input" type="number" min="0" value="' + officeEsc(row.vote) + '" placeholder="Oy" style="width:52px;margin:0;padding:6px;" onchange="voteCapture()">' +
+                '<button class="auth-btn doc-mini" style="background:#b91c1c;margin:0;padding:6px 8px;" onclick="voteDrop(\'' + key + '\',' + index + ')">Sil</button>' +
+                '<button class="auth-btn doc-mini" style="margin:0;padding:6px 8px;" onclick="voteAdd(\'' + key + '\')">Ekle</button></div>';
         }).join('');
-        return '<div style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;"><h3 style="margin:0 0 8px;">' + title + '</h3>' + lines +
-            '<button class="auth-btn doc-mini" style="margin-top:8px;" onclick="voteAdd(\'' + key + '\')">Öğrenci ekle</button></div>';
+        return '<div style="background:#fff;color:#111;border-radius:12px;padding:8px;"><h3 style="margin:0 0 8px;font-size:14px;">' + title + '</h3>' + lines + '</div>';
     }
     officeShell('Seçim tutanağı',
         '<p style="color:#fff;">Sınıf ve şubeyi seç. Başkan, yardımcı ve temsilci için öğrenci seçip oyunu yaz. Aynı öğrenci iki yerde seçilmez.</p>' +
         '<select id="vote-grade" class="auth-input" onchange="voteCapture();window._voteForm.grade=this.value;openRehberVote()">' + rehberGradeOptions() + '</select>' +
         '<select id="vote-branch" class="auth-input" onchange="voteCapture();openRehberVote()"></select>' +
         '<input id="vote-date" type="date" class="auth-input" value="' + officeEsc(form.date || '') + '">' +
-        '<div id="vote-blocks"></div>' +
+        '<div style="overflow-x:auto;"><div id="vote-blocks" style="display:grid;grid-template-columns:repeat(3,minmax(250px,1fr));gap:8px;"></div></div>' +
         '<button class="auth-btn" onclick="saveVote()">Oluştur ve Word indir</button>' +
         (rehberSavedHtml('secim') || '<p style="color:#fff;">Henüz kayıtlı tutanak yok.</p>'),
         '', 'rehber-vote');
@@ -2690,9 +2841,9 @@ function dutyYearOptions() {
     var year = typeof currentPortalYear === 'function' ? (currentPortalYear() || '') : '';
     var start = parseInt(year, 10) || new Date().getFullYear();
     var html = '';
-    for (var y = start - 1; y <= start + 8; y++) {
+    for (var y = start - 1; y <= start + 40; y++) {
         var label = y + '-' + (y + 1);
-        html += '<option' + (label === year ? ' selected' : '') + '>' + label + '</option>';
+        html += '<option value="' + label + '"' + (label === year ? ' selected' : '') + '>' + label + '</option>';
     }
     return html;
 }
@@ -2738,7 +2889,7 @@ function openRehberDuty() {
     var form = window._dutyForm || {};
     var year = form.year || (typeof currentPortalYear === 'function' ? currentPortalYear() : '') || '';
     officeShell('Nöbet listesi',
-        '<p style="color:#fff;">Ayı seç. Kayıtlı bir önceki ayın bittiği öğrenciden devam eder. Liste bitince başa döner. Tatil gününe öğrenci yazılmaz. Yıllar, kaydettiğin eğitim yılına göre uzar. Yeni yıl yazınca listede o da çıkar; öğretmeni silmene gerek yok.</p>' +
+        '<p style="color:#fff;">Ayı seç. Kayıtlı bir önceki ayın bittiği öğrenciden devam eder. Liste bitince başa döner. Tatil gününe öğrenci yazılmaz.</p>' +
         '<select id="duty-year" class="auth-input" onchange="dutyCapture();openRehberDuty()">' + dutyYearOptions() + '</select>' +
         '<select id="duty-month" class="auth-input" onchange="dutyCapture();openRehberDuty()">' + dutyMonths().map(function(item) {
             return '<option value="' + item.n + '">' + item.name + '</option>';
@@ -2747,10 +2898,10 @@ function openRehberDuty() {
         '<select id="duty-branch" class="auth-input" onchange="dutyCapture();openRehberDuty()"></select>' +
         '<div id="duty-preview" style="color:#fff;margin:8px 0;"></div>' +
         '<div style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;">' +
-        '<h3 style="margin:0 0 8px;">Resmi tatil</h3>' +
-        '<input id="duty-hdate" type="date" class="auth-input">' +
-        '<input id="duty-hname" class="auth-input" placeholder="Örn. Cumhuriyet Bayramı">' +
-        '<button class="auth-btn doc-mini" onclick="saveDutyHoliday()">Tatili kaydet</button>' +
+        '<h3 style="margin:0 0 8px;">Bu ayın resmi tatilleri</h3>' +
+        '<p style="margin:0 0 8px;font-size:13px;">Her satıra bir tatil yaz. Örnek: 29 Cumhuriyet Bayramı</p>' +
+        '<textarea id="duty-hbulk" class="auth-input" style="height:110px;" placeholder="29 Cumhuriyet Bayramı"></textarea>' +
+        '<button class="auth-btn doc-mini" onclick="saveDutyHoliday()">Bu ayı kaydet</button>' +
         '<div id="duty-holidays"></div></div>' +
         '<button class="auth-btn" onclick="saveDuty()">Oluştur ve Word indir</button>' +
         '<div id="duty-saved"></div>',
@@ -2765,11 +2916,14 @@ function openRehberDuty() {
     var branchEl = document.getElementById('duty-branch');
     if (branchEl && form.branch) branchEl.value = form.branch;
     var pickedYear = yearEl.value;
-    var holidays = (officeBag().dutyHolidays || []).filter(function(item) { return item.year === pickedYear; });
-    document.getElementById('duty-holidays').innerHTML = holidays.length ? holidays.sort(function(a, b) { return a.date < b.date ? -1 : 1; }).map(function(item) {
-        var shown = item.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1');
-        return '<p style="margin:8px 0;">' + officeEsc(shown + ' ' + (item.name || '')) + ' <button class="auth-btn doc-mini" style="background:#b91c1c;margin:0;" onclick="deleteDutyHoliday(\'' + item.id + '\')">Sil</button></p>';
-    }).join('') : '<p>Bu yıl kayıtlı tatil yok.</p>';
+    var monthNo = parseInt(monthEl.value, 10);
+    var holidays = (officeBag().dutyHolidays || []).filter(function(item) {
+        return item.year === pickedYear && parseInt(String(item.date || '').slice(5, 7), 10) === monthNo;
+    });
+    document.getElementById('duty-hbulk').value = holidays.sort(function(a, b) { return a.date < b.date ? -1 : 1; }).map(function(item) {
+        return parseInt(String(item.date).slice(8, 10), 10) + ' ' + (item.name || 'Resmi tatil');
+    }).join('\n');
+    document.getElementById('duty-holidays').innerHTML = holidays.length ? '<p style="margin:8px 0 0;">' + holidays.length + ' tatil kayıtlı.</p>' : '<p style="margin:8px 0 0;">Bu ay kayıtlı tatil yok.</p>';
     var students = officeStudents(gradeEl.value, branchEl.value);
     var start = dutyStartIndex(pickedYear, gradeEl.value, branchEl.value, monthEl.value);
     var starter = students.length ? students[start % students.length] : null;
@@ -2781,12 +2935,31 @@ function openRehberDuty() {
 }
 function saveDutyHoliday() {
     dutyCapture();
-    var date = document.getElementById('duty-hdate').value;
-    var name = (document.getElementById('duty-hname').value || '').trim() || 'Resmi tatil';
-    if (!date) return alert('Tatil tarihini seç.');
+    var year = window._dutyForm.year;
+    var month = parseInt(window._dutyForm.month, 10);
+    var start = parseInt(year, 10) || new Date().getFullYear();
+    var fresh = [];
+    String(document.getElementById('duty-hbulk').value || '').split(/\n/).forEach(function(line, index) {
+        line = line.trim();
+        if (!line) return;
+        var hit = line.match(/^(\d{1,2})(?:[./](\d{1,2}))?\s+(.+)$/);
+        if (!hit) return;
+        var day = parseInt(hit[1], 10);
+        var useMonth = hit[2] ? parseInt(hit[2], 10) : month;
+        if (!day || day > 31 || !useMonth || useMonth > 12) return;
+        var isoYear = useMonth >= 9 ? start : start + 1;
+        fresh.push({
+            id: 'h' + Date.now().toString(36) + index,
+            year: year,
+            date: isoYear + '-' + String(useMonth).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
+            name: hit[3].trim() || 'Resmi tatil'
+        });
+    });
     var bag = officeBag();
-    bag.dutyHolidays = bag.dutyHolidays || [];
-    bag.dutyHolidays.push({ id: 'h' + Date.now(), year: window._dutyForm.year, date: date, name: name });
+    bag.dutyHolidays = (bag.dutyHolidays || []).filter(function(item) {
+        if (item.year !== year) return true;
+        return parseInt(String(item.date || '').slice(5, 7), 10) !== month;
+    }).concat(fresh);
     officeWrite(bag);
     window._skipHistory = true;
     openRehberDuty();
@@ -2904,11 +3077,15 @@ function openKulup() {
 function openKulupUpload() {
     var bag = officeBag();
     var saved = bag.kulupTpl || {};
-    var cards = kulupTypes().map(function(item) {
+    var rows = kulupTypes().map(function(item) {
         var info = saved[item.id];
-        if (!info) return '';
-        return '<div class="grade-card" style="cursor:default;"><button class="auth-btn" style="margin:0 0 8px;background:#b91c1c;" onclick="deleteKulupTpl(\'' + item.id + '\')">Sil</button><h3>' + officeEsc(item.name) + '</h3><p>' + officeEsc(info.name || 'Word') + '</p><p>' + officeEsc(info.when || '') + '</p></div>';
-    }).join('');
+        if (!info) return null;
+        return {
+            name: item.name,
+            info: (info.name || 'Word') + (info.when ? ' · ' + info.when : ''),
+            actions: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="deleteKulupTpl(\'' + item.id + '\')">Sil</button>'
+        };
+    }).filter(Boolean);
     officeShell('Kulüp taslağı ekle',
         '<p style="color:#fff;">Türü seçip Word taslağını yükle. Aynı tür yeniden yüklenirse eskisinin yerine geçer.</p>' +
         '<select id="kulup-up-type" class="auth-input">' + kulupTypes().map(function(item) {
@@ -2916,7 +3093,7 @@ function openKulupUpload() {
         }).join('') + '</select>' +
         '<input id="kulup-up-file" type="file" accept=".docx" class="auth-input">' +
         '<button class="auth-btn" onclick="saveKulupTpl()">Yükle</button>' +
-        (cards ? '<div class="grade-cards-grid">' + cards + '</div>' : '<p style="color:#fff;">Henüz taslak yok.</p>'),
+        officeMiniTable(rows),
         '', 'kulup-up');
 }
 function saveKulupTpl() {
@@ -2982,8 +3159,9 @@ function openKulupBuild() {
     var grade = window._kulupGrade || '5';
     var students = [];
     var memberHtml = members.map(function(item, index) {
-        return '<p style="margin:6px 0;">' + officeEsc(item.grade + '/' + item.branch + ' ' + item.no + ' ' + item.name) +
-            ' <button class="auth-btn" style="background:#b91c1c;margin:0;" onclick="deleteKulupMember(' + index + ')">Sil</button></p>';
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0;">' +
+            '<span>' + officeEsc(item.grade + '/' + item.branch + ' ' + item.no + ' ' + item.name) + '</span>' +
+            '<button class="auth-btn doc-mini" style="background:#b91c1c;margin:0;padding:4px 8px;font-size:12px;" onclick="deleteKulupMember(' + index + ')">Sil</button></div>';
     }).join('') || '<p>Henüz üye yok.</p>';
     var roleHtml = '';
     if (type === 'yonetmelik') {
@@ -2991,25 +3169,31 @@ function openKulupBuild() {
             var value = [item.grade, item.branch, item.no, item.name].join('\t');
             return '<option value="' + officeEsc(value) + '">' + officeEsc(item.no + ' ' + item.name) + '</option>';
         }).join('');
-        roleHtml = '<div style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;"><h3 style="margin:0 0 8px;">Görevler</h3>' +
+        roleHtml = '<details id="kulup-roles" ' + (window._kulupRolesOpen ? 'open' : '') + ' ontoggle="window._kulupRolesOpen=this.open" style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;"><summary style="cursor:pointer;font-weight:700;">Görevler</summary>' +
             kulupRoles().map(function(role) {
                 var current = roles[role[0]] || '';
                 var opts = options.replace('value="' + officeEsc(current) + '"', 'value="' + officeEsc(current) + '" selected');
                 return '<label>' + role[1] + '</label><select data-role="' + role[0] + '" class="auth-input">' + opts + '</select>';
-            }).join('') + '</div>';
+            }).join('') +
+            '<button class="auth-btn" type="button" onclick="saveKulupRoles()">Görevleri kaydet</button></details>';
     }
     var monthHtml = (type === 'aylik')
         ? '<select id="kulup-month" class="auth-input">' + dutyMonths().map(function(item) {
             return '<option value="' + item.name + '"' + (window._kulupMonth === item.name ? ' selected' : '') + '>' + item.name + '</option>';
         }).join('') + '</select>'
         : '<input id="kulup-month" type="hidden" value="">';
-    var memberBox = type === 'yonetmelik'
-        ? '<div style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;"><h3 style="margin:0 0 8px;">Kulüp üyeleri</h3>' +
-            '<select id="kulup-grade" class="auth-input" onchange="window._kulupGrade=this.value;kulupRefresh()">' + rehberGradeOptions() + '</select>' +
+    var added = members.length
+        ? '<details ' + (window._kulupAddedOpen ? 'open' : '') + ' ontoggle="window._kulupAddedOpen=this.open" style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;">Eklenen öğrenciler (' + members.length + ')</summary>' + memberHtml + '</details>'
+        : '<p style="margin:8px 0 0;">Henüz üye yok.</p>';
+    var picker = window._kulupPickOpen
+        ? '<select id="kulup-grade" class="auth-input" onchange="window._kulupGrade=this.value;kulupRefresh()">' + rehberGradeOptions() + '</select>' +
             '<select id="kulup-branch" class="auth-input" onchange="window._kulupBranch=this.value;kulupRefresh()"></select>' +
             '<div id="kulup-students"></div>' +
-            '<button class="auth-btn" onclick="addKulupMembers()">Seçilenleri kulübe ekle</button>' +
-            memberHtml + '</div>' + roleHtml +
+            '<button class="auth-btn" onclick="addKulupMembers()">Seçilenleri ekle</button>'
+        : '<button class="auth-btn doc-mini" onclick="window._kulupPickOpen=true;window._kulupMembersOpen=true;kulupRefresh()">Öğrenci ekle</button>';
+    var memberBox = type === 'yonetmelik'
+        ? '<details id="kulup-members" ' + (window._kulupMembersOpen ? 'open' : '') + ' ontoggle="window._kulupMembersOpen=this.open" style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;"><summary style="cursor:pointer;font-weight:700;">Kulüp üyeleri</summary>' +
+            picker + added + '</details>' + roleHtml +
             '<input id="kulup-place" class="auth-input" placeholder="Toplantı yeri, örn. 7/A veya fen laboratuvarı" value="' + officeEsc(window._kulupPlace || '') + '">' +
             '<input id="kulup-time" class="auth-input" placeholder="Saat, örn. 11:55" value="' + officeEsc(window._kulupTime || '') + '">' +
             '<input id="kulup-advisor" class="auth-input" placeholder="Kulüp danışman öğretmeni" value="' + officeEsc(window._kulupAdvisor || (officeBag().kulupAdvisor || '')) + '">'
@@ -3061,6 +3245,13 @@ function addKulupMembers() {
         if (!exists) bag.kulupMembers.push({ grade: grade, branch: branch, no: parts[0], name: parts.slice(1).join('\t') });
     });
     officeWrite(bag);
+    window._kulupPickOpen = false;
+    window._kulupMembersOpen = false;
+    kulupRefresh();
+}
+function saveKulupRoles() {
+    kulupReadRoles();
+    window._kulupRolesOpen = false;
     kulupRefresh();
 }
 function deleteKulupMember(index) {
@@ -3172,10 +3363,23 @@ function kulupGrid(doc, rows) {
     function node(name) { return doc.createElementNS(ns, name); }
     var table = node('w:tbl');
     var props = node('w:tblPr');
+    var cols = rows[0] ? rows[0].length : 1;
+    var total = officeContentWidth(doc);
+    var widths = officeColWidths(total, cols);
     var width = node('w:tblW');
-    width.setAttribute('w:w', '5000');
-    width.setAttribute('w:type', 'pct');
+    width.setAttribute('w:w', String(total));
+    width.setAttribute('w:type', 'dxa');
     props.appendChild(width);
+    var indent = node('w:tblInd');
+    indent.setAttribute('w:w', '0');
+    indent.setAttribute('w:type', 'dxa');
+    props.appendChild(indent);
+    var layout = node('w:tblLayout');
+    layout.setAttribute('w:type', 'fixed');
+    props.appendChild(layout);
+    var align = node('w:jc');
+    align.setAttribute('w:val', 'center');
+    props.appendChild(align);
     var borders = node('w:tblBorders');
     ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].forEach(function(edge) {
         var border = node('w:' + edge);
@@ -3184,11 +3388,10 @@ function kulupGrid(doc, rows) {
     });
     props.appendChild(borders);
     table.appendChild(props);
-    var cols = rows[0] ? rows[0].length : 1;
     var grid = node('w:tblGrid');
     for (var g = 0; g < cols; g++) {
         var col = node('w:gridCol');
-        col.setAttribute('w:w', '4500');
+        col.setAttribute('w:w', String(widths[g]));
         grid.appendChild(col);
     }
     table.appendChild(grid);
@@ -3197,11 +3400,11 @@ function kulupGrid(doc, rows) {
         var trPr = node('w:trPr');
         trPr.appendChild(node('w:cantSplit'));
         line.appendChild(trPr);
-        cells.forEach(function(value) {
+        cells.forEach(function(value, index) {
             var cell = node('w:tc');
             var cellProps = node('w:tcPr');
             var cellWidth = node('w:tcW');
-            cellWidth.setAttribute('w:w', '4500');
+            cellWidth.setAttribute('w:w', String(widths[index] || widths[0]));
             cellWidth.setAttribute('w:type', 'dxa');
             cellProps.appendChild(cellWidth);
             cell.appendChild(cellProps);
@@ -3789,7 +3992,7 @@ function openIdariTerm(term) {
         blocks.push(['Sınıf dönem sonu', rehberRows(function(item) { return /dönem sonu/.test(idariText(item.label)) && item.kind !== 'kulup'; })]);
         blocks.push(['Ders içi ölçekler', (bag.projeSaved || []).filter(function(item) { return item.term !== '2'; }).map(function(item) { return { source: 'proje', id: item.id, name: item.label, when: item.when }; })]);
         blocks.push(['Günlük plan', sortDaily(bag.dailySaved).filter(function(item) { return parseInt(item.week, 10) <= 18; }).map(function(item) { return { source: 'daily', id: item.id, name: item.label, when: item.when }; })]);
-        blocks.push(['BEP raporları', (bag.bepSaved || []).filter(function(item) { return item.term !== '2'; }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; })]);
+        blocks.push(['BEP raporları', (bag.bepSaved || []).filter(function(item) { return item.term === '1' || /1\.?\s*dönem|dönem sonu/.test(idariText(item.label)) && item.term !== '2' && item.term !== 'y'; }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; })]);
     } else if (term === 'd2b') {
         blocks.push(['II. dönem ŞÖK', sokRows('donem2', function(label) { return /2\.?\s*dönem|ii\.?\s*dönem/.test(label); })]);
         blocks.push(['II. dönem zümre', zumreRows('donem2')]);
@@ -3800,7 +4003,7 @@ function openIdariTerm(term) {
         blocks.push(['Sınıf yıl sonu', rehberRows(function(item) { return item.kind !== 'kulup' && /yıl sonu/.test(idariText(item.label)); })]);
         blocks.push(['Ölçekler', (bag.projeSaved || []).filter(function(item) { return item.term === '2'; }).map(function(item) { return { source: 'proje', id: item.id, name: item.label, when: item.when }; })]);
         blocks.push(['Günlük plan', sortDaily(bag.dailySaved).filter(function(item) { return parseInt(item.week, 10) > 18; }).map(function(item) { return { source: 'daily', id: item.id, name: item.label, when: item.when }; })]);
-        blocks.push(['BEP raporları', (bag.bepSaved || []).filter(function(item) { return item.term === '2'; }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; })]);
+        blocks.push(['BEP raporları', (bag.bepSaved || []).filter(function(item) { return item.term === '2' || /yıl sonu|2\.?\s*dönem/.test(idariText(item.label)); }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; })]);
     }
     var titles = { d1b: '1. Dönem başı', d1s: '1. Dönem sonu', d2b: '2. Dönem başı', d2s: '2. Dönem sonu' };
     var html = blocks.map(function(block) {
@@ -4344,8 +4547,9 @@ function dosyaCatalog() {
             { id: 'program', title: '7. Ders programı', keys: ['ders program'] },
             { id: 'sok', title: '8. ŞÖK', keys: ['şök', 'şube öğretmen'] },
             { id: 'zumre', title: '9. Zümre', keys: ['zümre', 'zumre'] },
-            { id: 'proje', title: '10. Proje ölçeği', keys: ['proje ölçek', 'ders içi ölçek'] },
-            { id: 'diger', title: '11. Diğer', keys: [] }
+            { id: 'proje', title: '11. Proje ölçeği', keys: ['proje ölçek', 'ders içi ölçek'] },
+            { id: 'bep', title: '12. BEP', keys: ['bep'] },
+            { id: 'diger', title: '13. Diğer', keys: [] }
         ]},
         { id: 'rehber', index: 1, title: 'Sınıf rehberlik', slots: [
             { id: 'yillik', title: 'Yıllık plan', keys: ['yıllık plan', 'rehberlik plan'] },
@@ -4402,6 +4606,7 @@ function dosyaSystem(section, slot) {
     if (section === 'idari' && slot === 'sok') return (bag.sokSaved || []).map(function(item) { return { source: 'sok', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'gunluk') return sortDaily(bag.dailySaved).map(function(item) { return { source: 'daily', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'proje') return (bag.projeSaved || []).map(function(item) { return { source: 'proje', id: item.id, name: item.label, when: item.when }; });
+    if (section === 'idari' && slot === 'bep') return (bag.bepSaved || []).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; });
     var rehber = bag.rehberSaved || [];
     if (section === 'rehber' && slot === 'yillik') return rehber.filter(function(item) { return item.kind === 'yillik'; }).map(function(item) { return { source: 'rehber', id: item.id, name: item.label, when: item.when }; });
     if (section === 'rehber' && slot === 'aylik') return rehber.filter(function(item) { return item.kind === 'aylik'; }).map(function(item) { return { source: 'rehber', id: item.id, name: item.label, when: item.when }; });
