@@ -2898,10 +2898,10 @@ function openRehberDuty() {
         '<select id="duty-branch" class="auth-input" onchange="dutyCapture();openRehberDuty()"></select>' +
         '<div id="duty-preview" style="color:#fff;margin:8px 0;"></div>' +
         '<div style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;">' +
-        '<h3 style="margin:0 0 8px;">Bu ayın resmi tatilleri</h3>' +
-        '<p style="margin:0 0 8px;font-size:13px;">Her satıra bir tatil yaz. Örnek: 29 Cumhuriyet Bayramı</p>' +
-        '<textarea id="duty-hbulk" class="auth-input" style="height:110px;" placeholder="29 Cumhuriyet Bayramı"></textarea>' +
-        '<button class="auth-btn doc-mini" onclick="saveDutyHoliday()">Bu ayı kaydet</button>' +
+        '<h3 style="margin:0 0 8px;">Eğitim öğretim yılı tatilleri</h3>' +
+        '<p style="margin:0 0 8px;font-size:13px;">Seçili yılın bütün tatillerini yaz. Her satır bir gün. Ayı da yaz. Örnek: 29.10 Cumhuriyet Bayramı</p>' +
+        '<textarea id="duty-hbulk" class="auth-input" style="height:180px;" placeholder="29.10 Cumhuriyet Bayramı&#10;1.1 Yılbaşı&#10;23.4 Ulusal Egemenlik ve Çocuk Bayramı"></textarea>' +
+        '<button class="auth-btn doc-mini" onclick="saveDutyHoliday()">Yılın tatillerini kaydet</button>' +
         '<div id="duty-holidays"></div></div>' +
         '<button class="auth-btn" onclick="saveDuty()">Oluştur ve Word indir</button>' +
         '<div id="duty-saved"></div>',
@@ -2916,14 +2916,13 @@ function openRehberDuty() {
     var branchEl = document.getElementById('duty-branch');
     if (branchEl && form.branch) branchEl.value = form.branch;
     var pickedYear = yearEl.value;
-    var monthNo = parseInt(monthEl.value, 10);
-    var holidays = (officeBag().dutyHolidays || []).filter(function(item) {
-        return item.year === pickedYear && parseInt(String(item.date || '').slice(5, 7), 10) === monthNo;
-    });
+    var holidays = (officeBag().dutyHolidays || []).filter(function(item) { return item.year === pickedYear; });
     document.getElementById('duty-hbulk').value = holidays.sort(function(a, b) { return a.date < b.date ? -1 : 1; }).map(function(item) {
-        return parseInt(String(item.date).slice(8, 10), 10) + ' ' + (item.name || 'Resmi tatil');
+        var day = parseInt(String(item.date).slice(8, 10), 10);
+        var month = parseInt(String(item.date).slice(5, 7), 10);
+        return day + '.' + month + ' ' + (item.name || 'Resmi tatil');
     }).join('\n');
-    document.getElementById('duty-holidays').innerHTML = holidays.length ? '<p style="margin:8px 0 0;">' + holidays.length + ' tatil kayıtlı.</p>' : '<p style="margin:8px 0 0;">Bu ay kayıtlı tatil yok.</p>';
+    document.getElementById('duty-holidays').innerHTML = holidays.length ? '<p style="margin:8px 0 0;">Bu yıl ' + holidays.length + ' tatil kayıtlı. Nöbet listesi ayına göre bunları kullanır.</p>' : '<p style="margin:8px 0 0;">Bu yıl kayıtlı tatil yok.</p>';
     var students = officeStudents(gradeEl.value, branchEl.value);
     var start = dutyStartIndex(pickedYear, gradeEl.value, branchEl.value, monthEl.value);
     var starter = students.length ? students[start % students.length] : null;
@@ -2933,33 +2932,53 @@ function openRehberDuty() {
     var saved = rehberSavedHtml('nobet');
     document.getElementById('duty-saved').innerHTML = saved || '<p style="color:#fff;">Henüz kayıtlı nöbet listesi yok.</p>';
 }
+function dutyParseHolidayLine(line, yearLabel) {
+    line = String(line || '').trim();
+    if (!line) return null;
+    var start = parseInt(yearLabel, 10) || new Date().getFullYear();
+    var names = { ocak: 1, şubat: 2, subat: 2, mart: 3, nisan: 4, mayıs: 5, mayis: 5, haziran: 6, temmuz: 7, ağustos: 8, agustos: 8, eylül: 9, eylul: 9, ekim: 10, kasım: 11, kasim: 11, aralık: 12, aralik: 12 };
+    var day = 0;
+    var month = 0;
+    var yearNum = 0;
+    var title = '';
+    var hit = line.match(/^(\d{1,2})[./](\d{1,2})(?:[./](\d{4}))?\s+(.+)$/);
+    if (hit) {
+        day = parseInt(hit[1], 10);
+        month = parseInt(hit[2], 10);
+        yearNum = hit[3] ? parseInt(hit[3], 10) : 0;
+        title = hit[4];
+    } else {
+        hit = line.match(/^(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(.+)$/);
+        if (!hit) return null;
+        day = parseInt(hit[1], 10);
+        month = names[hit[2].toLocaleLowerCase('tr-TR')] || 0;
+        title = hit[3];
+    }
+    if (!day || day > 31 || !month || month > 12) return null;
+    var isoYear = yearNum || (month >= 9 ? start : start + 1);
+    return {
+        date: isoYear + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
+        name: String(title || '').trim() || 'Resmi tatil'
+    };
+}
 function saveDutyHoliday() {
     dutyCapture();
     var year = window._dutyForm.year;
-    var month = parseInt(window._dutyForm.month, 10);
-    var start = parseInt(year, 10) || new Date().getFullYear();
     var fresh = [];
+    var skipped = 0;
     String(document.getElementById('duty-hbulk').value || '').split(/\n/).forEach(function(line, index) {
-        line = line.trim();
-        if (!line) return;
-        var hit = line.match(/^(\d{1,2})(?:[./](\d{1,2}))?\s+(.+)$/);
-        if (!hit) return;
-        var day = parseInt(hit[1], 10);
-        var useMonth = hit[2] ? parseInt(hit[2], 10) : month;
-        if (!day || day > 31 || !useMonth || useMonth > 12) return;
-        var isoYear = useMonth >= 9 ? start : start + 1;
-        fresh.push({
-            id: 'h' + Date.now().toString(36) + index,
-            year: year,
-            date: isoYear + '-' + String(useMonth).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
-            name: hit[3].trim() || 'Resmi tatil'
-        });
+        var parsed = dutyParseHolidayLine(line, year);
+        if (!parsed) {
+            if (String(line || '').trim()) skipped += 1;
+            return;
+        }
+        parsed.id = 'h' + Date.now().toString(36) + index;
+        parsed.year = year;
+        fresh.push(parsed);
     });
+    if (skipped) return alert(skipped + ' satır okunamadı. Her satır gün.ay ve ad olmalı. Örnek: 29.10 Cumhuriyet Bayramı');
     var bag = officeBag();
-    bag.dutyHolidays = (bag.dutyHolidays || []).filter(function(item) {
-        if (item.year !== year) return true;
-        return parseInt(String(item.date || '').slice(5, 7), 10) !== month;
-    }).concat(fresh);
+    bag.dutyHolidays = (bag.dutyHolidays || []).filter(function(item) { return item.year !== year; }).concat(fresh);
     officeWrite(bag);
     window._skipHistory = true;
     openRehberDuty();
@@ -3981,11 +4000,10 @@ function openIdariTerm(term) {
     }
     var blocks = [];
     if (term === 'd1b') {
-        blocks.push(['Yıllık plan', (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Kayıtlı plan' }; })]);
+        blocks.push(['Yıllık plan', (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Kayıtlı plan' }; }).concat((bag.bepSaved || []).filter(function(item) { return item.term === 'y'; }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; }))]);
         blocks.push(['Zümre', zumreRows('sene')]);
         blocks.push(['ŞÖK', sokRows('sene', function(label) { return /sene başı/.test(label) && !/yıl sonu/.test(label); })]);
         blocks.push(['Rehberlik planı', rehberRows(function(item) { return item.kind === 'yillik' && !/dönem sonu|yıl sonu/.test(idariText(item.label)); })]);
-        blocks.push(['BEP yıllık plan', (bag.bepSaved || []).filter(function(item) { return item.term === 'y'; }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; })]);
     } else if (term === 'd1s') {
         blocks.push(['Kulüp dönem sonu', kulupRows(function(label) { return /dönem sonu/.test(label); })]);
         blocks.push(['Sınıf aylık rapor', rehberRows(function(item) { return item.kind === 'aylik' && /eylül|ekim|kasım|aralık|ocak/.test(idariText(item.label)); })]);
@@ -4542,13 +4560,12 @@ function dosyaCatalog() {
             { id: 'istiklal', title: '2. İstiklal Marşı', keys: ['istiklal'] },
             { id: 'hitabe', title: '3. Gençliğe Hitabe', keys: ['hitabe', 'gençliğe'] },
             { id: 'takvim', title: '4. İş günü takvimi', keys: ['takvim', 'iş günü'] },
-            { id: 'yillik', title: '5. Yıllık plan', keys: ['yıllık plan', 'yillik plan'] },
+            { id: 'yillik', title: '5. Yıllık plan', keys: ['yıllık plan', 'yillik plan', 'bep'] },
             { id: 'gunluk', title: '6. Günlük plan', keys: ['günlük plan', 'gunluk plan'] },
             { id: 'program', title: '7. Ders programı', keys: ['ders program'] },
             { id: 'sok', title: '8. ŞÖK', keys: ['şök', 'şube öğretmen'] },
             { id: 'zumre', title: '9. Zümre', keys: ['zümre', 'zumre'] },
             { id: 'proje', title: '11. Proje ölçeği', keys: ['proje ölçek', 'ders içi ölçek'] },
-            { id: 'bep', title: '12. BEP', keys: ['bep'] },
             { id: 'diger', title: '13. Diğer', keys: [] }
         ]},
         { id: 'rehber', index: 1, title: 'Sınıf rehberlik', slots: [
@@ -4601,12 +4618,15 @@ function dosyaPlace(name, section) {
 }
 function dosyaSystem(section, slot) {
     var bag = officeBag();
-    if (section === 'idari' && slot === 'yillik') return (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Evrak / Yıllık plan / Kayıtlı' }; });
+    if (section === 'idari' && slot === 'yillik') {
+        var plans = (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Evrak / Yıllık plan / Kayıtlı' }; });
+        var beps = (bag.bepSaved || []).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; });
+        return plans.concat(beps);
+    }
     if (section === 'idari' && slot === 'zumre') return (bag.zumreSaved || []).map(function(item) { return { source: 'zumre', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'sok') return (bag.sokSaved || []).map(function(item) { return { source: 'sok', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'gunluk') return sortDaily(bag.dailySaved).map(function(item) { return { source: 'daily', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'proje') return (bag.projeSaved || []).map(function(item) { return { source: 'proje', id: item.id, name: item.label, when: item.when }; });
-    if (section === 'idari' && slot === 'bep') return (bag.bepSaved || []).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; });
     var rehber = bag.rehberSaved || [];
     if (section === 'rehber' && slot === 'yillik') return rehber.filter(function(item) { return item.kind === 'yillik'; }).map(function(item) { return { source: 'rehber', id: item.id, name: item.label, when: item.when }; });
     if (section === 'rehber' && slot === 'aylik') return rehber.filter(function(item) { return item.kind === 'aylik'; }).map(function(item) { return { source: 'rehber', id: item.id, name: item.label, when: item.when }; });
@@ -4811,32 +4831,35 @@ function openDosyaSection(sectionId) {
     var section = dosyaSection(sectionId);
     var uploads = officeBag().uploads || [];
     var legacy = ((officeBag().files || {})[section.index] || []);
-    var html = section.slots.map(function(slot) {
-        if (section.id === 'idari' && slot.id === 'gunluk') {
-            var grade = window._dosyaGunlukGrade || '';
-            var options = '<option value="">Sınıf seç</option>' + ['5', '6', '7', '8'].map(function(value) {
-                return '<option value="' + value + '"' + (grade === value ? ' selected' : '') + '>' + value + '. sınıf</option>';
-            }).join('');
-            return '<h3 style="color:#fff;margin:16px 0 8px;">Günlük plan</h3><select id="dosya-gunluk-grade" class="auth-input" onchange="paintDosyaGunluk()">' + options + '</select><div id="dosya-gunluk-list"></div>';
-        }
-        var rows = [];
-        uploads.filter(function(file) { return file.section === section.id && file.slot === slot.id; }).forEach(function(file) {
-            rows.push({
+    var rows = [];
+    section.slots.forEach(function(slot, slotIndex) {
+        var bucket = [];
+        uploads.filter(function(file) {
+            if (file.section !== section.id) return false;
+            if (file.slot === slot.id) return true;
+            return section.id === 'idari' && slot.id === 'yillik' && file.slot === 'bep';
+        }).forEach(function(file) {
+            bucket.push({
                 item: { source: 'upload', id: file.id, name: file.name, when: file.when },
                 extra: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="dosyaDelete(\'' + file.id + '\',\'' + section.id + '\')">Sil</button>'
             });
         });
         legacy.forEach(function(file, index) {
             var place = dosyaPlace(file.name, 'auto');
+            if (place.slot === 'bep') place.slot = 'yillik';
             if (place.section !== section.id || place.slot !== slot.id) return;
-            rows.push({ item: { source: 'legacy', id: 'L' + index, sec: section.index, index: index, name: file.name, when: 'Eski yükleme' }, extra: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="dosyaLegacyDelete(' + section.index + ',' + index + ',\'' + section.id + '\')">Sil</button>' });
+            bucket.push({ item: { source: 'legacy', id: 'L' + index, sec: section.index, index: index, name: file.name, when: 'Eski yükleme' }, extra: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="dosyaLegacyDelete(' + section.index + ',' + index + ',\'' + section.id + '\')">Sil</button>' });
         });
-        dosyaSystem(section.id, slot.id).forEach(function(item) { rows.push({ item: item }); });
-        rows = dosyaSortRows(rows);
-        return '<h3 style="color:#fff;margin:16px 0 8px;">' + slot.title + '</h3>' + officeDocTable(rows, true);
-    }).join('');
-    officeShell(section.title, html, '', 'dosya-sec:' + section.id);
-    if (section.id === 'idari') paintDosyaGunluk();
+        dosyaSystem(section.id, slot.id).forEach(function(item) { bucket.push({ item: item }); });
+        bucket.forEach(function(row) { row._slot = slotIndex; rows.push(row); });
+    });
+    rows.sort(function(a, b) {
+        if (a._slot !== b._slot) return a._slot - b._slot;
+        var diff = dosyaOrder(a.item && a.item.name) - dosyaOrder(b.item && b.item.name);
+        if (diff) return diff;
+        return String((a.item && a.item.name) || '').localeCompare(String((b.item && b.item.name) || ''), 'tr');
+    });
+    officeShell(section.title, rows.length ? officeDocTable(rows, true) : '<p style="color:#fff;">Belge yok.</p>', '', 'dosya-sec:' + section.id);
 }
 
 function openHomeroom() {
