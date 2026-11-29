@@ -175,12 +175,17 @@ function fillStudentBranchList() {
     if (!sel) return;
     var current = sel.value;
     sel.innerHTML = '<option value="">-- Şube Seçin --</option>';
+    var live = {};
+    (portalCatalog.teachers || []).forEach(function(t) { if (t && t.id) live[t.id] = true; });
     var seen = {};
     (portalCatalog.branches || []).forEach(function(b) {
         if (String(b.grade) !== String(grade)) return;
+        if (!b.teacher_id || !live[b.teacher_id]) return;
         var short = branchShortName(b.branch_name);
         if (!short || seen[short]) return;
         seen[short] = true;
+    });
+    Object.keys(seen).sort(function(a, b) { return a.localeCompare(b, 'tr'); }).forEach(function(short) {
         var opt = document.createElement('option');
         opt.value = short;
         opt.textContent = short + ' Şubesi';
@@ -360,7 +365,7 @@ function paintTeacherHome() {
     var grid = document.querySelector('#teacher-panel .grade-cards-grid');
     var old = document.getElementById('admin-entry-card');
     if (old) old.remove();
-    if (currentTeacher && currentTeacher.is_admin && grid) {
+    if (currentTeacher && currentTeacher.is_admin && !currentTeacher.impersonated && grid) {
         var card = document.createElement('div');
         card.id = 'admin-entry-card';
         card.className = 'grade-card';
@@ -369,6 +374,70 @@ function paintTeacherHome() {
         card.innerHTML = '<h3>Okul ve Öğretmen</h3><p>Okul ekle, öğretmen kaydet</p><span class="card-action">Gir →</span>';
         grid.insertBefore(card, grid.firstChild);
     }
+    paintImpersonationBar();
+}
+
+function paintImpersonationBar() {
+    var bar = document.getElementById('impersonate-bar');
+    if (!currentTeacher || !currentTeacher.impersonated) {
+        if (bar) bar.remove();
+        return;
+    }
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'impersonate-bar';
+        bar.style.cssText = 'position:sticky;top:0;z-index:80;background:#7c2d12;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;';
+        document.body.insertBefore(bar, document.body.firstChild);
+    }
+    var who = (currentTeacher.full_name || 'Öğretmen') + ' · ' + (canonicalSubject(currentTeacher.subject) || currentTeacher.subject || '');
+    bar.innerHTML = '<span>' + who + ' panelindesin. Dosya, not ve silme işlemleri bu öğretmene yazılır.</span><button onclick="exitImpersonation()" style="border:none;border-radius:8px;background:#fff;color:#7c2d12;font-weight:700;padding:6px 10px;cursor:pointer;">Yönetime dön</button>';
+}
+
+async function enterTeacherAsAdmin(teacherId) {
+    if (!currentTeacher) return;
+    var real = window._realAdmin || (currentTeacher.is_admin ? currentTeacher : null);
+    if (!real || !real.is_admin) return alert('Bu işlem sadece yöneticide.');
+    var teacher = (portalCatalog.teachers || []).find(function(t) { return t.id === teacherId; });
+    if (!teacher) return alert('Öğretmen bulunamadı.');
+    if (teacher.id === real.id) return;
+    window._realAdmin = real;
+    var school = (portalCatalog.schools || []).find(function(s) { return s.id === teacher.school_id; }) || {};
+    currentTeacher = {
+        id: teacher.id,
+        user_id: teacher.user_id,
+        full_name: teacher.full_name,
+        email: teacher.email,
+        school_id: teacher.school_id,
+        school_name: school.name || '',
+        academic_year: school.academic_year || real.academic_year || DEFAULT_YEAR,
+        subject: teacher.subject,
+        is_admin: false,
+        impersonated: true
+    };
+    sessionStorage.setItem('fen_impersonate', teacher.id);
+    if (currentTeacher.school_name) localStorage.setItem('fen_school_name', currentTeacher.school_name);
+    if (currentTeacher.academic_year) localStorage.setItem('fen_academic_year', currentTeacher.academic_year);
+    await loadAllDataFromSupabase();
+    if (typeof officeCloudPull === 'function') {
+        try { await officeCloudPull(); } catch (e) {}
+    }
+    renderTeacherPanelView(true);
+}
+
+async function exitImpersonation() {
+    var real = window._realAdmin;
+    if (!real) return;
+    currentTeacher = real;
+    window._realAdmin = null;
+    sessionStorage.removeItem('fen_impersonate');
+    if (currentTeacher.school_name) localStorage.setItem('fen_school_name', currentTeacher.school_name);
+    if (currentTeacher.academic_year) localStorage.setItem('fen_academic_year', currentTeacher.academic_year);
+    await loadAllDataFromSupabase();
+    if (typeof officeCloudPull === 'function') {
+        try { await officeCloudPull(); } catch (e) {}
+    }
+    paintImpersonationBar();
+    renderTeacherPanelView(true);
 }
 
 async function sameSubjectTeachers() {
@@ -508,14 +577,14 @@ function openSchoolTeacherAdmin() {
         return '<option value="' + s.id + '">' + s.id + '</option>';
     }).join('');
     var portalYear = String(currentPortalYear()).replace(/"/g, '');
-    var schoolList = '<div style="overflow-x:auto;background:#fff7ed;border-radius:12px;"><table class="data-table doc-table" style="width:100%;"><thead><tr><th>Okul</th><th>İdare</th><th></th></tr></thead><tbody>' +
+    var schoolList = '<div style="overflow-x:auto;background:#fff7ed;border-radius:12px;"><table class="data-table school-admin-table" style="width:100%;"><thead><tr><th>Okul</th><th>İdare</th><th></th></tr></thead><tbody>' +
         (portalCatalog.schools.map(function(s) {
             var mine = currentTeacher && s.id === currentTeacher.school_id;
             var deps = String(s.deputies || '').split('\n').map(function(name) { return name.trim(); }).filter(Boolean);
             var staff = [];
             if (s.principal) staff.push('Müdür: ' + s.principal);
             if (deps.length) staff.push('Müdür yrd: ' + deps.join(', '));
-            return '<tr><td>' + s.name + (mine ? ' <span style="color:#fdba74;">· Senin okulun</span>' : '') + '</td><td>' + (staff.join(' · ') || '-') + '</td><td style="white-space:nowrap;">' +
+            return '<tr><td style="white-space:nowrap;">' + s.name + (mine ? ' <span style="color:#c2410c;">· Senin okulun</span>' : '') + '</td><td style="white-space:nowrap;">' + (staff.join(' · ') || '-') + '</td><td style="white-space:nowrap;">' +
                 '<button onclick="editSchoolStaff(\'' + s.id + '\')" class="btn-pastel-gray">İdare</button> ' +
                 (mine ? '' : '<button onclick="deleteSchoolRecord(\'' + s.id + '\')" class="btn-pastel-red">Sil</button>') +
                 '</td></tr>';
@@ -525,8 +594,9 @@ function openSchoolTeacherAdmin() {
         (portalCatalog.teachers.map(function(t) {
             var school = portalCatalog.schools.find(function(s) { return s.id === t.school_id; });
             var mine = currentTeacher && t.id === currentTeacher.id;
-            return '<tr><td>' + t.full_name + '</td><td>' + (canonicalSubject(t.subject) || 'Ders yok') + '</td><td>' + (school ? school.name : 'Okul yok') + '</td><td>' +
-                (mine ? '<span style="color:#fdba74;">Sen</span>' : '<button onclick="deleteTeacherRecord(\'' + t.id + '\')" class="btn-pastel-red">Sil</button>') +
+            var open = mine ? '' : ' style="cursor:pointer;" onclick="enterTeacherAsAdmin(\'' + t.id + '\')"';
+            return '<tr' + open + '><td>' + t.full_name + (mine ? '' : ' <span style="color:#c2410c;font-size:12px;">· Panele gir</span>') + '</td><td>' + (canonicalSubject(t.subject) || 'Ders yok') + '</td><td>' + (school ? school.name : 'Okul yok') + '</td><td onclick="event.stopPropagation();">' +
+                (mine ? '<span style="color:#c2410c;">Sen</span>' : '<button onclick="event.stopPropagation();deleteTeacherRecord(\'' + t.id + '\')" class="btn-pastel-red">Sil</button>') +
                 '</td></tr>';
         }).join('') || '<tr><td colspan="4">Henüz öğretmen yok.</td></tr>') +
         '</tbody></table></div>';
@@ -551,7 +621,7 @@ function openSchoolTeacherAdmin() {
         '<select id="nt-school" class="auth-input"><option value="">-- Okul --</option>' + schoolOpts + '</select>' +
         '<select id="nt-subject" class="auth-input">' + subjectOpts + '</select>' +
         '<button onclick="saveNewTeacher()" class="auth-btn">Öğretmeni Kaydet</button>';
-    openManagementPage('Okul ve Öğretmen', html);
+    openManagementPage('Okul ve Öğretmen', html, true);
 }
 
 function addDeputyField(boxId) {
@@ -1182,8 +1252,12 @@ function logout() {
     if (supabaseClient) supabaseClient.auth.signOut();
     currentTeacher = null;
     studentScope = null;
+    window._realAdmin = null;
     sessionStorage.removeItem('fen_app_state');
     sessionStorage.removeItem('fen_student_scope');
+    sessionStorage.removeItem('fen_impersonate');
+    var bar = document.getElementById('impersonate-bar');
+    if (bar) bar.remove();
     history.pushState({ type: 'auth' }, '', '#giris');
     renderAuthScreenView(false);
 }
@@ -1401,7 +1475,7 @@ function getSchoolHeader() {
     return academicYear + ' EĞİTİM-ÖĞRETİM YILI<br><span style="font-size:14px;">' + schoolName + '</span>';
 }
 
-function openManagementPage(title, contentHtml) {
+function openManagementPage(title, contentHtml, wide) {
     var panel = document.getElementById('grade-detail-panel');
     document.getElementById('teacher-panel').style.display = 'none';
     document.getElementById('auth-screen').style.display = 'none';
@@ -1416,7 +1490,7 @@ function openManagementPage(title, contentHtml) {
                 '<button onclick="logout()" class="logout-btn">Çıkış</button>' +
             '</div>' +
         '</header>' +
-        '<section class="dashboard-content" style="max-width:700px;margin:0 auto;">' +
+        '<section class="dashboard-content" style="max-width:' + (wide ? '1180px' : '700px') + ';margin:0 auto;">' +
             contentHtml +
         '</section>';
 }
@@ -1548,11 +1622,33 @@ function addNewBranchModal(grade) {
 
 async function deleteBranch(grade, bName) {
     if (!confirm(bName + ' şubesini silmek istediğinize emin misiniz?')) return;
+    var short = branchShortName(bName);
     if (supabaseClient) {
-        await supabaseClient.from('branches').delete().eq('teacher_id', ownerId()).eq('grade', grade).eq('branch_name', bName);
-        await supabaseClient.from('students').delete().eq('teacher_id', ownerId()).eq('grade', grade).eq('branch', bName);
+        var listed = await supabaseClient.from('branches').select('id, branch_name, teacher_id').eq('grade', grade);
+        if (listed.error) return alert(listed.error.message);
+        var ids = (listed.data || []).filter(function(row) {
+            var name = String(row.branch_name || '');
+            var same = name === bName || branchShortName(name) === short;
+            if (!same) return false;
+            return !row.teacher_id || row.teacher_id === ownerId();
+        }).map(function(row) { return row.id; });
+        if (ids.length) {
+            var del = await supabaseClient.from('branches').delete().in('id', ids);
+            if (del.error) return alert(del.error.message);
+        }
+        var students = await supabaseClient.from('students').select('id, branch, teacher_id').eq('grade', grade).eq('teacher_id', ownerId());
+        if (!students.error) {
+            var studentIds = (students.data || []).filter(function(row) {
+                return row.branch === bName || branchShortName(row.branch) === short;
+            }).map(function(row) { return row.id; });
+            if (studentIds.length) {
+                var delS = await supabaseClient.from('students').delete().in('id', studentIds);
+                if (delS.error) return alert(delS.error.message);
+            }
+        }
     }
     await loadAllDataFromSupabase();
+    await loadPortalCatalog();
     openGradeManagement(grade, false);
 }
 
@@ -3827,7 +3923,6 @@ function renderQuizScreen() {
     });
 
     var isLast = idx === total - 1;
-    var hasAnswer = !!currentQuizState.answers[idx];
 
     var croppedQuestionBox = pdfMode
         ? '<div style="background:#ffffff;padding:12px;border-radius:10px;margin-bottom:14px;text-align:center;">' +
@@ -3839,7 +3934,7 @@ function renderQuizScreen() {
     panel.innerHTML =
         '<header class="teacher-header">' +
             '<div class="header-brand"><h1>Quiz (' + (idx+1) + ' / ' + total + ')</h1></div>' +
-            '<button onclick="cancelQuiz()" class="logout-btn" style="background:#475569;">İptal</button>' +
+            '<button onclick="cancelQuiz()" class="logout-btn" style="background:#475569;' + (window._teacherQuizPreview ? '' : 'display:none;') + '">İptal</button>' +
         '</header>' +
         '<section class="dashboard-content" style="max-width:760px;margin:0 auto;">' +
             '<div class="progress-bar-container" style="margin-bottom:16px;">' +
@@ -3852,8 +3947,8 @@ function renderQuizScreen() {
             '<div style="display:flex;gap:10px;margin-top:20px;justify-content:space-between;">' +
                 (idx > 0 ? '<button onclick="prevQuizQuestion()" class="auth-btn" style="width:auto;padding:10px 18px;background:#475569;">← Önceki</button>' : '<div></div>') +
                 (isLast
-                    ? '<button onclick="submitQuiz()" class="auth-btn" style="width:auto;padding:10px 18px;background:#059669;" ' + (!hasAnswer ? 'disabled' : '') + '>Quiz\'i Bitir</button>'
-                    : '<button onclick="nextQuizQuestion()" class="auth-btn" style="width:auto;padding:10px 18px;background:#f97316;" ' + (!hasAnswer ? 'disabled' : '') + '>Sonraki →</button>') +
+                    ? '<button onclick="submitQuiz()" class="auth-btn" style="width:auto;padding:10px 18px;background:#059669;">Quiz\'i Bitir</button>'
+                    : '<button onclick="nextQuizQuestion()" class="auth-btn" style="width:auto;padding:10px 18px;background:#f97316;">Sonraki →</button>') +
             '</div>' +
         '</section>';
 
@@ -6125,6 +6220,16 @@ window.addEventListener('DOMContentLoaded', async function() {
     if (sessionRes.data && sessionRes.data.session) {
         var bound = await bindTeacher(sessionRes.data.session.user);
         if (bound) {
+            var impId = sessionStorage.getItem('fen_impersonate');
+            if (impId && currentTeacher && currentTeacher.is_admin) {
+                var impTeacher = (portalCatalog.teachers || []).find(function(t) { return t.id === impId; });
+                if (impTeacher) {
+                    window._realAdmin = Object.assign({}, currentTeacher);
+                    await enterTeacherAsAdmin(impId);
+                    return;
+                }
+                sessionStorage.removeItem('fen_impersonate');
+            }
             await loadAllDataFromSupabase();
             if (typeof officeCloudPull === 'function') {
                 try { await officeCloudPull(); } catch (e) {}
@@ -9048,10 +9153,10 @@ function openRehberDuty() {
         '<select id="duty-branch" class="auth-input" onchange="dutyCapture();openRehberDuty()"></select>' +
         '<div id="duty-preview" style="color:#fff;margin:8px 0;"></div>' +
         '<div style="background:#fff;color:#111;border-radius:14px;padding:12px;margin:10px 0;">' +
-        '<h3 style="margin:0 0 8px;">Bu ayın resmi tatilleri</h3>' +
-        '<p style="margin:0 0 8px;font-size:13px;">Her satıra bir tatil yaz. Örnek: 29 Cumhuriyet Bayramı</p>' +
-        '<textarea id="duty-hbulk" class="auth-input" style="height:110px;" placeholder="29 Cumhuriyet Bayramı"></textarea>' +
-        '<button class="auth-btn doc-mini" onclick="saveDutyHoliday()">Bu ayı kaydet</button>' +
+        '<h3 style="margin:0 0 8px;">Eğitim öğretim yılı tatilleri</h3>' +
+        '<p style="margin:0 0 8px;font-size:13px;">Seçili yılın bütün tatillerini yaz. Her satır bir gün. Ayı da yaz. Örnek: 29.10 Cumhuriyet Bayramı</p>' +
+        '<textarea id="duty-hbulk" class="auth-input" style="height:180px;" placeholder="29.10 Cumhuriyet Bayramı&#10;1.1 Yılbaşı&#10;23.4 Ulusal Egemenlik ve Çocuk Bayramı"></textarea>' +
+        '<button class="auth-btn doc-mini" onclick="saveDutyHoliday()">Yılın tatillerini kaydet</button>' +
         '<div id="duty-holidays"></div></div>' +
         '<button class="auth-btn" onclick="saveDuty()">Oluştur ve Word indir</button>' +
         '<div id="duty-saved"></div>',
@@ -9066,14 +9171,13 @@ function openRehberDuty() {
     var branchEl = document.getElementById('duty-branch');
     if (branchEl && form.branch) branchEl.value = form.branch;
     var pickedYear = yearEl.value;
-    var monthNo = parseInt(monthEl.value, 10);
-    var holidays = (officeBag().dutyHolidays || []).filter(function(item) {
-        return item.year === pickedYear && parseInt(String(item.date || '').slice(5, 7), 10) === monthNo;
-    });
+    var holidays = (officeBag().dutyHolidays || []).filter(function(item) { return item.year === pickedYear; });
     document.getElementById('duty-hbulk').value = holidays.sort(function(a, b) { return a.date < b.date ? -1 : 1; }).map(function(item) {
-        return parseInt(String(item.date).slice(8, 10), 10) + ' ' + (item.name || 'Resmi tatil');
+        var day = parseInt(String(item.date).slice(8, 10), 10);
+        var month = parseInt(String(item.date).slice(5, 7), 10);
+        return day + '.' + month + ' ' + (item.name || 'Resmi tatil');
     }).join('\n');
-    document.getElementById('duty-holidays').innerHTML = holidays.length ? '<p style="margin:8px 0 0;">' + holidays.length + ' tatil kayıtlı.</p>' : '<p style="margin:8px 0 0;">Bu ay kayıtlı tatil yok.</p>';
+    document.getElementById('duty-holidays').innerHTML = holidays.length ? '<p style="margin:8px 0 0;">Bu yıl ' + holidays.length + ' tatil kayıtlı. Nöbet listesi ayına göre bunları kullanır.</p>' : '<p style="margin:8px 0 0;">Bu yıl kayıtlı tatil yok.</p>';
     var students = officeStudents(gradeEl.value, branchEl.value);
     var start = dutyStartIndex(pickedYear, gradeEl.value, branchEl.value, monthEl.value);
     var starter = students.length ? students[start % students.length] : null;
@@ -9083,33 +9187,53 @@ function openRehberDuty() {
     var saved = rehberSavedHtml('nobet');
     document.getElementById('duty-saved').innerHTML = saved || '<p style="color:#fff;">Henüz kayıtlı nöbet listesi yok.</p>';
 }
+function dutyParseHolidayLine(line, yearLabel) {
+    line = String(line || '').trim();
+    if (!line) return null;
+    var start = parseInt(yearLabel, 10) || new Date().getFullYear();
+    var names = { ocak: 1, şubat: 2, subat: 2, mart: 3, nisan: 4, mayıs: 5, mayis: 5, haziran: 6, temmuz: 7, ağustos: 8, agustos: 8, eylül: 9, eylul: 9, ekim: 10, kasım: 11, kasim: 11, aralık: 12, aralik: 12 };
+    var day = 0;
+    var month = 0;
+    var yearNum = 0;
+    var title = '';
+    var hit = line.match(/^(\d{1,2})[./](\d{1,2})(?:[./](\d{4}))?\s+(.+)$/);
+    if (hit) {
+        day = parseInt(hit[1], 10);
+        month = parseInt(hit[2], 10);
+        yearNum = hit[3] ? parseInt(hit[3], 10) : 0;
+        title = hit[4];
+    } else {
+        hit = line.match(/^(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(.+)$/);
+        if (!hit) return null;
+        day = parseInt(hit[1], 10);
+        month = names[hit[2].toLocaleLowerCase('tr-TR')] || 0;
+        title = hit[3];
+    }
+    if (!day || day > 31 || !month || month > 12) return null;
+    var isoYear = yearNum || (month >= 9 ? start : start + 1);
+    return {
+        date: isoYear + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
+        name: String(title || '').trim() || 'Resmi tatil'
+    };
+}
 function saveDutyHoliday() {
     dutyCapture();
     var year = window._dutyForm.year;
-    var month = parseInt(window._dutyForm.month, 10);
-    var start = parseInt(year, 10) || new Date().getFullYear();
     var fresh = [];
+    var skipped = 0;
     String(document.getElementById('duty-hbulk').value || '').split(/\n/).forEach(function(line, index) {
-        line = line.trim();
-        if (!line) return;
-        var hit = line.match(/^(\d{1,2})(?:[./](\d{1,2}))?\s+(.+)$/);
-        if (!hit) return;
-        var day = parseInt(hit[1], 10);
-        var useMonth = hit[2] ? parseInt(hit[2], 10) : month;
-        if (!day || day > 31 || !useMonth || useMonth > 12) return;
-        var isoYear = useMonth >= 9 ? start : start + 1;
-        fresh.push({
-            id: 'h' + Date.now().toString(36) + index,
-            year: year,
-            date: isoYear + '-' + String(useMonth).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
-            name: hit[3].trim() || 'Resmi tatil'
-        });
+        var parsed = dutyParseHolidayLine(line, year);
+        if (!parsed) {
+            if (String(line || '').trim()) skipped += 1;
+            return;
+        }
+        parsed.id = 'h' + Date.now().toString(36) + index;
+        parsed.year = year;
+        fresh.push(parsed);
     });
+    if (skipped) return alert(skipped + ' satır okunamadı. Her satır gün.ay ve ad olmalı. Örnek: 29.10 Cumhuriyet Bayramı');
     var bag = officeBag();
-    bag.dutyHolidays = (bag.dutyHolidays || []).filter(function(item) {
-        if (item.year !== year) return true;
-        return parseInt(String(item.date || '').slice(5, 7), 10) !== month;
-    }).concat(fresh);
+    bag.dutyHolidays = (bag.dutyHolidays || []).filter(function(item) { return item.year !== year; }).concat(fresh);
     officeWrite(bag);
     window._skipHistory = true;
     openRehberDuty();
@@ -10131,11 +10255,10 @@ function openIdariTerm(term) {
     }
     var blocks = [];
     if (term === 'd1b') {
-        blocks.push(['Yıllık plan', (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Kayıtlı plan' }; })]);
+        blocks.push(['Yıllık plan', (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Kayıtlı plan' }; }).concat((bag.bepSaved || []).filter(function(item) { return item.term === 'y'; }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; }))]);
         blocks.push(['Zümre', zumreRows('sene')]);
         blocks.push(['ŞÖK', sokRows('sene', function(label) { return /sene başı/.test(label) && !/yıl sonu/.test(label); })]);
         blocks.push(['Rehberlik planı', rehberRows(function(item) { return item.kind === 'yillik' && !/dönem sonu|yıl sonu/.test(idariText(item.label)); })]);
-        blocks.push(['BEP yıllık plan', (bag.bepSaved || []).filter(function(item) { return item.term === 'y'; }).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; })]);
     } else if (term === 'd1s') {
         blocks.push(['Kulüp dönem sonu', kulupRows(function(label) { return /dönem sonu/.test(label); })]);
         blocks.push(['Sınıf aylık rapor', rehberRows(function(item) { return item.kind === 'aylik' && /eylül|ekim|kasım|aralık|ocak/.test(idariText(item.label)); })]);
@@ -10692,13 +10815,12 @@ function dosyaCatalog() {
             { id: 'istiklal', title: '2. İstiklal Marşı', keys: ['istiklal'] },
             { id: 'hitabe', title: '3. Gençliğe Hitabe', keys: ['hitabe', 'gençliğe'] },
             { id: 'takvim', title: '4. İş günü takvimi', keys: ['takvim', 'iş günü'] },
-            { id: 'yillik', title: '5. Yıllık plan', keys: ['yıllık plan', 'yillik plan'] },
+            { id: 'yillik', title: '5. Yıllık plan', keys: ['yıllık plan', 'yillik plan', 'bep'] },
             { id: 'gunluk', title: '6. Günlük plan', keys: ['günlük plan', 'gunluk plan'] },
             { id: 'program', title: '7. Ders programı', keys: ['ders program'] },
             { id: 'sok', title: '8. ŞÖK', keys: ['şök', 'şube öğretmen'] },
             { id: 'zumre', title: '9. Zümre', keys: ['zümre', 'zumre'] },
             { id: 'proje', title: '11. Proje ölçeği', keys: ['proje ölçek', 'ders içi ölçek'] },
-            { id: 'bep', title: '12. BEP', keys: ['bep'] },
             { id: 'diger', title: '13. Diğer', keys: [] }
         ]},
         { id: 'rehber', index: 1, title: 'Sınıf rehberlik', slots: [
@@ -10751,12 +10873,15 @@ function dosyaPlace(name, section) {
 }
 function dosyaSystem(section, slot) {
     var bag = officeBag();
-    if (section === 'idari' && slot === 'yillik') return (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Evrak / Yıllık plan / Kayıtlı' }; });
+    if (section === 'idari' && slot === 'yillik') {
+        var plans = (bag.savedGrades || []).map(function(grade) { return { source: 'year', id: grade, name: grade + '. sınıf yıllık plan', when: 'Evrak / Yıllık plan / Kayıtlı' }; });
+        var beps = (bag.bepSaved || []).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; });
+        return plans.concat(beps);
+    }
     if (section === 'idari' && slot === 'zumre') return (bag.zumreSaved || []).map(function(item) { return { source: 'zumre', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'sok') return (bag.sokSaved || []).map(function(item) { return { source: 'sok', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'gunluk') return sortDaily(bag.dailySaved).map(function(item) { return { source: 'daily', id: item.id, name: item.label, when: item.when }; });
     if (section === 'idari' && slot === 'proje') return (bag.projeSaved || []).map(function(item) { return { source: 'proje', id: item.id, name: item.label, when: item.when }; });
-    if (section === 'idari' && slot === 'bep') return (bag.bepSaved || []).map(function(item) { return { source: 'bep', id: item.id, name: item.label, when: item.when }; });
     var rehber = bag.rehberSaved || [];
     if (section === 'rehber' && slot === 'yillik') return rehber.filter(function(item) { return item.kind === 'yillik'; }).map(function(item) { return { source: 'rehber', id: item.id, name: item.label, when: item.when }; });
     if (section === 'rehber' && slot === 'aylik') return rehber.filter(function(item) { return item.kind === 'aylik'; }).map(function(item) { return { source: 'rehber', id: item.id, name: item.label, when: item.when }; });
@@ -10961,32 +11086,35 @@ function openDosyaSection(sectionId) {
     var section = dosyaSection(sectionId);
     var uploads = officeBag().uploads || [];
     var legacy = ((officeBag().files || {})[section.index] || []);
-    var html = section.slots.map(function(slot) {
-        if (section.id === 'idari' && slot.id === 'gunluk') {
-            var grade = window._dosyaGunlukGrade || '';
-            var options = '<option value="">Sınıf seç</option>' + ['5', '6', '7', '8'].map(function(value) {
-                return '<option value="' + value + '"' + (grade === value ? ' selected' : '') + '>' + value + '. sınıf</option>';
-            }).join('');
-            return '<h3 style="color:#fff;margin:16px 0 8px;">Günlük plan</h3><select id="dosya-gunluk-grade" class="auth-input" onchange="paintDosyaGunluk()">' + options + '</select><div id="dosya-gunluk-list"></div>';
-        }
-        var rows = [];
-        uploads.filter(function(file) { return file.section === section.id && file.slot === slot.id; }).forEach(function(file) {
-            rows.push({
+    var rows = [];
+    section.slots.forEach(function(slot, slotIndex) {
+        var bucket = [];
+        uploads.filter(function(file) {
+            if (file.section !== section.id) return false;
+            if (file.slot === slot.id) return true;
+            return section.id === 'idari' && slot.id === 'yillik' && file.slot === 'bep';
+        }).forEach(function(file) {
+            bucket.push({
                 item: { source: 'upload', id: file.id, name: file.name, when: file.when },
                 extra: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="dosyaDelete(\'' + file.id + '\',\'' + section.id + '\')">Sil</button>'
             });
         });
         legacy.forEach(function(file, index) {
             var place = dosyaPlace(file.name, 'auto');
+            if (place.slot === 'bep') place.slot = 'yillik';
             if (place.section !== section.id || place.slot !== slot.id) return;
-            rows.push({ item: { source: 'legacy', id: 'L' + index, sec: section.index, index: index, name: file.name, when: 'Eski yükleme' }, extra: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="dosyaLegacyDelete(' + section.index + ',' + index + ',\'' + section.id + '\')">Sil</button>' });
+            bucket.push({ item: { source: 'legacy', id: 'L' + index, sec: section.index, index: index, name: file.name, when: 'Eski yükleme' }, extra: '<button class="auth-btn doc-mini" style="background:#b91c1c;" onclick="dosyaLegacyDelete(' + section.index + ',' + index + ',\'' + section.id + '\')">Sil</button>' });
         });
-        dosyaSystem(section.id, slot.id).forEach(function(item) { rows.push({ item: item }); });
-        rows = dosyaSortRows(rows);
-        return '<h3 style="color:#fff;margin:16px 0 8px;">' + slot.title + '</h3>' + officeDocTable(rows, true);
-    }).join('');
-    officeShell(section.title, html, '', 'dosya-sec:' + section.id);
-    if (section.id === 'idari') paintDosyaGunluk();
+        dosyaSystem(section.id, slot.id).forEach(function(item) { bucket.push({ item: item }); });
+        bucket.forEach(function(row) { row._slot = slotIndex; rows.push(row); });
+    });
+    rows.sort(function(a, b) {
+        if (a._slot !== b._slot) return a._slot - b._slot;
+        var diff = dosyaOrder(a.item && a.item.name) - dosyaOrder(b.item && b.item.name);
+        if (diff) return diff;
+        return String((a.item && a.item.name) || '').localeCompare(String((b.item && b.item.name) || ''), 'tr');
+    });
+    officeShell(section.title, rows.length ? officeDocTable(rows, true) : '<p style="color:#fff;">Belge yok.</p>', '', 'dosya-sec:' + section.id);
 }
 
 function openHomeroom() {
