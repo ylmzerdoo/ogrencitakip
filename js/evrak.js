@@ -222,8 +222,9 @@
     var plan = ps.map(function (p, pi) {
       var t = metinler[pi], ms = [], re = /\{\{(TARIH_\d+)\}\}/g, m, onceki = dolu.slice(-3).reverse();
       while ((m = re.exec(t))) { var rol = tarihRolu(t, m, onceki); if (rol) ms.push([m.index, re.lastIndex, '{{' + rol + '}}']); }
-      if (aile === 'zumre') {
-        var r2 = /\{\{SINIF\}\}( s[ıi]n[ıi]f[ıi]nda| S[ıI]n[ıi]f[ıi]| SINIFI)?/g;
+      if (aile === 'zumre' || aile === 'kulup') {
+        // kulüpte yalnız "{{SINIF}} sınıfında" (toplantı yeri); üye tablosundaki sınıf işaretine dokunulmaz
+        var r2 = aile === 'kulup' ? /\{\{SINIF\}\}( s[ıi]n[ıi]f[ıi]nda)/g : /\{\{SINIF\}\}( s[ıi]n[ıi]f[ıi]nda| S[ıI]n[ıi]f[ıi]| SINIFI)?/g;
         while ((m = r2.exec(t))) ms.push([m.index, r2.lastIndex, /nda$/.test(m[1] || '') ? '{{TOPLANTI_YERI_DA}}' : '{{TOPLANTI_YERI}}']);
       }
       if (t.trim()) dolu.push(t.trim());
@@ -412,6 +413,6 @@
   var API = { performansSayisi: performansSayisi, AILELER: AILELER, AY_ADLARI: AY_ADLARI, aile: aile, aileTahmin: aileTahmin, gorunur: gorunur, sinifUyar: sinifUyar, taban: taban, isaretler: isaretler, alan: alan, alanlar: alanlar,
     degerler: degerler, eksikler: eksikler, katilimcilar: katilimcilar, bransAdi: bransAdi, bransDuz: bransDuz, sayiYazi: sayiYazi, tarihTR: tarihTR, saatTR: saatTR, karma: karma, title: title,
     elleIsaretle: elleIsaretle, tatilOku: tatilOku, nobetGunleri: nobetGunleri, nobetDagit: nobetDagit, ayNo: ayNo, aySira: aySira,
-    bulunma: bulunma, raporNo: raporNo, uyarla: uyarla, evrakTur: evrakTur, evrakSinif: evrakSinif, sihirbazSec: sihirbazSec, kapsamTahmin: kapsamTahmin };
+    bulunma: bulunma, raporNo: raporNo, uyarla: uyarla, evrakTur: evrakTur, evrakSinif: evrakSinif, sihirbazSec: sihirbazSec, kapsamTahmin: kapsamTahmin, kulupAdi: kulupAdi };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { evrak: API });
 })(typeof window !== 'undefined' ? window : globalThis);

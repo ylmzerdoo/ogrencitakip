@@ -189,10 +189,14 @@
         var mevcut = paragrafYazilari(cs[hk2].xml), buyuk = UP(bosluk(T.metin(cs[0].xml))) === bosluk(T.metin(cs[0].xml)), parca = Math.max(1, Math.ceil(mevcut.length / hs.length)), r0 = rs[i];
         var yeniXml = hs.map(function (a, ai) {
           var dd = {}, ls; dd[0] = buyuk ? a : baslik(a);
-          if (var_) { ls = (plan[a] || []).map(function (l) { return gecmis ? yapildi(l) : sade(l); }); if (numarali(mevcut[0] || '')) ls = numarala(ls); }
+          // aynı satırdan kopyalanan aylar aynı Word listesini (numId) paylaşır: numara aydan aya sürüyordu (Ekim "2."den başlıyordu).
+          // Bölünen satırlarda liste numarası kaldırılır, her ayın maddeleri 1'den yazıyla numaralanır.
+          var otoNum = /<w:numPr>/.test(cs[hk2].xml);
+          if (var_) { ls = (plan[a] || []).map(function (l) { return gecmis ? yapildi(l) : sade(l); }); if (otoNum || numarali(mevcut[0] || '')) ls = numarala(ls); }
           else ls = mevcut.slice(ai * parca, (ai + 1) * parca); // plansız kulüp: taslaktaki yazılar aylara bölünür
           dd[hk2] = ls.length ? ls.join('\n') : '—';
-          return T.satirYaz(r0.xml, dd);
+          var sx = T.satirYaz(r0.xml, dd);
+          return otoNum ? sx.replace(/<w:numPr>[\s\S]*?<\/w:numPr>/g, '') : sx;
         }).join('');
         if (var_) adet += hs.length;
         isler.push({ r: r0, xml: yeniXml }); continue;
@@ -200,8 +204,11 @@
       if (var_) {
         var hk = 1, enUzun = -1; for (var k = 1; k < cs.length; k++) { var n = duz(cs[k].xml).length; if (n > enUzun) { enUzun = n; hk = k; } }
         var ls = []; hs.forEach(function (a) { (plan[a] || []).forEach(function (l) { ls.push(gecmis ? yapildi(l) : sade(l)); }); });
-        if (numarali(paragrafYazilari(cs[hk].xml)[0] || '')) ls = numarala(ls);
+        // tek aylık satırlar da aynı Word listesini paylaşabilir (Aralık "7."den başlıyordu): liste numarası yazıya çevrilir
+        var oto1 = /<w:numPr>/.test(cs[hk].xml);
+        if (oto1 || numarali(paragrafYazilari(cs[hk].xml)[0] || '')) ls = numarala(ls);
         d[hk] = ls.length ? ls.join('\n') : '—'; adet++;
+        if (oto1) { isler.push({ r: rs[i], xml: T.satirYaz(rs[i].xml, d).replace(/<w:numPr>[\s\S]*?<\/w:numPr>/g, '') }); continue; }
       }
       if (Object.keys(d).length) isler.push({ r: rs[i], d: d });
     }
@@ -263,10 +270,12 @@
   }
   /* Plan dosyasında kulüp adı BÜYÜK yazılmışsa ("GEZİ Kulübü internet sayfası") cümle içinde başlık biçimine çevrilir ("Gezi Kulübü"). */
   function adDuzelt(plan, ad) {
+    // kulüp adı kayıtta "Gezi" de olsa plan dosyasında "GEZİ kulübü" yazılmış olabilir: BÜYÜK yazılışı aranır
     var a = String(ad || '').replace(/\s+kul[üu]b[üu]\s*$/i, '').trim(), U = a.toLocaleUpperCase('tr');
-    if (!a || a !== U || !/[A-ZÇĞİÖŞÜ]/.test(a)) return plan;
+    if (!a || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(a)) return plan;
     var bas = function (w) { return w.charAt(0) + w.slice(1).toLocaleLowerCase('tr'); };
-    var yeni = a.split(' ').map(function (w, i) { var k = w.toLocaleLowerCase('tr'); return i && /^(ve|ile|veya)$/.test(k) ? k : w.split('-').map(bas).join('-'); }).join(' ');
+    var yeni = a !== U ? a : a.split(' ').map(function (w, i) { var k = w.toLocaleLowerCase('tr'); return i && /^(ve|ile|veya)$/.test(k) ? k : w.split('-').map(bas).join('-'); }).join(' ');
+    if (yeni === U) return plan;
     var re = new RegExp(U.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s+[Kk]ul[üu]b)', 'g'), o = {};
     Object.keys(plan).forEach(function (k) { o[k] = Array.isArray(plan[k]) ? plan[k].map(function (l) { return String(l).replace(re, yeni); }) : plan[k]; });
     return o;

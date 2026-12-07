@@ -336,7 +336,35 @@
   }
   // Öğrenci tabloları (birkaç sayfaya bölünmüş olabilir): taslaktaki satır sayısı kadar sırayla, artan son tabloya.
   // Öğrencisi kalmayan satırların bütün hücreleri boşalır (taslaktaki örnek değerlendirme yazıları başkasına yazılmaz).
+  /* Taslakta öğrenci tablosu sayfa sayfa birkaç kopyadır (her biri başlıklı, sabit satırlı). Öğrenci sayısı az olunca boş satırlar ve
+     boş kopyalar kalıyor, PDF'te bir tablonun hemen altında ikinci başlık çıkıyordu. Artık bütün öğrenciler İLK tabloya birer satır yazılır,
+     diğer kopyalar silinir; ilk öğrenci satırından önceki satırlar (başlık, sınıf/tarih, sütun adları) "her sayfada tekrarla" olur,
+     öğrenci satırı sayfa arasında bölünmez. Öğrenci yoksa eski davranış (taslaktaki satırlar boş). */
+  function trOzellik(tr, ek) {
+    if (/<w:trPr\/>/.test(tr)) return tr.replace('<w:trPr/>', '<w:trPr>' + ek + '</w:trPr>');
+    var m = /<w:trPr>([\s\S]*?)<\/w:trPr>/.exec(tr);
+    if (!m) return tr.replace(/^(<w:tr\b[^>]*>)((?:<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?)/, '$1$2<w:trPr>' + ek + '</w:trPr>');
+    var ic = m[1], ad = /<w:(\w+)/.exec(ek)[1]; if (ic.indexOf('<w:' + ad) >= 0) return tr;
+    var k = ic.search(ad === 'cantSplit' ? /<w:(trHeight|tblHeader|tblCellSpacing|jc|hidden)\b/ : /<w:(tblCellSpacing|jc|hidden)\b/);
+    var yeni = k >= 0 ? ic.slice(0, k) + ek + ic.slice(k) : ic + ek;
+    return tr.replace(m[0], '<w:trPr>' + yeni + '</w:trPr>');
+  }
   function ogrenciTablolari(tbls, ogrenciler) {
+    if (ogrenciler.length) {
+      var ilkI = -1; tbls.forEach(function (t, i) { if (ilkI < 0 && SATIR_OGR.test(t)) ilkI = i; });
+      if (ilkI >= 0) {
+        var tb = tbls[ilkI], rs0 = satirlar(tb), orn = rs0.filter(function (r) { return SATIR_OGR.test(r.xml); }).map(function (r) { return r.xml; });
+        var yeni0 = ogrenciler.map(function (o, j) { return trOzellik(satirIsaretDoldur(orn[j % orn.length], { OGRNO: o.no, OGRAD: o.ad }), '<w:cantSplit/>'); }).join('');
+        var x0 = '', son0 = 0, ilk0 = true, once = true;
+        rs0.forEach(function (r) {
+          x0 += tb.slice(son0, r.start);
+          if (SATIR_OGR.test(r.xml)) { if (ilk0) x0 += yeni0; ilk0 = false; once = false; }
+          else x0 += once ? trOzellik(r.xml, '<w:tblHeader/>') : r.xml;
+          son0 = r.end;
+        });
+        return { xmller: tbls.map(function (t, i) { return i === ilkI ? x0 + tb.slice(son0) : SATIR_OGR.test(t) ? '' : t; }), adet: ogrenciler.length };
+      }
+    }
     var k = 0, out = [];
     tbls.forEach(function (tbl, ti) {
       var rs = satirlar(tbl), ornek = rs.filter(function (r) { return SATIR_OGR.test(r.xml); }).map(function (r) { return r.xml; });

@@ -647,9 +647,38 @@
     }));
   }
   function pdfAraclari() { return Promise.all([betik(CDN_DP, function () { return root.docx && root.docx.renderAsync; }), betik(CDN_H2C, function () { return root.html2canvas; })]); }
+  /* PDF'e giden kopya (Word çıktısına dokunulmaz):
+     - FAZ 21: sayfa başında → sayfa sonu, art arda olanlar teke
+     - yüzen tablo (tblpPr): docx-preview yanına yazı akıtıyordu (rehberlik aylık raporunda imza satırı tablonun sağında harf harf) → akış içi tablo
+     - üst/alt bilgideki SAYFA alanı: docx-preview her sayfaya aynı sayıyı yazıyordu → yer tutucu, çizerken gerçek sayfa no */
+  var SNO = '#SAYFA#';
+  function alanSayfa(x) {
+    x = x.replace(/<w:fldSimple\b[^>]*w:instr="\s*PAGE\b[^"]*"[^>]*>[\s\S]*?<\/w:fldSimple>/g, '<w:r><w:t>' + SNO + '</w:t></w:r>');
+    return x.replace(/<w:r\b(?:(?!<\/w:r>)[\s\S])*?<w:fldChar w:fldCharType="begin"\/>[\s\S]*?<w:fldChar w:fldCharType="end"\/>\s*<\/w:r>/g, function (m) {
+      var ins = (m.match(/<w:instrText\b[^>]*>([^<]*)<\/w:instrText>/g) || []).map(function (s) { return s.replace(/<[^>]+>/g, ''); }).join('').trim();
+      if (!/^PAGE\b/.test(ins) || (m.match(/fldCharType="begin"/g) || []).length > 1) return m;
+      var rp = (/<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>/.exec(m.slice(m.lastIndexOf('fldCharType="separate"'))) || [''])[0];
+      return '<w:r>' + rp + '<w:t>' + SNO + '</w:t></w:r>';
+    });
+  }
   async function docxTemizle(bytes) {
-    var T = F.evrakDocx && (F.evrakDocx.pdfKirilma || F.evrakDocx.sayfaSonuTemizle), Z = root.JSZip; // FAZ 21: sayfa başında → sayfa sonu, art arda olanlar teke if (!T || !Z) return bytes;
-    try { var z = await Z.loadAsync(bytes), f = z.file('word/document.xml'); if (!f) return bytes; var x = await f.async('string'), y = T(x); if (y === x) return bytes; z.file('word/document.xml', y); return await z.generateAsync({ type: 'uint8array' }); } catch (e) { return bytes; }
+    var T = F.evrakDocx && (F.evrakDocx.pdfKirilma || F.evrakDocx.sayfaSonuTemizle), Z = root.JSZip;
+    if (!Z) return bytes;
+    try {
+      var z = await Z.loadAsync(bytes), f = z.file('word/document.xml'); if (!f) return bytes; var x = await f.async('string'), y = T ? T(x) : x, deg = false;
+      y = y.replace(/<w:tblpPr\b[^>]*\/>/g, '');
+      if (y !== x) { z.file('word/document.xml', y); deg = true; }
+      var ad = Object.keys(z.files).filter(function (n) { return /^word\/(header|footer)\d*\.xml$/.test(n); });
+      for (var i = 0; i < ad.length; i++) { var h = await z.file(ad[i]).async('string'), h2 = alanSayfa(h); if (h2 !== h) { z.file(ad[i], h2); deg = true; } }
+      return deg ? await z.generateAsync({ type: 'uint8array' }) : bytes;
+    } catch (e) { return bytes; }
+  }
+  // çizilecek alandaki sayfa no yer tutucuları (ilk seferde span'a sarılır, sonra her sayfada yeniden yazılır)
+  function sayfaNoYaz(el, n) {
+    var w = el.ownerDocument.createTreeWalker(el, 4), t, L = [];
+    while ((t = w.nextNode())) if (t.nodeValue.indexOf(SNO) >= 0) L.push(t);
+    L.forEach(function (t) { var p = t.parentNode, parca = t.nodeValue.split(SNO); for (var i = 0; i < parca.length; i++) { if (i) { var s = el.ownerDocument.createElement('span'); s.className = 'pdf-sno'; p.insertBefore(s, t); } if (parca[i]) p.insertBefore(el.ownerDocument.createTextNode(parca[i]), t); } p.removeChild(t); });
+    Array.prototype.forEach.call(el.querySelectorAll('.pdf-sno'), function (s) { s.textContent = String(n); });
   }
   function sayfaBos(sec) { var b = sec.querySelector('article') || sec; return !b.textContent.replace(/[\s​ ]/g, '') && !b.querySelector('img, svg, canvas, table'); }
   function ptPx(v, yedek) { var m = /([\d.]+)\s*(pt|px)?/.exec(v || ''); if (!m) return yedek; return m[2] === 'px' ? +m[1] : +m[1] * 96 / 72; }
@@ -665,6 +694,12 @@
   }
   // FAZ 21: birlikte kalacak aralıklar [üst, alt] (bölüm üstüne göre px): UYGUNDUR → müdür adı/unvanı; imza unvanı + üstündeki ad/tarih satırları; küçük imza tabloları
   var IMZA_UNVAN = /(müdürü|müdür\s*yardımcısı|müdür\s*yrd\.?|danışman\s+öğretmen|rehber\s+öğretmen|zümre\s+başkanı|sınıf\s+öğretmeni|öğretmeni|başkanı|üyesi|sekreter|sayman|veli)\s*$/i;
+  function baslikMi(e, t) {
+    if (!t || t.length > 100 || /[.,;]$/.test(t) || (t.match(/[A-Za-zÇĞİÖŞÜçğıöşü]/g) || []).length < 3) return false;
+    if (t === t.toLocaleUpperCase('tr')) return true;
+    var sp = Array.prototype.filter.call(e.querySelectorAll('span'), function (s) { return !s.children.length && s.textContent.trim(); });
+    return (sp.length ? sp : [e]).every(function (s) { return +gcs(s).fontWeight >= 600; });
+  }
   function imzaBloklari(sec, r0) {
     var els = Array.prototype.filter.call(sec.querySelectorAll('article p, article table'), function (e) { return e.tagName === 'TABLE' ? !e.parentElement.closest('table') : !e.closest('table'); });
     var kutu = function (e) { var b = e.getBoundingClientRect(); return [Math.round(b.top - r0), Math.round(b.bottom - r0)]; };
@@ -683,6 +718,12 @@
         for (var u = i - 1; u >= 0; u--) { var tu = yazi(els[u]); if (!tu) continue; if (els[u].tagName !== 'TABLE' && tu.length < 40 && /\d{2,4}\s*$|\.{2,}\s*\/|\/\s*20\d\d/.test(tu)) bas = u; break; } // üstündeki tarih satırı
       } else if (IMZA_UNVAN.test(t)) { // unvan + üstündeki en çok 2 kısa satır (ad, tarih/imza)
         son = i; bas = i; for (var u2 = i - 1, n2 = 0; u2 >= 0 && n2 < 2; u2--) { var tu2 = yazi(els[u2]); if (!tu2) continue; if (els[u2].tagName === 'TABLE' || tu2.length > 60) break; bas = u2; n2++; }
+      }
+      if (bas < 0 && baslikMi(e, t)) { // başlık sonrakinin ilk satırıyla birlikte (Word'deki "sonrakiyle birlikte"): sayfa sonunda yalnız kalmasın
+        for (var s2 = i + 1; s2 < els.length; s2++) { var n3 = els[s2]; if (!yazi(n3)) continue;
+          var bk = kutu(e), nk = n3.tagName === 'TABLE' ? kutu(n3.querySelector('tr') || n3) : kutu(n3), alt2 = Math.min(nk[1], nk[0] + 48);
+          if (alt2 - bk[0] > 0 && alt2 - bk[0] < H * 0.3) out.push([bk[0], alt2]); break; }
+        return;
       }
       if (bas < 0 || son < 0) return;
       var a = kutu(els[bas])[0], b = kutu(els[son])[1]; if (b - a > 0 && b - a < H * 0.4) out.push([a, b]);
@@ -818,20 +859,53 @@
     });
     (NB.baglam || []).forEach(function (sc) { if (!/^docx_[\w-]+$/.test(sc)) return; Array.prototype.forEach.call(ic.querySelectorAll('p.' + sc), function (p) { var s = p.nextElementSibling; if (s && s.tagName === 'P' && s.classList.contains(sc)) { p.style.marginBottom = '0'; s.style.marginTop = '0'; } }); });
   }
+  /* Satır aralığı: docx-preview Word'ün "tek/1,15/çoklu" aralığını yazı boyunun katı yazar (line-height:1). Word ise bunu yazı tipinin
+     doğal satır yüksekliğiyle çarpar (Calibri ≈1,22; Times/Arial ≈1,15). Fark: PDF'te satırlar sık, hücrede son satırın alt
+     harfleri çizgiye değiyordu, sayfa kırılımları Word'den farklıydı. Birimsiz satır yükseklikleri yazı tipine göre çarpılır
+     (pt ile verilmiş "tam" aralıklara dokunulmaz). */
+  function satirAraligi(fd, ic) {
+    var gw = fd.defaultView, ilk = ic.querySelector('section.docx p'), ff = ilk ? gw.getComputedStyle(ilk).fontFamily : '';
+    var k = /calibri|carlito/i.test(ff) ? 1.22 : /cambria|candara|corbel|constantia|segoe/i.test(ff) ? 1.17 : 1.15;
+    var carp = function (v) { return /^\s*[\d.]+\s*$/.test(v || '') ? String(Math.round(parseFloat(v) * k * 1000) / 1000) : null; };
+    Array.prototype.forEach.call(fd.styleSheets, function (sh) { var rs; try { rs = sh.cssRules; } catch (e) { return; }
+      Array.prototype.forEach.call(rs || [], function (r) { if (r.style && r.style.lineHeight) { var y = carp(r.style.lineHeight); if (y) r.style.lineHeight = y; } }); });
+    Array.prototype.forEach.call(ic.querySelectorAll('[style*="line-height"]'), function (e) { var y = carp(e.style.lineHeight); if (y) e.style.lineHeight = y; });
+    /* Word'de satır yüksekliğini satırdaki yazılar belirler; HTML'de paragrafın kendi yazı boyu da ("strut") satırı büyütür.
+       docx-preview paragrafa stilin boyunu (ör. 12 pt) verir, yazılar 8 pt olsa da satır 12 pt'lik açılıyordu (tablolar uzuyordu).
+       Yazısı olan paragrafın boyu içindeki en büyük yazının boyuna indirilir. */
+    Array.prototype.forEach.call(ic.querySelectorAll('section.docx p'), function (p) {
+      var pf = parseFloat(gw.getComputedStyle(p).fontSize) || 0, en = 0, w = fd.createTreeWalker(p, 4), t;
+      while ((t = w.nextNode())) if (t.nodeValue.replace(/[\s​ ]/g, '')) en = Math.max(en, parseFloat(gw.getComputedStyle(t.parentNode).fontSize) || 0);
+      if (en && en < pf - 0.5) p.style.fontSize = en + 'px';
+    });
+    return k;
+  }
+  /* Sekmeler: docx-preview sekmeyi "word-spacing" ile genişletilmiş bir boşlukla çizer; html2canvas word-spacing'i
+     uygulamaz → PDF'te sekme daralıyor, imzadaki sağ sütun ("Müdür BEY", "Okul Müdürü") sola kayıyordu.
+     Ekrandaki gerçek genişlik ölçülüp sekme o genişlikte bir kutuya çevrilir. */
+  function sekmeSabitle(ic) {
+    var L = Array.prototype.map.call(ic.querySelectorAll('.docx-tab-stop'), function (s) { return [s, s.getBoundingClientRect().width]; });
+    L.forEach(function (x) { var s = x[0]; s.style.wordSpacing = '0'; s.style.display = 'inline-block'; s.style.width = Math.max(0, x[1]) + 'px'; s.style.whiteSpace = 'pre'; s.textContent = ''; });
+  }
   async function docxPdfBayt(bytes) {
     try { await pdfAraclari(); } catch (e) { console.warn(e.message + ' → yedek PDF motoru'); return docxPdfBaytEski(bytes); }
     bytes = await docxTemizle(bytes); var harita = await numBilgi(bytes);
     // FAZ 19: Word sayfaları ayrı, gizli bir çerçevede (iframe) dizilir: sitenin CSS'i (mobil kuralları dahil) ve ekran genişliği belgeyi etkilemez → masaüstü ve telefonda aynı sayfalar
     var host = document.createElement('iframe'); host.setAttribute('aria-hidden', 'true'); host.tabIndex = -1;
     host.style.cssText = 'position:fixed;left:-30000px;top:0;width:2400px;height:1600px;border:0;visibility:visible;pointer-events:none;'; document.body.appendChild(host);
-    var fd = host.contentDocument; fd.open(); fd.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff;color:#000;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style></head><body><div id="pdfIc"></div></body></html>'); fd.close();
+    var fd = host.contentDocument; fd.open(); fd.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff;color:#000;-webkit-text-size-adjust:100%;text-size-adjust:100%}section.docx tr{text-align:start!important}</style></head><body><div id="pdfIc"></div></body></html>'); fd.close();
     var ic = fd.getElementById('pdfIc');
     var olcek = (root.innerWidth || 1200) < 700 ? 1.6 : 2, tum = [];
     try {
       await root.docx.renderAsync(new Blob([bytes]), ic, ic, { className: 'docx', inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: true, ignoreWidth: false, ignoreHeight: false, ignoreFonts: false, experimental: true, trimXmlDeclaration: true, useBase64URL: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true });
       if (fd.fonts && fd.fonts.ready) { try { await fd.fonts.ready; } catch (e) {} }
+      try { satirAraligi(fd, ic); } catch (e) { console.warn('satır aralığı: ' + e.message); }
       try { numaraYaz(fd, ic, harita); } catch (e) { console.warn('numara: ' + e.message); }
       await bekle(60);
+      // docx-preview sekme genişliklerini çizimden yarım saniye kadar sonra hesaplar: hepsi hesaplanana kadar beklenir (en çok 2 sn)
+      var tabs = ic.querySelectorAll('.docx-tab-stop');
+      for (var tb = 0; tabs.length && tb < 20 && Array.prototype.some.call(tabs, function (s) { return !s.style.wordSpacing; }); tb++) await bekle(100);
+      try { sekmeSabitle(ic); } catch (e) { console.warn('sekme: ' + e.message); }
       var secs = Array.prototype.slice.call(ic.querySelectorAll('section.docx'));
       if (!secs.length) throw new Error('Word sayfaları okunamadı');
       for (var i = 0; i < secs.length; i++) {
@@ -843,11 +917,11 @@
         var pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0, top = Math.min(Math.round(sec.offsetHeight), icerikSon(sec) + pb + 2);
         var sayfaPt = { ptW: W * 0.75, ptH: H0 * 0.75 };
         if (top <= H + 2) { // tek sayfa: tam sayfa boyunda çiz
-          sec.style.height = H + 'px'; sec.style.overflow = 'hidden';
+          sec.style.height = H + 'px'; sec.style.overflow = 'hidden'; sayfaNoYaz(sec, tum.length + 1);
           var c = await cizH2c(sec, olcek / f, Wc, H); if (tuvalBos(c, pb / H)) continue; tum.push(Object.assign({ jpeg: jpeg(c), pxW: c.width, pxH: c.height }, sayfaPt)); continue;
         }
         if (top <= H * 1.15) { // az taşan sayfa (Word'ün sıkı satır aralığı tek sayfaya sığdırır): eski sitedeki gibi küçültülerek tek sayfa
-          sec.style.height = top + 'px'; sec.style.overflow = 'hidden'; if (alt) alt.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px';
+          sec.style.height = top + 'px'; sec.style.overflow = 'hidden'; sayfaNoYaz(sec, tum.length + 1); if (alt) alt.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px';
           var cc = await cizH2c(sec, olcek / f, Wc, top), sc = H / top, pc = document.createElement('canvas'); pc.width = Math.round(W * olcek); pc.height = Math.round(H0 * olcek);
           var gx = pc.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, pc.width, pc.height); gx.drawImage(cc, Math.round(pc.width * (1 - sc) / 2), 0, Math.round(pc.width * sc), pc.height);
           tum.push(Object.assign({ jpeg: jpeg(pc), pxW: pc.width, pxH: pc.height }, sayfaPt)); continue;
@@ -865,7 +939,7 @@
           var kf = kop.querySelector('footer'); if (kf && alt) kf.style.display = 'none';
           kes.appendChild(kop); sayfa.appendChild(kes);
           if (alt) { var af = alt.cloneNode(true); af.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px'; sayfa.appendChild(af); }
-          ic.appendChild(sayfa);
+          ic.appendChild(sayfa); sayfaNoYaz(sayfa, tum.length + 1);
           try { var c2 = await cizH2c(sayfa, olcek / f, Wc, H); if (!tuvalBos(c2, pb / H)) tum.push(Object.assign({ jpeg: jpeg(c2), pxW: c2.width, pxH: c2.height }, sayfaPt)); } finally { sayfa.remove(); }
           bas = e; k++;
         }

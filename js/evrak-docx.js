@@ -59,6 +59,7 @@
     d.adlar.forEach(function (n) { d.xml[n] = I.doldurIsaretli(d.xml[n], dm).xml; });
     var kalan = []; d.adlar.forEach(function (n) { (D.paragraflar(d.xml[n]).map(function (p) { return D.metin(p.xml); }).join(' ').match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).forEach(function (k) { if (kalan.indexOf(k) < 0) kalan.push(k); }); });
     if (kalan.length) return { hata: 'Doldurulamayan yerler kaldı: ' + kalan.join(', '), eksik: [] };
+    d.adlar.forEach(function (n) { d.xml[n] = d.xml[n].replace(/<w:highlight\b[^>]*\/>/g, ''); }); // taslaktan kalma sarı vurgu (ör. "2026-2027")
     d.xml['word/document.xml'] = imzaBirlikte(imzaSekme(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml'])))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
   }
@@ -86,9 +87,18 @@
     // FAZ 21: yazıdan sonra paragrafın sonunda sayfa sonu var mı (sonrasında yazı yok)
     function sonuKirik(s) { var k = s.lastIndexOf('w:type="page"'); if (k < 0) return false; var re = /<w:t(?:\s[^>]*)?>[^<]*\S[^<]*<\/w:t>/g, m, y = -1; while ((m = re.exec(s))) y = m.index; return k > y; }
     var bekleyen = null; // içerikten sonra henüz kullanılmamış sayfa sonu: 'kesme' (boş paragraf), 'ic' (yazının sonundaki kırılma), 'bolum' (yeni sayfa bölümü)
+    /* Boş satır dizileri (taslaktaki art arda Enter): sayfa sonundan / "sayfa başında" başlıktan / yeni sayfa bölümünden hemen önce
+       hiçbir işe yaramaz, yalnız sayfayı taşırıp boş sayfa bırakır → silinir. Başka yerde en çok 2 boş satır kalır
+       (imza ya da tarih alt sayfaya tek başına taşmasın). */
+    var dizi = [], ENCOK = 2;
+    function diziSil(hepsi) { dizi.slice(hepsi ? 0 : ENCOK).forEach(function (k) { sil[k] = 1; }); dizi = []; }
     for (var i = 0; i < L.length; i++) {
       var s = L[i]; if (!/^<w:(p|tbl|sdt)\b/.test(s)) continue;
       var p = /^<w:p\b/.test(s), bolum = p && /<w:sectPr\b/.test(s), dolu = !p || icerikli(s), surekli = bolum && /<w:type w:val="continuous"\/>/.test(s);
+      if (dolu) diziSil(p && PBB.test(s));
+      else if (bolum) diziSil(!surekli);
+      else if (kesmeMi(s)) diziSil(true);
+      else if (kesme < 0 && !/<w:keepNext\b/.test(s)) dizi.push(i);
       if (dolu) {
         // FAZ 21: bekleyen sayfa sonundan sonra "sayfa başında" (pageBreakBefore) başlayan bölüm başlığı → iki kırılma = boş sayfa
         if (p && bekleyen && PBB.test(s)) {
@@ -107,6 +117,7 @@
       if (kesme >= 0) bos.push(i);
     }
     if (kesme >= 0) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); } // belge sonu: son sayfa boş kalmasın
+    dizi.slice(1).forEach(function (k) { sil[k] = 1; }); // belge sonundaki boş satırlardan biri kalır (tablodan sonra paragraf gerekir)
     if (!Object.keys(sil).length && L.join('') === xml.slice(b0 + 8, b1)) return xml;
     return xml.slice(0, b0 + 8) + L.filter(function (s, i) { return !sil[i]; }).join('') + xml.slice(b1);
   }
@@ -134,15 +145,18 @@
     var sec = xml.slice(xml.lastIndexOf('<w:sectPr', b1)), num = function (re, v) { var m = re.exec(sec); return m ? +m[1] : v; };
     var pos = Math.round((num(/<w:pgSz\b[^>]*\bw:w="(\d+)"/, 11906) - num(/<w:pgMar\b[^>]*\bw:left="(\d+)"/, 1417) - num(/<w:pgMar\b[^>]*\bw:right="(\d+)"/, 1417)) * 0.6);
     if (!(pos > 1500)) return xml;
-    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false, TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, AC = '<w:t xml:space="preserve">';
+    // taslakta aradaki boşluk sekmelerle karışık olabilir ("Danışman Öğretmen⇥⇥⇥⇥   Deneme MÜDÜR"): sekme tek karakter sayılır
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false, TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g, AC = '<w:t xml:space="preserve">';
     L.forEach(function (s, i) {
-      if (!/^<w:p\b/.test(s) || /<w:tabs>|<w:tab\/>|<w:sectPr\b|<w:numPr>|<w:txbx|<w:drawing|<w:pict/.test(s) || /<w:jc w:val="(center|right|end|both|distribute)"/.test(s)) return;
-      var T = '', mm; TRE.lastIndex = 0; while ((mm = TRE.exec(s))) T += mm[1];
-      var m = /^(\s*)(\S.*?\S|\S)( {8,})(\S.*?)\s*$/.exec(T);
-      if (!m || / {4,}/.test(m[2]) || / {4,}/.test(m[4]) || m[2].length > 50 || m[4].length > 50 || /:$/.test(m[2]) || /^[:;.,]/.test(m[4])) return;
+      if (!/^<w:p\b/.test(s) || /<w:tabs>|<w:sectPr\b|<w:numPr>|<w:txbx|<w:drawing|<w:pict/.test(s) || /<w:jc w:val="(center|right|end|both|distribute)"/.test(s)) return;
+      var T = '', mm; TRE.lastIndex = 0; while ((mm = TRE.exec(s))) T += mm[1] == null ? '\t' : mm[1];
+      var m = /^( *)([^\s].*?[^\s]|[^\s])([ \t]{2,})([^\s].*?)\s*$/.exec(T);
+      if (!m || /\t| {4,}/.test(m[2]) || /\t| {4,}/.test(m[4]) || m[2].length > 50 || m[4].length > 50 || /:$/.test(m[2]) || /^[:;.,]/.test(m[4])) return;
+      if ((m[3].match(/\t/g) || []).length * 4 + (m[3].match(/ /g) || []).length < 8) return;
       var g0 = m[1].length + m[2].length, g1 = g0 + m[3].length, o = 0, kondu = false;
       // boşluk dizisi birden çok yazı parçasına bölünmüş olabilir: hepsinden silinir, sekme dizinin başladığı parçaya konur
       var y = s.replace(TRE, function (all, ic) {
+        if (ic == null) { var t0 = o; o++; if (t0 < g0 || t0 >= g1) return all; if (!kondu && t0 === g0) { kondu = true; return all; } return ''; }
         var a = o, b = o + ic.length; o = b;
         if (b <= g0 || a >= g1) return all;
         var on = ic.slice(0, Math.max(0, g0 - a)), son = ic.slice(Math.max(0, g1 - a));
@@ -194,6 +208,7 @@
     L.forEach(function (s, i) { if (/^<w:p\b/.test(s) && !/<w:sectPr\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:tbl\b/.test(s)) P.push({ i: i, tablo: true }); });
     var UNVAN = /(müdürü|müdür\s*yardımcısı|müdür\s*yrd\.?|danışman\s+öğretmen|rehber\s+öğretmen|zümre\s+başkanı|sınıf\s+öğretmeni|öğretmeni|başkanı)\s*$/i;
     function tut(k) { var s = L[k]; if (/<w:keepNext\b/.test(s)) return; degisti = true;
+      if (/^<w:p\b[^>]*>\s*<w:pPr\/>/.test(s)) { L[k] = s.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>'); return; }
       if (/<w:pPr>/.test(s) || /<w:pPr\s/.test(s)) L[k] = /<w:pStyle\b[^>]*\/>/.test(s) ? s.replace(/(<w:pStyle\b[^>]*\/>)/, '$1<w:keepNext/>') : s.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
       else L[k] = s.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>'); }
     P.forEach(function (x, j) {
@@ -204,6 +219,23 @@
       } else if (UNVAN.test(x.t)) {
         for (var v = j - 1, m = 0; v >= 0 && m < 2; v--) { if (P[v].tablo || P[v].t.length > 60) break; tut(P[v].i); if (P[v].t) m++; }
       }
+    });
+    /* Tablonun hemen altındaki imza: tablo sayfayı doldurunca imza sonraki sayfaya tek başına düşüyordu (kulüp yıl sonu).
+       Tablonun son satırı ve aradaki boş satırlar da "sonrakiyle birlikte" olur: son satır imzayla birlikte geçer. */
+    P.forEach(function (x, j) {
+      if (!x.tablo) return;
+      var k = j + 1; while (k < P.length && !P[k].tablo && !P[k].t) k++;
+      if (k >= P.length || P[k].tablo || P[k].t.length > 60 || !/<w:keepNext\b/.test(L[P[k].i])) return;
+      for (var b = j + 1; b < k; b++) tut(P[b].i);
+      var tb = L[x.i], r0 = tb.lastIndexOf('<w:tr '), r1 = tb.lastIndexOf('<w:tr>'); r0 = Math.max(r0, r1); if (r0 < 0) return;
+      var son = tb.slice(r0); if (/<w:tbl\b/.test(son)) return; // iç içe tablo: dokunma
+      var y = son.replace(/<w:p\b(?:[^>]*[^\/])?>(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, function (p) {
+        if (/<w:keepNext\b/.test(p)) return p;
+        if (/<w:pPr\/>/.test(p)) return p.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>');
+        if (/<w:pPr>|<w:pPr\s/.test(p)) return /<w:pStyle\b[^>]*\/>/.test(p) ? p.replace(/(<w:pStyle\b[^>]*\/>)/, '$1<w:keepNext/>') : p.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
+        return p.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>');
+      });
+      if (y !== son) { L[x.i] = tb.slice(0, r0) + y; degisti = true; }
     });
     return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
   }
@@ -252,7 +284,7 @@
   function par(t, o) { o = o || {}; return '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (o.after == null ? 80 : o.after) + '"/>' + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '') + '</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>' + (o.b ? '<w:b/>' : '') + '<w:sz w:val="' + (o.sz || 22) + '"/></w:rPr><w:t xml:space="preserve">' + esc(t) + '</w:t></w:r></w:p>'; }
   function hucre(t, w, o) { o = o || {}; return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.fill ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.fill + '"/>' : '') + '</w:tcPr>' + par(t, { jc: o.jc || 'center', b: o.b, sz: 20, after: 0 }) + '</w:tc>'; }
   async function nobetDocx(ust, gunler, JSZip) {
-    var B = '<w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/>';
+    var B = '<w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/>';
     var satir = function (a, b, c, o) { return '<w:tr>' + hucre(a, 2200, o) + hucre(b, 2200, o) + hucre(c, 4800, Object.assign({}, o, { jc: o && o.bas ? 'center' : 'left' })) + '</w:tr>'; };
     var tablo = '<w:tbl><w:tblPr><w:tblW w:w="9200" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>' + B + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' +
       satir('Tarih', 'Gün', 'Nöbetçi öğrenci', { b: 1, fill: 'FFEDD5', bas: 1 }) + gunler.map(function (g) { return satir(g.etiket, g.gun, g.kim, g.tatil ? { fill: 'FEE2E2', b: 1 } : {}); }).join('') + '</w:tbl>';
