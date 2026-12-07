@@ -16,6 +16,7 @@
   function oku() { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { return null; } }
   function yaz() { if (S) sessionStorage.setItem(KEY, JSON.stringify(S)); else sessionStorage.removeItem(KEY); }
   function ust(baslik, geri) {
+    document.body.classList.remove('giris-ekran'); // FAZ 17: giriş zemini yalnız giriş ekranında
     return '<div class="og-ust no-print">' + (geri ? '<a class="btn x" href="' + geri + '">← Geri</a>' : '') + '<h1>' + baslik + '</h1>' +
       '<span class="mut" style="margin-left:auto">' + esc(S.ad) + ' · ' + esc(S.sinif) + '/' + esc(S.sube) + ' · <a href="#" id="ogCik">Çıkış</a></span></div>';
   }
@@ -58,8 +59,8 @@
   /* ---------- giriş (FAZ 4: okul seçilmez; Sınıf → Şube → No → Ad soyad. Aynı öğrenci birden çok okulda eşleşirse okul sorulur) ---------- */
   var HARFLER = 'ABCDEFGHIJKLMN'.split('');
   async function giris() {
-    app.innerHTML = '<div class="panel" style="max-width:440px;margin:6vh auto"><div class="giris-sec"><a class="on" href="#/ogrenci">Öğrenci girişi</a><a href="#/ana">Öğretmen girişi</a></div><h1 style="text-align:center">Öğrenci girişi</h1>' +
-      '<p class="mut" style="text-align:center">Bilgilerin öğretmeninin listesindekiyle aynı olmalı.</p><form id="ogF">' +
+    document.body.classList.add('giris-ekran'); // FAZ 17
+    app.innerHTML = '<div class="panel giris-kart">' + (F.girisSekme ? F.girisSekme('ogrenci') : '') + '<h1 class="giris-bas">FENOMENAL</h1><form id="ogF">' +
       '<div class="grid2"><label>Sınıf<select id="ogSinif" required><option value="">Seç</option>' + ['5', '6', '7', '8'].map(function (g) { return '<option value="' + g + '">' + g + '. sınıf</option>'; }).join('') + '</select></label>' +
       '<label>Şube<select id="ogSube" required><option value="">Önce sınıf</option></select></label></div>' +
       '<label style="margin-top:10px">Okul numarası<input id="ogNo" inputmode="numeric" required autocomplete="off"></label>' +

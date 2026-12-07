@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   var F = root.FEN = root.FEN || {};
-  var OLCEK = 2;                                   // ~192 dpi
+  var OLCEK_V = 2;                                 // ~192 dpi (Word şablonu → PDF); ekran alanları 3 (~288 dpi)
   var A4 = { w: 794, h: 1123 }, KENAR = 38;        // px (96 dpi), 10 mm kenar
   var DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -102,8 +102,8 @@
     if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
     var m = sayfa.m, icW = sayfa.w - m.l - m.r, icH = sayfa.h - m.t - m.b;
     var W = Math.max(icW, ic.scrollWidth); if (W > icW + 1) { ic.style.width = W + 'px'; await bekle(0); }
-    var olc = icW / W, H = Math.max(1, ic.scrollHeight), dilim;
-    if (opt.tek && H * olc <= icH * 1.35) { olc = Math.min(olc, icH / H); dilim = [[0, H]]; }
+    var olc = icW / W, H = Math.max(1, ic.scrollHeight), dilim, OLCEK = opt.olcek || OLCEK_V;
+    if (opt.tek === 'zorla' || (opt.tek && H * olc <= icH * 1.35)) { olc = Math.min(olc, icH / H); dilim = [[0, H]]; } // FAZ 17: 'zorla' = her zaman tek sayfa
     else dilim = kesimler(ic, H, icH / olc);
     var xs = new XMLSerializer(), xhtml = xs.serializeToString(ic), stil = opt.stil == null ? sayfaCss() : opt.stil;
     var ub = opt.ustBilgi ? { x: xs.serializeToString(opt.ustBilgi.ic), h: opt.ustBilgi.ic.scrollHeight, y: opt.ustBilgi.y } : null;
@@ -157,15 +157,47 @@
     c.style.zoom = ''; c.style.width = ''; c.style.maxWidth = 'none';
     return c;
   }
+  /* FAZ 17: AKILLI A4. Yazı Word çıktısıyla aynı (Calibri). Yön kendiliğinden: .dikey → dikey; .tek (quiz, etkinlik ölçeği,
+     analiz raporu) → iki yönde de ölçülür, tek sayfaya hangi yönde daha büyük sığıyorsa o; diğerleri dikey genişliğe sığmıyorsa yatay.
+     .tek alanlar KESİN TEK SAYFA: önce sıkı düzen (satır yüksekliği, hücre dolgusu, yazı boyu kademeli küçülür), kalan fark ölçekle. */
+  var YAZI = "Calibri,Carlito,'Segoe UI',Arial,sans-serif";
+  var SIKI = ['', 'pdf-s1', 'pdf-s2', 'pdf-s3'];
+  var SIKI_CSS = '.indir-alan .pdf-s1 table td,.indir-alan .pdf-s1 table th{padding:3px 6px!important;line-height:1.2!important}' +
+    '.indir-alan .pdf-s2{font-size:12.5px!important}.indir-alan .pdf-s2 table td,.indir-alan .pdf-s2 table th{padding:2px 5px!important;line-height:1.12!important;font-size:12.5px!important}.indir-alan .pdf-s2 .rz{padding:0 5px!important}' +
+    '.indir-alan .pdf-s3{font-size:11px!important}.indir-alan .pdf-s3 table td,.indir-alan .pdf-s3 table th{padding:1px 4px!important;line-height:1.05!important;font-size:11px!important}.indir-alan .pdf-s3 .rz{padding:0 4px!important}.indir-alan .pdf-s3 .imza{margin-top:10px!important}.indir-alan .pdf-s3 h3,.indir-alan .pdf-s3 p{margin:4px 0!important}';
+  function tekMi(el) { return !!(el && (el.classList.contains('tek') || el.closest('.tek'))); }
+  function sayfaOl(dik) { var s = dik ? { w: A4.w, h: A4.h } : { w: A4.h, h: A4.w }; s.m = { t: KENAR, r: KENAR, b: KENAR, l: KENAR }; return s; }
+  // kopyayı verilen genişlikte kurar; .tek'te sığana kadar sıkılaştırır. Döner {k, W, H, olc, sayfa}
+  async function kur(el, dik, tek) {
+    var sayfa = sayfaOl(dik), icW = sayfa.w - 2 * KENAR, icH = sayfa.h - 2 * KENAR;
+    var k = kapsayici(icW, 'indir-alan'); k.ic.style.font = '14px/1.35 ' + YAZI;
+    var st = document.createElement('style'); st.textContent = SIKI_CSS; k.dis.appendChild(st);
+    var c = kopyaHazirla(el); k.ic.appendChild(c);
+    var W, H, olc;
+    for (var i = 0; i < (tek ? SIKI.length : 1); i++) {
+      if (i) c.classList.add(SIKI[i]);
+      await bekle(0); W = Math.max(icW, k.ic.scrollWidth); H = Math.max(1, k.ic.scrollHeight); olc = Math.min(icW / W, icH / H);
+      if (olc >= 0.999 && W <= icW + 1) break;
+    }
+    return { k: k, W: W, H: H, olc: Math.min(icW / W, icH / H), genis: W > icW + 1, sayfa: sayfa };
+  }
+  async function yonBul(el, opt) {
+    if (opt.dikey != null) return !!opt.dikey;
+    if (dikeyMi(el)) return true;
+    var tek = tekMi(el), d = await kur(el, true, tek), y = null;
+    try {
+      if (!tek) return !d.genis;                    // dikey genişliğe sığıyorsa dikey (yazı/evrak), değilse yatay (çizelge)
+      y = await kur(el, false, true);
+      return d.olc >= y.olc;                         // tek sayfada hangi yönde daha büyük kalıyorsa
+    } finally { d.k.dis.remove(); if (y) y.k.dis.remove(); }
+  }
   async function alanPdf(el, opt) {
     opt = opt || {};
     if (!el) throw new Error('İndirilecek belge alanı bulunamadı.');
-    var dik = opt.dikey != null ? opt.dikey : dikeyMi(el), sayfa = dik ? { w: A4.w, h: A4.h } : { w: A4.h, h: A4.w };
-    sayfa.m = { t: KENAR, r: KENAR, b: KENAR, l: KENAR };
-    var k = kapsayici(sayfa.w - 2 * KENAR, 'indir-alan'); k.ic.style.font = '15px/1.45 system-ui,Segoe UI,Roboto,sans-serif'; k.ic.appendChild(kopyaHazirla(el));
-    try { var bytes = await pdfCiz(k.ic, sayfa, { tek: !dik }); } finally { k.dis.remove(); }
+    var tek = tekMi(el), dik = await yonBul(el, opt), r = await kur(el, dik, tek);
+    try { var bytes = pdfYap(await pdfSayfalar(r.k.ic, r.sayfa, { tek: tek ? 'zorla' : !dik, olcek: 3, stil: sayfaCss() + SIKI_CSS })); } finally { r.k.dis.remove(); }
     var ad = adYap(alanAdi(el, opt.ad), '.pdf'); if (opt.indirme !== false) blobIndir(bytes, ad, 'application/pdf');
-    return { bytes: bytes, ad: ad };
+    return { bytes: bytes, ad: ad, dikey: dik };
   }
 
   /* ================= ekran alanı → Word (.docx) ================= */
@@ -179,11 +211,12 @@
     if (cs.fontStyle === 'italic') r += '<w:i/>';
     if (/underline/.test(cs.textDecorationLine || cs.textDecoration || '')) r += '<w:u w:val="single"/>';
     var c = renk(cs.color); if (c && c !== '000000' && c !== '0F172A') r += '<w:color w:val="' + c + '"/>';
-    var hp = Math.round(parseFloat(cs.fontSize || '14') * 0.75 * 2); hp = Math.max(12, Math.min(40, hp)); r += '<w:sz w:val="' + hp + '"/><w:szCs w:val="' + hp + '"/>';
+    var hp = Math.round(parseFloat(cs.fontSize || '14') * 0.75 * 2); hp = Math.max(12, Math.min(SIK_HP ? SIK_HP + (/^H[1-3]$/.test(el.tagName) || el.closest('.bas') ? 4 : 0) : 40, hp)); r += '<w:sz w:val="' + hp + '"/><w:szCs w:val="' + hp + '"/>';
     return t.split('\n').map(function (p, i) { return (i ? '<w:r><w:rPr>' + r + '</w:rPr><w:br/></w:r>' : '') + (p ? '<w:r><w:rPr>' + r + '</w:rPr><w:t xml:space="preserve">' + xe(p) + '</w:t></w:r>' : ''); }).join('');
   }
   function jcAl(el) { var a = getComputedStyle(el).textAlign; return /center/.test(a) ? 'center' : /right|end/.test(a) ? 'right' : /justify/.test(a) ? 'both' : 'left'; }
-  function pXml(runs, jc, hucre) { return '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (hucre ? 0 : 80) + '" w:line="240" w:lineRule="auto"/><w:jc w:val="' + jc + '"/></w:pPr>' + runs + '</w:p>'; }
+  var SIK_HP = 0; // FAZ 17: .tek alanın Word'ünde en büyük yazı boyu (yarım punto); 0 = sınırsız
+  function pXml(runs, jc, hucre) { return '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (hucre || SIK_HP ? 0 : 80) + '" w:line="240" w:lineRule="auto"/><w:jc w:val="' + jc + '"/></w:pPr>' + runs + '</w:p>'; }
   // el içindeki blokları Word paragraf/tablosuna çevirir
   function bloklar(el, hucre, gen) {
     var out = [], buf = '', jc = jcAl(el);
@@ -261,8 +294,11 @@
   async function alanWord(el, opt) {
     opt = opt || {};
     if (!el) throw new Error('İndirilecek belge alanı bulunamadı.');
-    var dik = opt.dikey != null ? opt.dikey : dikeyMi(el), gen = dik ? 11906 - 1134 : 16838 - 1134;
-    var govde = bloklar(el, false, gen).join('') || '<w:p/>';
+    // FAZ 17: yön PDF ile aynı kuralla; .tek alanda yazı boyu satır sayısına göre küçülür (tek sayfaya sığsın)
+    var dik = await yonBul(el, opt), gen = dik ? 11906 - 1134 : 16838 - 1134;
+    var satir = el.querySelectorAll('tbody tr').length;
+    SIK_HP = tekMi(el) ? (satir > 30 ? (dik ? 18 : 16) : satir > 20 ? 20 : 22) : 0;
+    try { var govde = bloklar(el, false, gen).join('') || '<w:p/>'; } finally { SIK_HP = 0; }
     var bytes = await docxPaketle(govde, dik), ad = adYap(alanAdi(el, opt.ad), '.docx');
     if (opt.indirme !== false) blobIndir(bytes, ad, DOCX);
     return { bytes: bytes, ad: ad };

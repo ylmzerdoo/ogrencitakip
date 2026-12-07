@@ -19,13 +19,22 @@
     try { var u = await s.createSignedUrl(p, 120); if (!u.error && u.data && u.data.signedUrl) { var res = await fetch(u.data.signedUrl, { cache: 'no-store' }); if (res.ok) return await res.arrayBuffer(); if (res.status === 400 || res.status === 404) return null; } } catch (e) {}
     var r = await s.download(p); return !r.error && r.data ? await r.data.arrayBuffer() : null;
   }
+  // FAZ 17: bellek içi önbellek (sayfa geçişlerinde aynı dosya buluttan tekrar tekrar indirilmesin). Aynı anda gelen istekler tek
+  // isteğe bağlanır; yazma/silme kaydı hemen günceller. Başka bilgisayardaki değişiklik en geç ONB_SURE sonra görünür.
+  var ONB = {}, ONB_SURE = 120000;
+  function onbIndir(p) {
+    var o = ONB[p]; if (o && Date.now() - o.t < ONB_SURE) return o.s;
+    var s = bulutIndir(p).then(function (ab) { return ab; }, function () { delete ONB[p]; return null; });
+    ONB[p] = { t: Date.now(), s: s }; return s.then(function (ab) { return ab ? ab.slice(0) : ab; }); // kopya: tüketici tamponu devrederse önbellek bozulmasın
+  }
+  function onbSil(p) { delete ONB[p]; Object.keys(ONB).forEach(function (k) { if (k.indexOf('liste:') === 0) delete ONB[k]; }); }
   function bayt(v) { return (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) ? new Blob([v]) :new Blob([typeof v === 'string' ? v : JSON.stringify(v)]); }
   var api = {
     _ad: { kodla: adKodla, coz: adCoz }, // test için
-    baglan: function (b) { bulut = b; },
+    baglan: function (b) { bulut = b; ONB = {}; },
     uyari: '',
     async kaydet(key, deger) { // deger: ArrayBuffer ya da JSON nesne
-      await yerel.put(key, deger); this.uyari = '';
+      await yerel.put(key, deger); this.uyari = ''; if (bulut) { onbSil(yol(bulut.ben, key)); if (bulut.sahip) onbSil(yol(bulut.sahip, key)); }
       if (bulut && bulut.yonetici && bulut.client) {
         try { var r = await bulut.client.storage.from('office-files').upload(yol(bulut.ben, key), bayt(deger), { upsert: true, contentType: 'application/octet-stream', cacheControl: '0' }); if (r.error) this.uyari = 'Buluta yazılamadı: ' + r.error.message + ' (yalnızca bu tarayıcıda kayıtlı)'; }
         catch (e) { this.uyari = 'Buluta yazılamadı: ' + e.message; }
@@ -38,7 +47,7 @@
       var bulutOnce = bulut && bulut.client && bulut.sahip && !bulut.yonetici;
       if (!bulutOnce) { var y = await yerel.get(key); if (y !== undefined) return y; }
       if (bulut && bulut.client && bulut.sahip) {
-        try { var ab = await bulutIndir(yol(bulut.sahip, key)); if (ab) { var v = /^program\/|\.json$/.test(key) ? JSON.parse(new TextDecoder().decode(ab)) : ab; await yerel.put(key, v); return v; } } catch (e) {}
+        try { var ab = await onbIndir(yol(bulut.sahip, key)); if (ab) { var v = /^program\/|\.json$/.test(key) ? JSON.parse(new TextDecoder().decode(ab)) : ab; await yerel.put(key, v); return v; } } catch (e) {}
       }
       if (bulutOnce) { var y2 = await yerel.get(key); if (y2 !== undefined) return y2; }
       return null;
@@ -46,13 +55,13 @@
     // Yöneticinin klasöründen her zaman güncel okur, yerel kopya tutmaz (yöneticinin paylaştığı mevzuat vb.)
     async ortakOku(key) {
       if (!(bulut && bulut.client && bulut.sahip)) return null;
-      try { var ab = await bulutIndir(yol(bulut.sahip, key)); return ab ? (/\.json$/.test(key) ? JSON.parse(new TextDecoder().decode(ab)) : ab) : null; } catch (e) { return null; }
+      try { var ab = await onbIndir(yol(bulut.sahip, key)); return ab ? (/\.json$/.test(key) ? JSON.parse(new TextDecoder().decode(ab)) : ab) : null; } catch (e) { return null; }
     },
-    async sil(key) { await yerel.del(key); if (bulut && bulut.yonetici && bulut.client) { try { await bulut.client.storage.from('office-files').remove([yol(bulut.ben, key)]); } catch (e) {} } },
+    async sil(key) { await yerel.del(key); if (bulut) { onbSil(yol(bulut.ben, key)); if (bulut.sahip) onbSil(yol(bulut.sahip, key)); } if (bulut && bulut.yonetici && bulut.client) { try { await bulut.client.storage.from('office-files').remove([yol(bulut.ben, key)]); } catch (e) {} } },
     async liste(onek) { // yerel + yönetici klasörü
       var ks = (await yerel.keys()).filter(function (k) { return k.indexOf(onek) === 0; });
       if (bulut && bulut.client && bulut.sahip) {
-        try { var r = await bulut.client.storage.from('office-files').list(bulut.sahip, { limit: 1000 });
+        try { var lk = 'liste:' + bulut.sahip, lo = ONB[lk]; if (!lo || Date.now() - lo.t >= ONB_SURE) lo = ONB[lk] = { t: Date.now(), s: bulut.client.storage.from('office-files').list(bulut.sahip, { limit: 1000 }) }; var r = await lo.s; if (r.error) delete ONB[lk];
           (r.data || []).forEach(function (o) { var k = adCoz(o.name); if (k !== null && k.indexOf(onek) === 0 && ks.indexOf(k) < 0) ks.push(k); }); } catch (e) {}
       }
       return ks.sort();
@@ -65,7 +74,7 @@
     uyari: '',
     bulutta: function () { return !!(bulut && bulut.client && bulut.ben); },
     async kaydet(key, deger) {
-      await yerel.put(yk(key), deger); this.uyari = '';
+      await yerel.put(yk(key), deger); this.uyari = ''; if (bulut && bulut.ben) onbSil(yol(bulut.ben, key));
       if (this.bulutta()) {
         try { var r = await bulut.client.storage.from('office-files').upload(yol(bulut.ben, key), bayt(deger), { upsert: true, contentType: 'application/octet-stream', cacheControl: '0' }); if (r.error) this.uyari = 'Buluta yazılamadı: ' + r.error.message + ' (yalnızca bu tarayıcıda kayıtlı)'; }
         catch (e) { this.uyari = 'Buluta yazılamadı: ' + e.message + ' (yalnızca bu tarayıcıda kayıtlı)'; }
@@ -74,11 +83,11 @@
     },
     async oku(key) { // önce bulut (başka bilgisayarda eklenmiş olabilir), yoksa yerel
       if (this.bulutta()) {
-        try { var ab = await bulutIndir(yol(bulut.ben, key)); if (ab) { var v = /\.json$/.test(key) ? JSON.parse(new TextDecoder().decode(ab)) : ab; await yerel.put(yk(key), v); return v; } } catch (e) {}
+        try { var ab = await onbIndir(yol(bulut.ben, key)); if (ab) { var v = /\.json$/.test(key) ? JSON.parse(new TextDecoder().decode(ab)) : ab; await yerel.put(yk(key), v); return v; } } catch (e) {}
       }
       var y = await yerel.get(yk(key)); return y === undefined ? null : y;
     },
-    async sil(key) { await yerel.del(yk(key)); if (this.bulutta()) { try { await bulut.client.storage.from('office-files').remove([yol(bulut.ben, key)]); } catch (e) {} } }
+    async sil(key) { await yerel.del(yk(key)); if (bulut && bulut.ben) onbSil(yol(bulut.ben, key)); if (this.bulutta()) { try { await bulut.client.storage.from('office-files').remove([yol(bulut.ben, key)]); } catch (e) {} } }
   };
   root.FEN = Object.assign(root.FEN || {}, { depo: api });
 })(typeof window !== 'undefined' ? window : globalThis);

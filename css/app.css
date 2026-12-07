@@ -174,3 +174,35 @@ a.tile:focus-visible,button.tile:focus-visible{outline:3px solid #facc15;outline
 }
 @media(min-width:640px) and (max-width:1023px){ #kim .kim-ad{max-width:40vw} }
 @media print{ .tablo-kay{overflow:visible} .tile{box-shadow:none} }@media(min-width:640px) and (max-width:1023px){.tiles:has(> :nth-child(4):last-child),.ana-kart:has(> :nth-child(4):last-child){grid-template-columns:repeat(2,1fr)}}
+
+/* ===== FAZ 17: kartın tamamı tek tıkla çalışır =====
+   Üzerine gelince yukarı kayma ve basınca küçülme kaldırıldı: kenarda basılan fare bırakılınca kartın dışında kalıyor,
+   tıklama oluşmuyordu (köşe/kenar ölü bölgeleri). Geri bildirim gölge ve parlaklıkla verilir. */
+.tile{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;transition:box-shadow .12s ease,filter .12s ease}
+@media(hover:hover){a.tile:hover,button.tile:hover{transform:none}}
+a.tile:active,button.tile:active{transform:none;filter:brightness(.94)}
+.tile:not(.sb):not(.ekle) .t-ik,.tile:not(.sb):not(.ekle) .t-bas,.tile:not(.sb):not(.ekle) small,.tile svg,.tile::after,.tile::before{pointer-events:none}
+/* şube kartı: içteki bağlantı bütün kutuyu kaplar, "Sil" üstte kalır */
+.tile.sb{position:relative}.tile.sb > a{position:static}.tile.sb > a::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:0}
+.tile.sb .sil{position:relative;z-index:1}
+
+/* ===== FAZ 17: modern giriş ekranı (lacivert-mavi-turuncu degrade, cam efekti) ===== */
+body.giris-ekran{background:radial-gradient(1200px 600px at 10% -10%,rgba(249,115,22,.55),transparent 60%),radial-gradient(900px 700px at 110% 110%,rgba(56,189,248,.45),transparent 60%),linear-gradient(135deg,#0b1f45 0%,#1e4e8c 55%,#2563eb 100%);background-attachment:fixed;min-height:100vh}
+body.giris-ekran::before,body.giris-ekran::after{content:"";position:fixed;z-index:0;pointer-events:none;border-radius:32px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(2px)}
+body.giris-ekran::before{width:340px;height:340px;left:-90px;bottom:-80px;transform:rotate(18deg)}
+body.giris-ekran::after{width:220px;height:220px;right:6vw;top:14vh;transform:rotate(-14deg);border-radius:50%}
+body.giris-ekran header{background:rgba(11,31,69,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.12);box-shadow:none}
+body.giris-ekran main{position:relative;z-index:1}
+.giris-kart{max-width:440px;margin:7vh auto 4vh;padding:28px 26px 24px;border-radius:22px;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6);box-shadow:0 24px 60px -18px rgba(2,12,40,.55),0 2px 6px rgba(2,12,40,.12)}
+.giris-bas{text-align:center;margin:6px 0 18px;letter-spacing:.08em;font-size:clamp(24px,3vw,30px);background:linear-gradient(90deg,#1e4e8c,#2563eb 55%,#f97316);-webkit-background-clip:text;background-clip:text;color:transparent}
+.giris-kart .giris-sec{display:flex;gap:6px;background:#eef2f7;border-radius:14px;padding:5px;margin-bottom:12px}
+.giris-kart .giris-sec a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border-radius:10px;color:#334155;font-weight:700;text-decoration:none;transition:background .15s,color .15s,box-shadow .15s}
+.giris-kart .giris-sec a:hover{background:#fff;color:#1e4e8c}
+.giris-kart .giris-sec a.on{background:linear-gradient(135deg,#1e4e8c,#2563eb);color:#fff;box-shadow:0 6px 16px -6px rgba(37,99,235,.7)}
+.giris-kart label{font-weight:600;color:#334155}
+.giris-kart input,.giris-kart select{border:1.5px solid #cbd5e1;border-radius:12px;padding:11px 13px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.giris-kart input:focus,.giris-kart select:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 4px rgba(37,99,235,.18),0 0 18px rgba(37,99,235,.25)}
+.giris-kart form .btn.o,.giris-kart form button.btn{display:block;width:100%;margin-top:8px;padding:13px;border:0;border-radius:12px;font-size:16px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#f97316,#ea580c);box-shadow:0 10px 22px -10px rgba(234,88,12,.9);transition:transform .12s,box-shadow .12s,filter .12s}
+.giris-kart form .btn.o:hover,.giris-kart form button.btn:hover{filter:brightness(1.06);box-shadow:0 14px 28px -10px rgba(234,88,12,.95)}
+.giris-kart form .btn.o:active{filter:brightness(.95)}
+.giris-kart a{color:#1e4e8c}

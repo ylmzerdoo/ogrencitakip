@@ -2,7 +2,7 @@
    AĞ ÖNCE: site sık güncellenir (js/css ?v=N), bu yüzden her istek önce ağdan alınır, başarılıysa önbelleğe kopyalanır;
    ağ yoksa son kopya verilir. Yalnız aynı kökenden GET istekleri işlenir: Supabase (giriş, veritabanı, depolama) ve CDN
    istekleri HİÇ önbelleğe alınmaz, olduğu gibi ağa gider. Yeni sürüm: SURUM değişince eski önbellek silinir. */
-var SURUM = 'fenomenal-v2';
+var SURUM = 'fenomenal-v3';
 var KABUK = ['./', './index.html', './css/app.css', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -15,6 +15,13 @@ self.addEventListener('fetch', function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== self.location.origin) return; // Supabase, CDN, POST: dokunma
   if (/\/(test|kaydet|harici)\//.test(u.pathname)) return;             // test sayfaları önbelleğe girmez
+  // FAZ 17: sürümlü dosyalar (?v=N), vendor ve ikonlar değişmez → ÖNCE ÖNBELLEK (ağ beklenmez; yeni sürüm yeni ?v= ile gelir)
+  if (/[?&]v=/.test(u.search) || /\/(vendor|icons)\//.test(u.pathname)) {
+    e.respondWith(caches.open(SURUM).then(function (c) { return c.match(r).then(function (m) {
+      return m || fetch(r).then(function (y) { if (y && y.ok && y.type === 'basic') c.put(r, y.clone()); return y; });
+    }); }));
+    return;
+  }
   e.respondWith(fetch(r).then(function (y) {
     if (y && y.ok && y.type === 'basic') { var k = y.clone(); caches.open(SURUM).then(function (c) { c.put(r, k); }); }
     return y;

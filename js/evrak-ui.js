@@ -89,7 +89,7 @@
     var ek = ogr ? '<a class="tile buyuk k5" href="#/gunluk">Günlük Plan<small>Haftayı seç, Word olarak indir</small></a>' +
       '<a class="tile buyuk k2" href="#/notlar">Ders İçi Katılım ve Proje Ölçekleri<small>E-okul notlarını yapıştır, ölçekleri indir</small></a>' : '';
     return yil + ek + A.map(function (a) {
-      return '<a class="tile buyuk ' + KRENK[a.id] + '" href="#/evrak/' + a.id + '">' + esc(a.id === 'rehberlik' ? 'Rehberlik (sınıf)' : a.ad) + '<small>' + esc(KACIK[a.id] || a.aciklama) + '</small></a>';
+      return '<a class="tile buyuk ' + KRENK[a.id] + '" href="#/evrak/' + a.id + '">' + esc(a.ad) + '<small>' + esc(KACIK[a.id] || a.aciklama) + '</small></a>';
     }).join('');
   }
   // "Oluşturulan Belgelerim" paneli (Öğretmen Dosyası'ndaki kayıtlardan bu karta ait olanlar)
@@ -195,8 +195,8 @@
   }
   async function aileEkrani(aid) {
     var A = E.aile(aid), yon = yonetici(), Z = SIHIR[aid];
-    var geriH = aid === 'sok' ? ['#/evrak/rehberlik', 'Rehberlik (sınıf)'] : evrakGeri();
-    app.innerHTML = '<div class="btns no-print"><a class="btn x" href="' + geriH[0] + '">← ' + geriH[1] + '</a></div><h1>' + esc(aid === 'rehberlik' ? 'Rehberlik (sınıf)' : A.ad) + '</h1>' +
+    var geriH = aid === 'sok' ? ['#/evrak/rehberlik', 'Rehberlik'] : evrakGeri();
+    app.innerHTML = '<div class="btns no-print"><a class="btn x" href="' + geriH[0] + '">← ' + geriH[1] + '</a></div><h1>' + esc(A.ad) + '</h1>' +
       (Z ? '<div class="panel"><div id="evSih" class="mut">Yükleniyor...</div></div>' : '') + belgelerimHtml() +
       (!Z || yon ? (Z ? '<h2>Şablonlar <small class="mut">(yönetici)</small></h2>' : '') + '<p class="mut">' + (A.brans ? 'Bu evraklar yalnız aynı branştaki öğretmenlere görünür.' : 'Bu evraklar tüm öğretmenlere görünür.') + '</p>' +
         '<div class="panel"><div id="evL" class="mut">Yükleniyor...</div></div>' : '') +
@@ -827,7 +827,7 @@
     var sb = subeler(); sec = sec || S.sinifSec || S.bilgi.sinif || '';
     return sb.length ? '<select id="' + id + '">' + sb.map(function (x) { return '<option' + (x === sec ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '<input id="' + id + '" value="' + esc(sec) + '" placeholder="5/A">';
   }
-  function rehberUst(baslik) { return '<div class="btns no-print"><a class="btn x" href="#/evrak/rehberlik">← Rehberlik (sınıf)</a></div><h1>' + baslik + '</h1>'; }
+  function rehberUst(baslik) { return '<div class="btns no-print"><a class="btn x" href="#/evrak/rehberlik">← Rehberlik</a></div><h1>' + baslik + '</h1>'; }
   async function belgeKaydet(aile, ad, sinif, dosyaAdi, bytes) {
     if (!F.belgeler) return '';
     var u = await F.belgeler.uretilen({ aile: aile, sablonAd: ad, ad: ad, sinif: sinif, dosyaAdi: dosyaAdi }, bytes);

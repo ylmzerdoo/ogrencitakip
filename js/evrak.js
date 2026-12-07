@@ -9,7 +9,7 @@
   var D = nodeda ? require('./docx-doldur.js') : root.FEN.docx;
 
   var AILELER = [
-    { id: 'rehberlik', ad: 'Rehberlik (sınıf)', aciklama: 'Çalışma planı, dönem/yıl sonu ve aylık raporlar', herkes: true },
+    { id: 'rehberlik', ad: 'Rehberlik', aciklama: 'Çalışma planı, dönem/yıl sonu ve aylık raporlar', herkes: true },
     { id: 'sok', ad: 'ŞÖK', aciklama: 'Şube öğretmenler kurulu tutanakları', herkes: true, konusma: true },
     { id: 'zumre', ad: 'Zümre', aciklama: 'Zümre toplantı tutanakları', brans: true, konusma: true },
     { id: 'kulup', ad: 'Kulüp', aciklama: 'Yönetmelik, plan, aylık ve dönem raporları', herkes: true },

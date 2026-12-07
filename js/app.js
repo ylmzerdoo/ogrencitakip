@@ -63,6 +63,7 @@
     } });
   }
   function render() {
+    document.body.classList.remove('giris-ekran');
     var h = (location.hash || '#/ana').replace(/^#\//, '').split('/');
     var name = routes[h[0]] ? h[0] : 'ana';
     if (name !== 'ogrenci' && F.supa.var && !BEN && !S.misafir) return baslat(); // öğrenci ekranından öğretmen sayfasına: oturum yoksa giriş ekranı
@@ -79,12 +80,12 @@
   var BEN = null; // Supabase'den gelen öğretmen bilgisi
   function girisEkrani(mesaj) {
     document.getElementById('nav').style.display = 'none'; document.getElementById('kim').textContent = '';
-    app.innerHTML = '<div class="panel" style="max-width:440px;margin:6vh auto"><div class="giris-sec"><a href="#/ogrenci">Öğrenci girişi</a><a class="on" href="#/ana">Öğretmen girişi</a></div><h1 style="text-align:center">FENOMENAL</h1>' +
-      '<p class="mut" style="text-align:center">Portaldaki öğretmen hesabınla giriş yap. Okul, müdür ve branş bilgisi otomatik gelir.</p>' +
+    document.body.classList.add('giris-ekran'); // FAZ 17: canlı degrade zemin + cam kart
+    app.innerHTML = '<div class="panel giris-kart">' + F.girisSekme('ogretmen') + '<h1 class="giris-bas">FENOMENAL</h1>' +
       '<form id="gf"><label>E-posta<input id="ge" type="email" autocomplete="username" required></label><label style="margin-top:10px">Parola<input id="gp" type="password" autocomplete="current-password" required></label>' +
       '<p class="bad" id="gh">' + esc(mesaj || '') + '</p><button class="btn o" style="width:100%">Giriş yap</button></form>' +
       '<p style="text-align:center;margin-top:12px">Hesabın yok mu? <a href="#" id="kaydol"><b>Öğretmen olarak kaydol</b></a></p>' +
-      '<p style="text-align:center;margin-top:12px"><a href="#" id="misafir">Giriş yapmadan kullan (bilgileri elle yazarım)</a></p></div>';
+      '</div>';
     document.getElementById('gf').onsubmit = async function (e) {
       e.preventDefault(); var h = document.getElementById('gh'), b = e.target.querySelector('button'); h.textContent = ''; b.disabled = true; b.textContent = 'Giriş yapılıyor...';
       // e-posta/şifreyle her yeni girişte "öğretmen gibi gir" durumu sıfırlanır: yönetici kendi panelinde açılır
@@ -92,7 +93,6 @@
       try { await F.supa.giris(document.getElementById('ge').value.trim(), document.getElementById('gp').value); sessionStorage.removeItem(GIBI); if (location.hash !== '#/ana') history.replaceState(null, '', '#/ana'); await baslat(); }
       catch (x) { h.textContent = x.message; b.disabled = false; b.textContent = 'Giriş yap'; }
     };
-    document.getElementById('misafir').onclick = function (e) { e.preventDefault(); S.misafir = true; save(); BEN = null; acilis(); };
     document.getElementById('kaydol').onclick = function (e) { e.preventDefault(); kayitEkrani(); };
   }
   // Eski sitedeki "Kaydol" (veritabanındaki register_teacher işlevi): hesap + öğretmen kaydı; okul adı varsa o okula bağlanır

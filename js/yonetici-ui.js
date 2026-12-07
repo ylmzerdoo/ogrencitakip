@@ -63,7 +63,7 @@
         var s = g.okul, mine = s.id && s.id === ctx.BEN.okulId, dep = String(s.deputies || '').split('\n').filter(Boolean);
         return '<div class="panel"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><div><h2 style="margin:0">' + esc(s.name) + (mine ? ' <small class="mut">· senin okulun</small>' : '') + '</h2>' +
           (s.id ? '<div class="mut" style="margin-top:4px">Müdür: ' + (s.principal ? esc(s.principal) : '—') + (dep.length ? ' · Müdür yrd.: ' + dep.map(esc).join(', ') : '') + (s.academic_year ? ' · ' + esc(s.academic_year) : '') + '</div>' : '') + '</div>' +
-          (s.id ? '<div class="btns" style="margin:0"><button class="btn x" data-idare="' + s.id + '">İdareyi düzenle</button>' + (mine ? '' : '<button class="btn r" data-okulsil="' + s.id + '">Okulu sil</button>') + '</div>' : '') + '</div>' +
+          (s.id ? '<div class="btns" style="margin:0">' + (mine ? '' : '<button class="btn r" data-okulsil="' + s.id + '">Okulu sil</button>') + '</div>' : '') + '</div>' +
           '<div id="idare-' + (s.id || 'yok') + '"></div>' +
           '<div style="overflow-x:auto;margin-top:10px"><table class="t2"><thead><tr><th style="text-align:left">Öğretmen</th><th>Branş</th><th>Şube</th><th>Öğrenci</th><th>İçerik</th><th>E-posta</th><th></th></tr></thead><tbody>' +
           (g.ogretmenler.map(function (t) {

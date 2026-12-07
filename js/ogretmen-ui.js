@@ -40,9 +40,9 @@
   async function render(el, c, args) {
     app = el; ctx = c;
     if (!c.BEN) { app.innerHTML = '<h1>Öğretmen Paneli</h1><div class="note">Bu bölüm portal hesabıyla çalışır (öğrenciler, notlar ve içerikler sunucuda saklanır). Çıkış yapıp öğretmen hesabınla giriş yap.</div>'; return; }
-    app.innerHTML = '<p class="mut">Yükleniyor...</p>';
+    if (!V || BENID !== c.BEN.id) app.innerHTML = '<p class="mut">Yükleniyor...</p>'; // FAZ 17: veri bellekteyse ekran beklemeden değişir
     try { await veri(!V); } catch (e) { app.innerHTML = '<h1>Öğretmen Paneli</h1><p class="bad">Veriler alınamadı: ' + esc(e.message) + '</p>'; return; }
-    if (args[0] === 'sube' && args[1] && args[2]) return sube(args[1], decodeURIComponent(args[2]), args[3] || 'liste');
+    if (args[0] === 'sube' && args[1] && args[2]) return sube(args[1], decodeURIComponent(args[2]), args[3] || '');
     if (args[0] === 'icerik' && args[1]) return icerik(args[1]);
     if (args[0] === 'sinif' && SINIFLAR.indexOf(args[1]) >= 0 && args[2] === 'kazanim') return kazanimCalisma(args[1], args[3]);
     // FAZ 7: yıllık plan Evrak > Yıllık Plan'da; sınıfsız #/panel (eski "Öğretmen Paneli" yığını) yok → Ana Sayfa
@@ -50,7 +50,7 @@
     if (args[0] === 'sinif' && SINIFLAR.indexOf(args[1]) >= 0) return ana(args[1]);
     location.replace('#/ana');
   }
-  function subeAdres(g, b, t) { return '#/panel/sube/' + g + '/' + encodeURIComponent(b) + '/' + (t || 'liste'); }
+  function subeAdres(g, b, t) { return '#/panel/sube/' + g + '/' + encodeURIComponent(b) + (t ? '/' + t : ''); } // FAZ 17: sekmesiz = şube kartları
 
   /* ---------- sınıflar ---------- */
   // tek: ana sayfadaki sınıf kartından gelince yalnız o sınıf (#/panel/sinif/<g>)
@@ -60,10 +60,10 @@
       var subeler = Object.keys(d.subeler[g] || {}).sort(function (a, b) { return a.localeCompare(b, 'tr', { numeric: true }); });
       var ic = (d.icerikler[g] || []).length;
       return '<div class="panel">' + (tek ? '' : '<h2 style="margin-top:0">' + g + '. Sınıflar</h2>') + '<div class="tiles">' +
-        '<a class="tile ic" href="#/panel/icerik/' + g + '">Ders içerikleri<small class="etiket">' + ic + ' içerik</small></a>' +
-        '<a class="tile kazanim" href="#/panel/sinif/' + g + '/kazanim">Kazanım Çalışması</a>' +
+        '<a class="tile ic" href="#/panel/icerik/' + g + '">Ders içerikleri</a>' +
+        '<a class="tile kazanim" href="#/panel/sinif/' + g + '/kazanim">Kazanım</a>' +
         subeler.map(function (b) {
-          return '<div class="tile sb"><a href="' + subeAdres(g, b) + '">' + esc(O.subeKisa(b)) + ' şubesi<small class="etiket">' + subeListesi(g, b).length + ' öğrenci</small></a>' +
+          return '<div class="tile sb"><a href="' + subeAdres(g, b) + '">' + esc(O.subeKisa(b)) + ' şubesi</a>' +
             '<button class="sil" data-sil="' + esc(b) + '" data-g="' + g + '" title="Şubeyi sil">Sil</button></div>';
         }).join('') +
         '<form class="tile ekle" data-g="' + g + '"><input placeholder="Şube (A, B...)" maxlength="6" required><button class="btn g">+ Şube ekle</button></form>' +
@@ -104,8 +104,8 @@
   // Kazanım Çalışması (eski office.js openWeekGains): bu haftanın ünite / konu / kazanımları; önceki-sonraki hafta
   async function kazanimCalisma(g, no) {
     var geri = '<div class="btns no-print"><a class="btn x" href="#/panel/sinif/' + g + '">← ' + g + '. Sınıf</a></div>';
-    app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım Çalışması</h1><p class="mut">Okunuyor...</p>';
-    var C; try { C = await cerceveHaftalari(g); } catch (e) { app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım Çalışması</h1><div class="note">' + esc(e.message) + '</div>'; return; }
+    app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım</h1><p class="mut">Okunuyor...</p>';
+    var C; try { C = await cerceveHaftalari(g); } catch (e) { app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım</h1><div class="note">' + esc(e.message) + '</div>'; return; }
     var H = C.haftalar.filter(function (w) { return !w.tatil && w.hafta; }), nos = H.map(function (w) { return w.hafta; });
     if (!H.length) { app.innerHTML = geri + '<div class="note">Çerçevede hafta okunamadı.</div>'; return; }
     var su = F.cerceve.suAnkiHafta(C.haftalar, egitimYili()), goster = +no || su || nos[0], i = nos.indexOf(goster); if (i < 0) { i = 0; goster = nos[0]; }
@@ -116,7 +116,7 @@
     // FAZ 13: süreç bileşenlerindeki a) b) c) satırları da gizlenir; yalnız kod kalırsa blok gösterilmez
     var surec = String(w.surecHam || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^[a-zçğıöşü]\)\s/.test(l); }).join('\n');
     if (!surec.replace(/[A-ZÇĞİÖŞÜ]{1,4}\.\d+(?:\.\d+){1,3}\.?/g, '').trim()) surec = '';
-    app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım Çalışması</h1>' +
+    app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım</h1>' +
       '<div class="btns no-print" style="align-items:center;justify-content:space-between">' +
         (i > 0 ? '<a class="btn x" href="#/panel/sinif/' + g + '/kazanim/' + nos[i - 1] + '">← Önceki hafta</a>' : '<span></span>') +
         '<div style="text-align:center"><b>' + goster + '. Hafta</b>' + (w.hafta === su ? ' <span class="ok">(bu hafta)</span>' : '') + '<br><span class="mut">' + esc(w.tarih || '') + '</span></div>' +
@@ -130,11 +130,16 @@
   }
 
   /* ---------- şube ---------- */
+  // FAZ 17: şube ana ekranı = 5 büyük kart (sekme çubuğu yok); kart ekranında sol üstte "← 5. Sınıf · A şubesi" geri düğmesi
   function sube(g, b, sekme) {
-    if (!SEKME[sekme]) sekme = 'liste';
-    app.innerHTML = '<div class="no-print btns"><a class="btn x" href="#/panel/sinif/' + g + '">← ' + g + '. Sınıf</a></div>' +
-      '<h1 class="no-print">' + g + '. Sınıf · ' + esc(O.subeKisa(b)) + ' şubesi</h1>' +
-      '<nav class="sekme no-print">' + Object.keys(SEKME).map(function (k) { return '<a href="' + subeAdres(g, b, k) + '"' + (k === sekme ? ' class="on"' : '') + '>' + SEKME[k] + '</a>'; }).join('') + '</nav>' +
+    var ad = g + '. Sınıf · ' + esc(O.subeKisa(b)) + ' şubesi';
+    if (!SEKME[sekme]) {
+      app.innerHTML = '<div class="no-print btns"><a class="btn x" href="#/panel/sinif/' + g + '">← ' + g + '. Sınıf</a></div><h1 class="no-print">' + ad + '</h1>' +
+        '<div class="tiles ana-kart">' + Object.keys(SEKME).map(function (k, i) { return '<a class="tile buyuk k' + (i + 1) + '" href="' + subeAdres(g, b, k) + '">' + SEKME[k] + '</a>'; }).join('') + '</div>';
+      return;
+    }
+    app.innerHTML = '<div class="no-print btns"><a class="btn x" href="' + subeAdres(g, b) + '">← ' + ad + '</a></div>' +
+      '<h1 class="no-print">' + SEKME[sekme] + '</h1>' +
       '<div id="sk"></div>';
     var el = document.getElementById('sk');
     ({ liste: liste, quiz: quiz, olcek: olcek, rapor: raporEkrani, ilerleme: ilerleme })[sekme](el, g, b);
@@ -155,6 +160,8 @@
   // dosya: verilirse PDF adı (FAZ 11: etkinlik ölçeklerinde okunur ad "5-A - Etkinlik - Ölçek")
   // FAZ 16: sınıfa göre ders adı (Sosyal Bilgiler 8. sınıfta T.C. İnkılap Tarihi ve Atatürkçülük)
   function dersYaz(g) { var d = ctx.S.bilgi.ders || ctx.BEN.ders || ''; return F.programTur ? F.programTur.dersAdi(d, g) : d; }
+  // FAZ 17: quiz, etkinlik ölçeği ve raporun altında öğretmen / müdür imzası (PDF ve Word'de tek sayfada)
+  function imza() { return '<div class="imza"><div>' + esc(ctx.S.bilgi.ogretmen || ctx.BEN.ogretmen || '') + '<br>Ders Öğretmeni</div><div>' + esc(ctx.S.bilgi.mudur || ctx.BEN.mudur || '') + '<br>Okul Müdürü</div></div>'; }
   function baslik(g, b, alt, dosya) {
     var B = ctx.S.bilgi, dY = dersYaz(g), ad = dosya ? dosya : F.okunurAd ? F.okunurAd(g + '-' + O.subeKisa(b), String(dY).toLocaleLowerCase('tr-TR').replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toLocaleUpperCase('tr-TR'); }).replace(/\bVe\b/g, 've').replace(/^T\.c\./, 'T.C.'), alt) : F.dosyaAdi ? F.dosyaAdi(g + O.subeKisa(b), String(dY), alt) : '';
     return '<div class="bas" data-dosya="' + esc(ad) + '"><b>' + esc(((B.okul || '') + ' ' + (B.yil ? B.yil + ' EĞİTİM ÖĞRETİM YILI' : '')).trim()) + '</b><br>' + esc(String(dY).toLocaleUpperCase('tr-TR') + ' DERSİ') +
@@ -219,10 +226,10 @@
   function quiz(el, g, b) {
     var L = subeListesi(g, b), key = sec.u + '_' + sec.b, tamam = sec.u && sec.b;
     var quizIcerik = tamam ? (V.d.icerikler[g] || []).filter(function (l) { return l.type === 'quiz' && l.unit === sec.u && l.section === sec.b; }) : [];
-    el.innerHTML = '<div class="panel">' + seciciler(g) + (tamam ? '<div class="yazdir">' + baslik(g, b, 'Quiz · ' + esc(sec.u) + ' / ' + esc(sec.b)) +
+    el.innerHTML = '<div class="panel">' + seciciler(g) + (tamam ? '<div class="yazdir tek">' + baslik(g, b, 'Quiz · ' + esc(sec.u) + ' / ' + esc(sec.b)) +
       '<div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Quiz notu</th></tr></thead><tbody>' +
       L.map(function (s) { var v = (s.quiz || {})[key]; return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td><input class="not" data-id="' + s.id + '" value="' + esc(v == null ? '' : v) + '" placeholder="-"></td></tr>'; }).join('') +
-      '</tbody></table></div></div><p class="mut no-print">0-100 arası not ya da girmeyen için <b>G</b> yaz.</p>' +
+      '</tbody></table></div>' + imza() + '</div><p class="mut no-print">0-100 arası not ya da girmeyen için <b>G</b> yaz.</p>' +
       '<div class="btns no-print"><button class="btn o" id="kaydet">Kaydet</button>' +
       (quizIcerik.length ? '<button class="btn x" id="cevrim">Çevrim içi quiz sonuçlarını doldur</button>' : '') +
       '<button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div><div id="qd"></div>' : '<p class="mut">Ünite ve bölüm seç.</p>') + '</div>';
@@ -277,22 +284,22 @@
     if (!tamam) govde = '<p class="mut">Ünite ve bölüm seç.</p>';
     else if (!tabanlar.length) govde = '<p class="mut">Bu bölümde tanımlı etkinlik ölçeği yok.</p>';
     else if (!sec.e) govde = '<p class="mut">Etkinlik seç.</p>';
-    else if (!sec.o) govde = '<div class="yazdir">' + baslik(g, b, esc(sec.e), pdfAd(g, b, sec.e)) + '<div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Hızlı not</th>' +
+    else if (!sec.o) govde = '<div class="yazdir tek">' + baslik(g, b, esc(sec.e), pdfAd(g, b, sec.e)) + '<div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Hızlı not</th>' +
       alt.map(function (a) { return '<th title="' + esc(a.name) + '">' + esc(a.kisa) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       L.map(function (s) {
         var ilk = alt[0] && s.scale[alt[0].name], hz = ilk && ilk.totalScore != null ? ilk.totalScore : '';
         return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td><input class="not" data-id="' + s.id + '" data-ilk="' + esc(hz) + '" value="' + esc(hz) + '" placeholder="-"></td>' +
           alt.map(function (a, k) { var x = s.scale[a.name]; return '<td data-r="' + k + '">' + rozet(x ? x.totalScore : '', true) + '</td>'; }).join('') + '</tr>';
-      }).join('') + '</tbody></table></div></div><p class="mut no-print">Hızlı not (0-100 ya da G) bu etkinliğin <b>tüm</b> ölçeklerine ölçüt ölçüt dağıtılır. Yalnızca notunu değiştirdiğin öğrenciler kaydedilir; diğerlerinin puanı değişmez.</p>';
+      }).join('') + '</tbody></table></div>' + imza() + '</div><p class="mut no-print">Hızlı not (0-100 ya da G) bu etkinliğin <b>tüm</b> ölçeklerine ölçüt ölçüt dağıtılır. Yalnızca notunu değiştirdiğin öğrenciler kaydedilir; diğerlerinin puanı değişmez.</p>';
     else {
       var o = alt.filter(function (a) { return a.name === sec.o; })[0], K = O.kriterler(o), akr = /akran/i.test(o.name), ar = O.aralik(o.scale_type, o.name);
-      govde = '<div class="yazdir">' + baslik(g, b, esc(o.name), pdfAd(g, b, sec.e, o.name)) + '<p class="kod">Kodlama: ' + esc(O.KODLAMA[o.scale_type] || (ar.min + '-' + ar.max)) + '</p><div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th>' + (akr ? '<th>Değerlendiren</th>' : '') +
+      govde = '<div class="yazdir tek">' + baslik(g, b, esc(o.name), pdfAd(g, b, sec.e, o.name)) + '<p class="kod">Kodlama: ' + esc(O.KODLAMA[o.scale_type] || (ar.min + '-' + ar.max)) + '</p><div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th>' + (akr ? '<th>Değerlendiren</th>' : '') +
         K.map(function (c) { return '<th class="kr">' + esc(c) + '</th>'; }).join('') + '<th>Toplam</th></tr></thead><tbody>' +
         L.map(function (s, si) {
           var x = s.scale[o.name] || {}, gir = x.totalScore === 'G'; // G: girmedi, ölçüt kutuları boş
           return '<tr data-id="' + s.id + '"><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td>' + (akr ? '<td class="mut">' + esc(O.akran(L, s, si)) + '</td>' : '') +
             K.map(function (c, k) { var v = !gir && x[k] != null ? x[k] : ''; return '<td><input class="kr" data-k="' + k + '" inputmode="numeric" data-ilk="' + esc(v) + '" value="' + esc(v) + '"></td>'; }).join('') + '<td>' + rozet(x.totalScore, true) + '</td></tr>';
-        }).join('') + '</tbody></table></div></div><p class="mut no-print">Her ölçüte ' + ar.min + '-' + ar.max + ' arası puan yaz. Toplam yüzdeye çevrilir.</p>';
+        }).join('') + '</tbody></table></div>' + imza() + '</div><p class="mut no-print">Her ölçüte ' + ar.min + '-' + ar.max + ' arası puan yaz. Toplam yüzdeye çevrilir.</p>';
     }
     el.innerHTML = '<div class="panel">' + seciciler(g, ekstra) + govde + (sec.e ? '<div class="btns no-print"><button class="btn o" id="kaydet">Kaydet</button><button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div><div id="od"></div>' : '') + '</div>';
     seciciBagla(function () { olcek(el, g, b); });
@@ -336,13 +343,13 @@
     var r = O.rapor(L, V.d.etkinlikler[g] || [], sec.u, sec.b), metin = '';
     try { metin = await V.raporMetni(g, sec.u, sec.b); } catch (e) {}
     var rp = document.getElementById('rp'); if (!rp) return;
-    rp.innerHTML = '<div class="yazdir">' + baslik(g, b, 'Analiz raporu') + '<p>Ünite: <b>' + esc(sec.u) + '</b> · Bölüm: <b>' + esc(sec.b) + '</b><br>Mevcut: ' + L.length + ' · Quiz ort.: ' + (r.quizOrt == null ? '-' : r.quizOrt) + ' · Ölçek ort.: ' + (r.olcekOrt == null ? '-' : '%' + r.olcekOrt) + '</p>' +
+    rp.innerHTML = '<div class="yazdir tek">' + baslik(g, b, 'Analiz raporu') + '<p>Ünite: <b>' + esc(sec.u) + '</b> · Bölüm: <b>' + esc(sec.b) + '</b><br>Mevcut: ' + L.length + ' · Quiz ort.: ' + (r.quizOrt == null ? '-' : r.quizOrt) + ' · Ölçek ort.: ' + (r.olcekOrt == null ? '-' : '%' + r.olcekOrt) + '</p>' +
       '<table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Quiz</th><th>Ölçek</th><th>Genel</th></tr></thead><tbody>' +
       r.satirlar.map(function (s) { return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td>' + rozet(s.quiz) + '</td><td>' + rozet(s.olcek, true) + '</td><td>' + rozet(s.genel) + '</td></tr>'; }).join('') +
       '</tbody></table><p class="mut" style="font-size:12px">Genel = quiz ve ölçek ortalamasının yarı yarıya toplamı (biri yoksa diğeri).</p>' +
       '<div class="dagilim"><span class="rz d">0-45: ' + r.dusuk + '</span><span class="rz o">45-70: ' + r.orta + '</span><span class="rz y">70-100: ' + r.yuksek + '</span></div>' +
       '<h3>Bölüm sonu değerlendirme</h3><div style="white-space:pre-wrap">' + (metin ? esc(metin) : '<span class="mut">Bu bölüm için rapor metni eklenmemiş.</span>') + '</div>' +
-      '<div class="imza"><div>' + esc(ctx.S.bilgi.ogretmen || ctx.BEN.ogretmen) + '<br>Ders Öğretmeni</div><div>' + esc(ctx.S.bilgi.mudur || '') + '<br>Okul Müdürü</div></div></div>' +
+      imza() + '</div>' +
       '<div class="btns no-print"><button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div>';
   }
 

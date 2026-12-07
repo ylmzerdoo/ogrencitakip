@@ -52,7 +52,7 @@
     [/nöbet/, 'saat'], [/şök|öğretmenler kurulu/, 'grup'], [/oturma/, 'oturma'], [/seçim|tutanak/, 'secim'],
     [/ders içerik|içerikler/, 'sunum'], [/kazanım/, 'hedef'], [/quiz/, 'quiz'], [/etkinlik|ölçek/, 'grafik'], [/artı|eksi/, 'artiEksi'],
     [/eba|dosya yükle|yükle/, 'yukle'], [/mevzuat/, 'terazi'], [/çerçeve/, 'tablo'], [/program/, 'kitap'], [/ünite|bölüm/, 'katman'],
-    [/rapor/, 'rapor'], [/plan/, 'takvim'], [/sınıf|şube/, 'sinif'],
+    [/ilerleme/, 'grafik'], [/rapor/, 'rapor'], [/plan/, 'takvim'], [/sınıf|şube/, 'sinif'],
     [/türkçe/, 'yazi'], [/sosyal|inkılap/, 'dunya'], [/din kültürü|^din\b/, 'hilal'], [/ingilizce|yabancı dil|almanca/, 'dil'],
     [/matematik/, 'hesap'], [/fen/, 'erlen'], [/dönem|yıl sonu|başı/, 'takvim'], [/ekle/, 'arti']
   ];
@@ -63,10 +63,12 @@
     for (var i = 0; i < KURAL.length; i++) if (KURAL[i][0].test(b)) return I[KURAL[i][1]];
     return I.belge;
   }
+  var DURUM = /^(\d|%|boş|bos|kayıt yok|yok|hazır|yüklenmedi|yüklendi|var\b)|\b(dosya|içerik|şube|öğrenci|belge|ölçek|ünite|bölüm|hafta)\b/i;
   function kart(t) {
     if (t.getAttribute('data-k')) return; t.setAttribute('data-k', '1');
     // açıklamalar: yalnız durum etiketi kalır
-    Array.prototype.slice.call(t.querySelectorAll('small')).forEach(function (sm) { if (!sm.classList.contains('etiket')) sm.remove(); });
+    // FAZ 17: sayı/durum rozetleri de atılır ("8 dosya", "Boş", "0 içerik", "3 şube", "%40"); yalnız ad gibi ayırt edici etiket kalır
+    Array.prototype.slice.call(t.querySelectorAll('small')).forEach(function (sm) { if (!sm.classList.contains('etiket') || DURUM.test(sm.textContent.trim())) sm.remove(); });
     if (t.classList.contains('sb') || t.classList.contains('ekle') || t.classList.contains('sayi')) return;
     // baştaki emoji (öğrenci ders kartları 📘 vb.) atılır, ikon eklenir
     var ilk = t.firstChild; if (ilk && ilk.nodeType === 3) { var y = ilk.textContent.replace(EMOJI, ''); if (y !== ilk.textContent) ilk.textContent = y; }
@@ -82,7 +84,17 @@
     var p = tb.parentNode; if (!p) return;
     var w = document.createElement('div'); w.className = 'tablo-kay'; p.insertBefore(w, tb); w.appendChild(tb);
   }
+  // FAZ 17: sayfa/bölüm başlığının hemen altındaki uzun açıklama paragrafı kaldırılır (kimliği olan, içinde
+  // form/bağlantı/düğme bulunan ya da durum bildiren kısa paragraflar kalır)
+  var DURUM_P = /yükleniyor|okunuyor|hazırlanıyor|açılıyor|bağlanıyor/i;
+  function aciklamaSil(kok) {
+    (kok || document).querySelectorAll('h1 + p.mut, h2 + p.mut, h1 + .btns + p.mut').forEach(function (p) {
+      if (p.id || p.querySelector('[id], input, select, button, a') || DURUM_P.test(p.textContent) || p.textContent.trim().length < 45) return;
+      p.remove();
+    });
+  }
   function tara(kok) {
+    aciklamaSil(kok);
     (kok || document).querySelectorAll('.tile:not([data-k])').forEach(kart);
     (kok || document).querySelectorAll('main table:not([data-k])').forEach(tablo);
   }
@@ -93,5 +105,14 @@
   }
   window.FEN = window.FEN || {};
   window.FEN.kart = { tara: tara, ikonBul: ikonBul, ikonlar: I };
+  // FAZ 17: giriş ekranı sekmeleri (sol öğrenci, sağ öğretmen), ikonlu
+  var GIK = {
+    ogrenci: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 10v6"/></svg>',
+    ogretmen: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="12" rx="2"/><path d="M7 21l5-6 5 6"/><path d="M7 8h6M7 11h4"/></svg>'
+  };
+  window.FEN.girisSekme = function (aktif) {
+    return '<div class="giris-sec"><a href="#/ogrenci"' + (aktif === 'ogrenci' ? ' class="on"' : '') + '>' + GIK.ogrenci + '<span>Öğrenci girişi</span></a>' +
+      '<a href="#/ana"' + (aktif === 'ogretmen' ? ' class="on"' : '') + '>' + GIK.ogretmen + '<span>Öğretmen girişi</span></a></div>';
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else basla();
 })();

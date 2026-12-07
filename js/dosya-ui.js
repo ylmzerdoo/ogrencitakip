@@ -84,8 +84,8 @@
   }
   function tablo(L, ops) {
     ops = ops || {};
-    return '<table class="t2"><thead><tr><th style="text-align:left">Belge</th><th>Sınıf</th><th>Kaynak</th><th>Tarih</th><th></th></tr></thead><tbody>' + L.map(function (k) {
-      return '<tr><td style="text-align:left">' + esc(k.ad) +'</td><td>' + esc(k.sinif || '') + '</td><td>' + (k.paylasilan ? 'Yönetici' : esc(TUR_AD[k.tur] || '')) + '</td><td>' + esc(tarih(k.zaman)) + '</td>' +
+    return '<table class="t2"><thead><tr><th style="text-align:left">Belge</th><th></th></tr></thead><tbody>' + L.map(function (k) {
+      return '<tr><td style="text-align:left">' + esc(k.ad) + '</td>' + // FAZ 17: Sınıf / Kaynak / Tarih sütunları yok
         '<td style="white-space:nowrap">' + acDugme(k) +
         (ops.tasi && !k.paylasilan ? ' <button class="btn x" data-tasi="' + esc(k.id) + '">Taşı</button>' : '') +
         (k.paylasilan ? '' : ' <button class="btn r" data-sil="' + esc(k.id) + '">Sil</button>') + '</td></tr>';
@@ -215,9 +215,9 @@
     var L = []; try { L = await hepsi(); } catch (e) { $('dL').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
     // FAZ 9: "İçindekiler" sırası: her madde numaralı başlık; belgesi olmayan madde de görünür ("Belge yok"), içindekiler dışı ekler sonda
     var G = D.bolumListesi(L, bid, true), dolu = G.filter(function (g) { return g.kayitlar.length; }).length, ana = G.filter(function (g) { return !g.dilim.ek; });
-    $('dL').innerHTML = '<div class="panel"><h2 style="margin-top:0">İçindekiler</h2><ol style="margin:0 0 0 20px;padding:0;columns:2;column-gap:28px">' + ana.map(function (g) {
-        return '<li style="margin:2px 0;break-inside:avoid"><a href="#" data-git="' + esc(g.dilim.id) + '"' + (g.kayitlar.length ? '' : ' class="mut"') + '>' + esc(g.dilim.ad) + '</a>' + (g.kayitlar.length ? ' <small class="ok">(' + g.kayitlar.length + ')</small>' : '') + '</li>'; }).join('') + '</ol>' +
-        '<p class="mut" style="font-size:13px;margin:8px 0 0">' + dolu + ' maddede belge var. ' + (yonetici() ? 'Eksik belgeyi "Dosya yükle" ile ekle; dosya adına göre ilgili maddeye düşer, "Taşı" ile yeri değişir.' : 'Belgeler Evrak ekranında hazırladıkça ve yönetici yükledikçe buraya gelir; "Taşı" ile yerini değiştirebilirsin.') + '</p></div>' +
+    $('dL').innerHTML = /* FAZ 17: İçindekiler kutusu ve açıklama satırı kaldırıldı */
+
+
       G.map(function (g) {
         return '<div class="panel" id="dM_' + esc(g.dilim.id) + '"><h2 style="margin-top:0">' + (g.sira ? g.sira + '. ' : '') + esc(g.dilim.ad) + (g.dilim.ek ? ' <small class="mut">(ek)</small>' : '') + '</h2>' +
           (g.kayitlar.length ? tablo(g.kayitlar, { tasi: true }) : '<p class="mut" style="margin:0">Belge yok.</p>') + olusturHtml(bid, g.dilim.id) + '</div>';
