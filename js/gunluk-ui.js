@@ -28,31 +28,47 @@
     function sinifDers(id, g) { return id === 'sosyal' && g === '8' ? 'inkilap' : id === 'inkilap' && /^[5-7]$/.test(g) ? 'sosyal' : id; }
     var st = { dersId: sinifDers(dersId, g0), sinif: g0, haftalar: [], cerceveAd: '' };
     var DL = []; F.DERSLER.forEach(function (d) { if (d.id === 'diger') return; DL.push(d); if (d.id === 'ingilizce') DL.push({ id: 'ingilizce_cydem', ad: 'İngilizce (Çoklu Yabancı Dil / ÇYDEM)' }); });
-    app.innerHTML = '<h1>Günlük Plan</h1>' +
-      '<div class="panel"><div class="grid2"><label>Ders<select id="gDers">' + DL.map(function (d) { return '<option value="' + d.id + '"' + (d.id === st.dersId ? ' selected' : '') + '>' + esc(d.ad) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Sınıf<select id="gSinif">' + [3, 4, 5, 6, 7, 8].map(function (n) { return '<option' + (String(n) === st.sinif ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div>' +
-      '<div id="gDurum" class="mut" style="margin-top:8px">Kontrol ediliyor...</div></div>' +
-      '<div class="panel" id="gUret" style="display:none"><h2 style="margin-top:0">Günlük planı oluştur</h2>' +
-      '<div class="grid2"><label>Başlangıç haftası<select id="gBas"></select></label><label>Bitiş haftası<select id="gSon"></select></label></div>' +
-      '<div class="btns"><button class="btn x" id="gBuHafta">Bu hafta</button><button class="btn x" id="gTum">Tüm yıl</button><button class="btn o" id="gOlustur">⬇ Word indir</button></div><div id="gSonuc"></div></div>' +
-      (yonetici ? '<div class="panel"><h2 style="margin-top:0">Yönetici: çerçeve ve öğretim programı</h2>' +
-        '<p class="mut">Çerçeve: dersin yıllık plan Excel\'i (her sayfa bir sınıf). Program: o dersin ünite/tema PDF\'leri. Yüklenenler öğretmenlere otomatik gelir.</p>' +
-        '<div class="grid2"><div><label>Çerçeve Excel (.xlsx)<input id="gCer" type="file" accept=".xlsx"></label></div>' +
+    // Öğretmen yalnız Sınıf + Hafta seçer (ders kendi branşından); yönetici ders de seçer ve en altta çerçeve/program yükler
+    var siniflar = [];
+    ((BEN && BEN.subeler) || []).forEach(function (s) { var g = (String(s).match(/^\s*([5-8])/) || [])[1]; if (g && siniflar.indexOf(g) < 0) siniflar.push(g); });
+    siniflar.sort(); if (yonetici || !siniflar.length) siniflar = ['5', '6', '7', '8'];
+    if (siniflar.indexOf(st.sinif) < 0) { st.sinif = siniflar[0]; st.dersId = sinifDers(dersId, st.sinif); }
+    function bas(s) { return String(s || '').toLocaleLowerCase('tr').replace(/(^|\s|\()(\S)/g, function (m, a, c) { return a + c.toLocaleUpperCase('tr'); }).replace(/\bVe\b/g, 've').replace(/^T\.c\./, 'T.C.'); }
+    function dersAd() { var d = F.DERSLER.filter(function (x) { return x.id === (st.dersId === 'ingilizce_cydem' ? 'ingilizce' : st.dersId); })[0]; return d ? d.ad : ''; }
+    app.innerHTML = '<div class="btns no-print"><a class="btn x" href="' + (yonetici ? '#/ana">← Ana Sayfa' : '#/evrak">← Evrak') + '</a></div><h1>Günlük Plan</h1>' +
+      '<div class="panel"><div class="grid2">' +
+      (yonetici ? '<label>Ders<select id="gDers">' + DL.map(function (d) { return '<option value="' + d.id + '"' + (d.id === st.dersId ? ' selected' : '') + '>' + esc(bas(d.ad)) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<label>Sınıf<select id="gSinif">' + siniflar.map(function (n) { return '<option value="' + n + '"' + (n === st.sinif ? ' selected' : '') + '>' + n + '. Sınıf</option>'; }).join('') + '</select></label>' +
+      '<label>Hafta<select id="gHafta" disabled><option>Yükleniyor...</option></select></label></div>' +
+      '<div id="gDurum"></div>' +
+      '<div class="btns"><button class="btn o" id="gOlustur" disabled>Word İndir</button></div><div id="gSonuc"></div></div>' +
+      '<div class="panel"><h2 style="margin-top:0">Günlük Planlarım</h2><div id="gBel" class="mut">Yükleniyor...</div></div>' +
+      (yonetici ? '<details class="panel"><summary><b>Yönetici: çerçeve ve öğretim programı yükle</b></summary>' +
+        '<div class="grid2" style="margin-top:10px"><div><label>Çerçeve Excel (.xlsx)<input id="gCer" type="file" accept=".xlsx"></label></div>' +
         '<div><label>Program PDF (birden çok seçilebilir)<input id="gPrg" type="file" accept=".pdf,application/pdf" multiple></label></div></div>' +
-        '<label style="margin-top:8px"><input type="checkbox" id="gOcr" style="width:auto"> Metin katmanı olmayan PDF\'lerde OCR dene (yavaş, internet gerekir)</label>' +
-        '<div id="gYukDurum" style="margin-top:8px"></div><h2>Kayıtlı dosyalar</h2><div id="gListe" class="mut"></div></div>' : '');
+        '<label style="margin-top:8px"><input type="checkbox" id="gOcr" style="width:auto"> Metin katmanı olmayan PDF\'lerde OCR dene</label>' +
+        '<div id="gYukDurum" style="margin-top:8px"></div><h2>Kayıtlı dosyalar</h2><div id="gListe" class="mut"></div></details>' : '');
     var $ = function (id) { return document.getElementById(id); };
+    function belgeListe() { if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('gBel'), function (k) { return k.aile === 'gunluk'; }); else $('gBel').textContent = ''; }
+    belgeListe();
     async function programlar() { var ks = await depo.liste('program/' + st.dersId + '/' + st.sinif + '/'), out = []; for (var i = 0; i < ks.length; i++) { var p = await depo.oku(ks[i]); if (p) out.push(p); } return out; }
+    var SIRA = 0;
     async function yenile() {
-      var cer = await depo.oku('cerceve/' + st.dersId), pr = await programlar(); st.haftalar = []; st.sheets = null;
-      var ozet = '<b>Çerçeve:</b> ' + (cer ? 'var' : '<span class="bad">yüklenmemiş</span>') + ' · <b>Program ünitesi (' + st.sinif + '. sınıf):</b> ' + (pr.length ? pr.length + ' ünite/tema' : '<span class="bad">yok</span> (programdan gelen bölümler boş kalır)');
-      if (cer) {
+      var tok = ++SIRA, hs = $('gHafta'), b = $('gOlustur'), du = $('gDurum'), hata = '';
+      hs.disabled = true; b.disabled = true; du.innerHTML = '';
+      var cer = await depo.oku('cerceve/' + st.dersId); if (tok !== SIRA) return; st.haftalar = []; st.sheets = null;
+      if (!cer) hata = 'Bu dersin çerçeve planı henüz yüklenmedi.';
+      else {
         try { st.sheets = await F.xlsx.oku(cer); var ad = F.gunlukUret.sayfaBul(st.sheets, st.sinif);
-          if (!ad) ozet += '<br><span class="bad">Çerçevede ' + st.sinif + '. sınıf sayfası yok.</span>'; else { st.haftalar = F.cerceve.oku(st.sheets[ad]).filter(function (w) { return !w.tatil; }); if (!st.haftalar.length) ozet += '<br><span class="bad">Çerçeve sayfasında hafta okunamadı.</span>'; else if (!st.haftalar.some(function (w) { return F.cerceve.kazanimBol(w.kazanimHam).length; })) ozet += '<br><span class="bad">Bu çerçevede kazanım kodu tanınmadı (bu dersin sütun düzeni henüz desteklenmiyor).</span>'; } }
-        catch (e) { ozet += '<br><span class="bad">Çerçeve okunamadı: ' + esc(e.message) + '</span>'; }
+          if (!ad) hata = 'Çerçeve planında ' + st.sinif + '. sınıf yok.'; else { st.haftalar = F.cerceve.oku(st.sheets[ad]).filter(function (w) { return !w.tatil; }); if (!st.haftalar.length) hata = 'Çerçeve planında hafta okunamadı.'; } }
+        catch (e) { hata = 'Çerçeve planı okunamadı: ' + e.message; }
       }
-      $('gDurum').innerHTML = ozet; var hz = st.haftalar.length > 0; $('gUret').style.display = hz ? '' : 'none';
-      if (hz) { var opt = st.haftalar.map(function (w) { return '<option value="' + w.hafta + '">' + w.hafta + '. hafta · ' + esc(w.tarih) + '</option>'; }).join(''); $('gBas').innerHTML = opt; $('gSon').innerHTML = opt; var su = F.cerceve.suAnkiHafta(st.haftalar, yilBas(S.bilgi.yil)); if (su) { $('gBas').value = su; $('gSon').value = su; } }
+      if (tok !== SIRA) return;
+      if (hata) { du.innerHTML = '<div class="note">' + esc(hata) + '</div>'; hs.innerHTML = '<option>—</option>'; }
+      else {
+        hs.innerHTML = st.haftalar.map(function (w) { return '<option value="' + w.hafta + '">' + w.hafta + '. hafta · ' + esc(w.tarih) + '</option>'; }).join('');
+        var su = F.cerceve.suAnkiHafta(st.haftalar, yilBas(S.bilgi.yil)); if (su) hs.value = su; hs.disabled = false; b.disabled = false;
+      }
       if (yonetici) await listele();
     }
     async function listele() {
@@ -62,26 +78,22 @@
       for (var j = 0; j < ps.length; j++) { var p = await depo.oku(ps[j]); h += satir(ps[j], 'Program · ' + (p && p.meta ? p.meta.dersAd + ' ' + p.meta.sinif + '. sınıf ' + (p.meta.no ? p.meta.no + '. ' : '') + p.meta.baslik : ps[j])); }
       $('gListe').innerHTML = h || 'Henüz dosya yok.';
     }
-    $('gDers').onchange = function () { st.dersId = this.value; yenile(); };
-    $('gSinif').onchange = function () { st.sinif = this.value; var y = sinifDers(st.dersId, st.sinif); if (y !== st.dersId) { st.dersId = y; $('gDers').value = y; } yenile(); };
-    $('gBuHafta').onclick = function () { var su = F.cerceve.suAnkiHafta(st.haftalar, yilBas(S.bilgi.yil)); if (su) { $('gBas').value = su; $('gSon').value = su; } };
-    $('gTum').onclick = function () { $('gBas').value = st.haftalar[0].hafta; $('gSon').value = st.haftalar[st.haftalar.length - 1].hafta; };
+    if ($('gDers')) $('gDers').onchange = function () { st.dersId = sinifDers(this.value, st.sinif); yenile(); };
+    $('gSinif').onchange = function () { st.sinif = this.value; st.dersId = sinifDers($('gDers') ? $('gDers').value : dersId, st.sinif); yenile(); };
     $('gOlustur').onclick = async function () {
       var b = S.bilgi, eksik = [!b.okul && 'okul adı', !b.yil && 'eğitim yılı', !b.ogretmen && 'öğretmen adı'].filter(Boolean), so = $('gSonuc');
-      if (eksik.length) { so.innerHTML = '<div class="note">Eksik bilgi: <b>' + eksik.join(', ') + '</b>. <a href="#/notlar">Ölçekler &gt; Ders ve bilgiler</a> ekranından tamamla.</div>'; return; }
-      var bas = +$('gBas').value, son = +$('gSon').value; if (son < bas) { var t = bas; bas = son; son = t; }
-      so.innerHTML = '<span class="mut">Hazırlanıyor...</span>';
+      if (eksik.length) { so.innerHTML = '<div class="note">Eksik bilgi: <b>' + eksik.join(', ') + '</b>. <a href="#/bilgilerim">Bilgilerim</a> ekranından tamamla.</div>'; return; }
+      var hf = +$('gHafta').value; so.innerHTML = '<span class="mut">Hazırlanıyor...</span>';
       try {
-        var d = F.DERSLER.filter(function (x) { return x.id === (st.dersId === 'ingilizce_cydem' ? 'ingilizce' : st.dersId); })[0], r = await F.gunlukUret.uret({ sheets: st.sheets, sinif: st.sinif, programlar: await programlar(), JSZip: root.JSZip, haftaBas: bas, haftaSon: son,
-          bilgi: { okul: b.okul, yil: b.yil, ogretmen: b.ogretmen, mudur: b.mudur, dersAd: d ? d.ad : '' } });
-        indir(r.bytes, (st.sinif + '_' + (d ? d.ad : 'ders') + '_gunluk_plan_' + bas + (son !== bas ? '-' + son : '') + '.docx').replace(/\s+/g, '_'));
-        // FAZ 10: Öğretmen Dosyası > Günlük Planlar'a da kaydedilir (aynı ad → üzerine)
-        var gad = st.sinif + '. sınıf ' + (d ? d.ad : '') + ' günlük plan ' + bas + (son !== bas ? '-' + son : '') + '. hafta', gu = '';
-        if (F.belgeler) gu = await F.belgeler.uretilen({ aile: 'gunluk', ad: gad, sablonAd: 'günlük plan', sinif: st.sinif, ders: d ? d.ad : '', dosyaAdi: (st.sinif + '_' + (d ? d.ad : 'ders') + '_gunluk_plan_' + bas + (son !== bas ? '-' + son : '') + '.docx').replace(/\s+/g, '_') }, r.bytes);
-        so.innerHTML = '<div class="ok">İndirildi: ' + r.ozet.length + ' hafta.' + (F.belgeler ? (gu ? ' <span class="bad">' + esc(gu) + '</span>' : ' Öğretmen Dosyası\'na kaydedildi.') : '') + '</div>' + (r.uyarilar.length ? '<div class="note"><b>Dikkat:</b><br>' + r.uyarilar.map(esc).join('<br>') + '</div>' : '');
+        var dA = dersAd(), r = await F.gunlukUret.uret({ sheets: st.sheets, sinif: st.sinif, programlar: await programlar(), JSZip: root.JSZip, haftaBas: hf, haftaSon: hf,
+          bilgi: { okul: b.okul, yil: b.yil, ogretmen: b.ogretmen, mudur: b.mudur, dersAd: dA } });
+        var gad = st.sinif + '. Sınıf ' + bas(dA) + ' Günlük Plan ' + hf + '. Hafta', dosya = gad + '.docx';
+        indir(r.bytes, dosya);
+        var gu = F.belgeler ? await F.belgeler.uretilen({ aile: 'gunluk', ad: gad, sablonAd: 'günlük plan', sinif: st.sinif, ders: dA, dosyaAdi: dosya }, r.bytes) : '';
+        so.innerHTML = '<div class="ok">İndirildi' + (F.belgeler && !gu ? ' ve kaydedildi.' : '.') + (gu ? ' <span class="bad">' + esc(gu) + '</span>' : '') + '</div>' + (r.uyarilar.length ? '<div class="note">' + r.uyarilar.map(esc).join('<br>') + '</div>' : '');
+        belgeListe();
       } catch (e) { so.innerHTML = '<div class="bad">' + esc(e.message) + '</div>'; }
-    };
-    if (yonetici) {
+    };    if (yonetici) {
       $('gListe').onclick = async function (e) { var ts = e.target.closest && e.target.closest('[data-sil]'), k = ts && ts.getAttribute('data-sil'); if (k && confirm('Silinsin mi?')) { await depo.sil(k); yenile(); } };
       $('gCer').onchange = async function () {
         var f = this.files[0]; if (!f) return; var d = $('gYukDurum'); d.innerHTML = 'Okunuyor...';

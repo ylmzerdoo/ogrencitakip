@@ -110,25 +110,28 @@
     if (!H.length) { app.innerHTML = geri + '<div class="note">Çerçevede hafta okunamadı.</div>'; return; }
     var su = F.cerceve.suAnkiHafta(C.haftalar, egitimYili()), goster = +no || su || nos[0], i = nos.indexOf(goster); if (i < 0) { i = 0; goster = nos[0]; }
     // FAZ 13: yalnız kodlu ana kazanımlar; a) b) c) alt maddeleri gösterilmez (çerçevedeki veri değişmez)
-    var w = H[i], kz = F.cerceve.kazanimAna(w.kazanimHam || '');
-    function blok(bas, ic) { return ic ? '<div style="margin:10px 0 0"><div class="mut" style="font-size:13px;font-weight:700;color:#9a3412">' + bas + '</div>' + ic + '</div>' : ''; }
-    var kazHtml = kz.map(function (k) { return '<div style="margin:0 0 8px">' + (k.kod ? '<b>' + esc(k.kod) + '.</b> ' : '') + esc(k.metin || '') + '</div>'; }).join('');
-    // FAZ 13: süreç bileşenlerindeki a) b) c) satırları da gizlenir; yalnız kod kalırsa blok gösterilmez
-    var surec = String(w.surecHam || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^[a-zçğıöşü]\)\s/.test(l); }).join('\n');
-    if (!surec.replace(/[A-ZÇĞİÖŞÜ]{1,4}\.\d+(?:\.\d+){1,3}\.?/g, '').trim()) surec = '';
-    app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım</h1>' +
-      '<div class="btns no-print" style="align-items:center;justify-content:space-between">' +
-        (i > 0 ? '<a class="btn x" href="#/panel/sinif/' + g + '/kazanim/' + nos[i - 1] + '">← Önceki hafta</a>' : '<span></span>') +
-        '<div style="text-align:center"><b>' + goster + '. Hafta</b>' + (w.hafta === su ? ' <span class="ok">(bu hafta)</span>' : '') + '<br><span class="mut">' + esc(w.tarih || '') + '</span></div>' +
-        (i < nos.length - 1 ? '<a class="btn x" href="#/panel/sinif/' + g + '/kazanim/' + nos[i + 1] + '">Sonraki hafta →</a>' : '<span></span>') + '</div>' +
-      '<div class="panel" style="font-size:17px;line-height:1.4">' +
-        blok('Ünite / Tema', esc(w.unite || '').replace(/\n/g, '<br>')) + blok('Konu', esc(w.konu || '').replace(/\n/g, '<br>')) +
-        blok('Kazanım', '<div style="font-size:19px;font-weight:700">' + kazHtml + '</div>') +
-        (surec ? blok('Süreç bileşenleri', '<div style="white-space:pre-wrap;font-size:15px">' + esc(surec) + '</div>') : '') +
-        (w.saat ? blok('Ders saati', esc(String(w.saat))) : '') +
-      '</div>' + (su ? '' : '<p class="mut">Bugün çerçevedeki haftaların dışında; ilk hafta gösteriliyor.</p>');
+    var w = H[i], kz = F.cerceve.kazanimAna(w.kazanimHam || ''), CS = F.cerceve.anaSatirlar || function (x) { return x || ''; };
+    // ünite, konu ve süreç bileşenlerinde de yalnız ana satırlar (a) b) c) alt maddeleri yok)
+    var unite = CS(w.unite), konu = CS(w.konu), surec = CS(w.surecHam);
+    if (!surec.replace(/[A-ZÇĞİÖŞÜ]{1,4}(?:\.[A-ZÇĞİÖŞÜ]{1,4})*\.\d+(?:\.\d+){1,3}\.?/g, '').trim()) surec = '';
+    var adr = function (n) { return '#/panel/sinif/' + g + '/kazanim/' + n; };
+    function blok(bas, ic, cls) { return ic ? '<section class="kz-blok ' + (cls || '') + '"><h3>' + bas + '</h3>' + ic + '</section>' : ''; }
+    var satir = function (x) { return esc(x).replace(/\n/g, '<br>'); };
+    var kazHtml = kz.length ? '<ul class="kz-liste">' + kz.map(function (k) { return '<li>' + (k.kod ? '<span class="kz-kod">' + esc(k.kod) + '</span>' : '') + '<span>' + esc(k.metin || '') + '</span></li>'; }).join('') + '</ul>' : '';
+    app.innerHTML = geri + '<h1>' + g + '. Sınıf · Kazanım</h1>' +
+      '<nav class="kz-nav no-print">' +
+        (i > 0 ? '<a class="btn x" href="' + adr(nos[i - 1]) + '" aria-label="Önceki hafta">‹<span class="uzun"> Önceki</span></a>' : '<span class="btn x bos" aria-hidden="true">‹</span>') +
+        '<div class="kz-hafta"><b>' + goster + '. Hafta</b><small>' + esc(w.tarih || '') + '</small>' + (w.hafta === su ? '<em>Bu hafta</em>' : su ? '<a href="' + adr(su) + '">Bu haftaya dön</a>' : '') + '</div>' +
+        (i < nos.length - 1 ? '<a class="btn x" href="' + adr(nos[i + 1]) + '" aria-label="Sonraki hafta"><span class="uzun">Sonraki </span>›</a>' : '<span class="btn x bos" aria-hidden="true">›</span>') +
+      '</nav>' +
+      '<div class="panel kz-kart">' +
+        (unite ? '<div class="kz-unite">' + satir(unite) + '</div>' : '') +
+        blok('Konu', konu ? '<p>' + satir(konu) + '</p>' : '') +
+        blok('Kazanımlar', kazHtml, 'kz-ana') +
+        blok('Süreç bileşenleri', surec ? '<p>' + satir(surec) + '</p>' : '') +
+        (w.saat ? '<div class="kz-saat">' + esc(String(w.saat)) + ' ders saati</div>' : '') +
+      '</div>';
   }
-
   /* ---------- şube ---------- */
   // FAZ 17: şube ana ekranı = 5 büyük kart (sekme çubuğu yok); kart ekranında sol üstte "← 5. Sınıf · A şubesi" geri düğmesi
   function sube(g, b, sekme) {

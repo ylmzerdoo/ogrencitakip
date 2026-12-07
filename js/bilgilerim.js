@@ -28,6 +28,14 @@
       okul: baska ? null : { name: okulAd, principal: buyuk(f.mudur), deputies: String(f.yardimcilar || '').split(/\n|,/).map(buyuk).filter(Boolean).join('\n') } };
   }
 
+  // "ayşe kaya" → "Ayşe KAYA" (son kelime soyad, büyük)
+  function buyukAd(s) { var p = String(s || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean); if (!p.length) return ''; return p.map(function (w, i) { return i === p.length - 1 ? w.toLocaleUpperCase('tr-TR') : w.charAt(0).toLocaleUpperCase('tr-TR') + w.slice(1).toLocaleLowerCase('tr-TR'); }).join(' '); }
+  // Kişisel ayarlar (okul rehber öğretmeni): öğretmenin kendi klasöründe 'ayar/bilgi.json' (depo.kisi; veritabanı tablosu değişmez). Evrak formu buradan okur.
+  F.ayar = {
+    _id: null, _v: null,
+    async oku(id) { if (this._v && this._id === id) return this._v; var v = null; try { v = await F.depo.kisi.oku('ayar/bilgi.json'); } catch (e) {} this._id = id; this._v = v && typeof v === 'object' ? v : {}; return this._v; },
+    async yaz(id, v) { this._id = id; this._v = v; return F.depo.kisi.kaydet('ayar/bilgi.json', v); }
+  };
   async function render(app, ctx) {
     var BEN = ctx.BEN, cl = F.supa.istemci && F.supa.istemci();
     if (!BEN || !cl) { app.innerHTML = '<h1>Bilgilerim</h1><div class="note">Bu bölüm portal hesabıyla çalışır.</div>'; return; }
@@ -35,21 +43,23 @@
     var okullar = [], okul = {};
     try { var r = await cl.from('schools').select('id, name, principal, deputies'); okullar = (r.data || []).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'tr'); }); okul = okullar.filter(function (o) { return o.id === BEN.okulId; })[0] || {}; } catch (e) {}
     var P = F.programTur, ing = P && P.ingilizceMi(BEN.ders), sec = bransSecili(BEN.ders), liste = BRANSLAR.indexOf(sec) >= 0 ? BRANSLAR : BRANSLAR.concat([sec]);
-    var gibi = !!BEN.gibi;
+    var gibi = !!BEN.gibi, ayar = await F.ayar.oku(BEN.id);
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/ana">← Ana Sayfa</a></div><h1>Bilgilerim</h1>' +
       (gibi ? '<div class="note">' + esc(BEN.ogretmen) + ' öğretmeninin bilgilerini düzenliyorsun (yönetici). Şifre buradan değişmez.</div>' : '') +
-      '<div class="panel"><h2 style="margin-top:0">Kişisel ve okul bilgileri</h2><p class="mut">Evraklar, planlar ve ölçekler bu bilgileri kullanır.</p>' +
+      '<div class="panel"><h2 style="margin-top:0">Kişisel ve okul bilgileri</h2>' +
       '<form id="bF"><div class="grid2"><label>Ad soyad<input id="bAd" value="' + esc(BEN.ogretmen) + '" required></label>' +
       '<label>Branş<select id="bBr">' + liste.map(function (b) { return '<option' + (b === sec ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>' +
       '<label id="bPrL"' + (ing ? '' : ' style="display:none"') + '>İngilizce Müfredat / Program Türü<select id="bPr">' + ['normal', 'cydem'].map(function (t) { return '<option value="' + t + '"' + (P && P.tur(BEN.ders) === t ? ' selected' : '') + '>' + esc(P ? P.ad(t) : t) + '</option>'; }).join('') + '</select></label>' +
       '<label>Okul adı<input id="bOk" list="bOkL" value="' + esc(okul.name || BEN.okul || '') + '" required></label><datalist id="bOkL">' + okullar.map(function (o) { return '<option value="' + esc(o.name) + '">'; }).join('') + '</datalist>' +
       '<label>Okul müdürü<input id="bMu" value="' + esc(okul.principal != null ? okul.principal : BEN.mudur || '') + '"></label>' +
       '<label>Müdür yardımcıları (her satıra bir ad)<textarea id="bMy" rows="3" style="width:100%">' + esc(okul.deputies != null ? okul.deputies : (BEN.yardimcilar || []).join('\n')) + '</textarea></label></div>' +
-      '<p class="mut" style="font-size:13px">Okul adını listedeki başka bir okulun adıyla değiştirirsen o okula geçersin; listede olmayan bir ad yazarsan okulunun adı değişir (okuldaki herkes için). Müdür ve yardımcılar okulundaki tüm öğretmenlerin evrakına yansır.</p>' +
+      '<label>Okul rehber öğretmeni<span class="satir-dug"><input id="bRe" value="' + esc(ayar.rehber || '') + '" placeholder="Ad SOYAD"><button type="button" class="btn r" id="bReSil"' + (ayar.rehber ? '' : ' hidden') + '>Sil</button></span></label>' +
       '<p id="bH"></p><div class="btns"><button class="btn o">Kaydet</button></div></form></div>' +
       (gibi ? '' : '<div class="panel"><h2 style="margin-top:0">Şifre değiştir</h2><form id="bS"><div class="grid2"><label>Yeni şifre (en az 6 karakter)<input id="bS1" type="password" autocomplete="new-password" minlength="6" required></label>' +
         '<label>Yeni şifre (tekrar)<input id="bS2" type="password" autocomplete="new-password" minlength="6" required></label></div><p id="bSH"></p><div class="btns"><button class="btn o">Şifreyi değiştir</button></div></form></div>');
     var $ = function (id) { return document.getElementById(id); };
+    $('bReSil').onclick = async function () { $('bRe').value = ''; ayar.rehber = ''; await F.ayar.yaz(BEN.id, ayar); this.hidden = true; var h = $('bH'); h.className = 'ok'; h.textContent = 'Rehber öğretmen silindi.'; };
+    $('bRe').oninput = function () { $('bReSil').hidden = !this.value.trim(); };
     $('bBr').onchange = function () { $('bPrL').style.display = P && P.ingilizceMi(this.value) ? '' : 'none'; };
     $('bF').onsubmit = async function (e) {
       e.preventDefault(); var h = $('bH'), b = this.querySelector('button'); h.className = ''; h.textContent = '';
@@ -64,6 +74,7 @@
           var r2 = await cl.from('schools').update(k.okul).eq('id', k.okulId).select('id');
           if (r2.error) uy = 'Okul bilgileri kaydedilemedi: ' + r2.error.message; else if (r2.data && !r2.data.length) uy = 'Okul bilgileri kaydedilemedi (yalnız kendi okulunun bilgilerini değiştirebilirsin).';
         }
+        var re = buyukAd($('bRe').value); if (re !== (ayar.rehber || '')) { ayar.rehber = re; if (!(await F.ayar.yaz(BEN.id, ayar))) uy = uy || F.depo.kisi.uyari; }
         if (ctx.yenile) await ctx.yenile();
         if (ctx.benAl) BEN = ctx.benAl() || BEN; // sonraki kayıt yeni okul kimliğiyle yapılsın
         if (k.okulDegisti && !uy) { // yeni okulun müdür/yardımcıları forma gelsin

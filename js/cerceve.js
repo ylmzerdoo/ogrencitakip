@@ -15,12 +15,32 @@
     if (x) s = s.slice(0, x.index + x[1].length);
     return s.replace(/\s+/g, ' ').replace(/\s*:\s*$/, '').trim();
   }
+  // Satır satır ana metin: "a) …" alt madde satırları (ve onların devam satırları) atılır, satır içindeki "a) …" kesilir,
+  // kodla başlamayan satır bir önceki maddenin devamıdır ("… çözümleme" + "yapabilme"). Türkçe "T.D.5.3." gibi kodları da tanır.
+  var KOD_BAS = /^([A-ZÇĞİÖŞÜ]{1,4}(?:\.[A-ZÇĞİÖŞÜ]{1,4})*\.\d+(?:\.\d+){1,3})\.?\s*/;
+  function satirlar(t) {
+    var out = [], alt = false;
+    String(t || '').split(/\n+/).forEach(function (l) {
+      l = l.replace(/\s+/g, ' ').trim(); if (!l) return;
+      var m = KOD_BAS.exec(l);
+      if (m) { alt = false; out.push({ kod: m[1], metin: anaMetin(l.slice(m[0].length)) }); return; }
+      if (/^\(?[a-zçğıöşü][).]\s/.test(l)) { alt = true; return; }
+      // hücrede alt maddelerden sonra kalmış kopuk son sözcük ("… çözümleme" a) b) "yapabilme") ana maddeye eklenir
+      if (alt && /^[a-zçğıöşü]+(?: [a-zçğıöşü]+){0,2}$/.test(l) && out.length && out[out.length - 1].kod && !/[.!?:]$/.test(out[out.length - 1].metin)) { out[out.length - 1].metin += ' ' + l; return; }
+      if (alt) return;
+      var a = anaMetin(l); if (!a) return;
+      if (out.length && !/[.!?:]$/.test(out[out.length - 1].metin) && /^[a-zçğıöşü]/.test(a)) out[out.length - 1].metin += ' ' + a; else out.push({ kod: '', metin: a });
+      if (ALT_RE.test(l)) alt = true;
+    });
+    return out.filter(function (x) { return x.kod || x.metin; });
+  }
+  // ekranda gösterilecek düz metin (konu, ünite, süreç bileşenleri): yalnız kod kalan satırlar atılır
+  function anaSatirlar(t) { return satirlar(t).filter(function (x) { return x.metin; }).map(function (x) { return (x.kod ? x.kod + '. ' : '') + x.metin; }).join('\n'); }
   // kodlu ana kazanımlar [{kod, metin}]; kod yoksa satırlar (alt madde satırları atılır) → [{kod:'', metin}]
   function kazanimAna(t) {
     var k = kazanimBol(t);
     if (k.length) return k.map(function (x) { return { kod: x.kod, metin: anaMetin(x.metin) }; });
-    return String(t || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^[a-zçğıöşü]\)\s/.test(l); })
-      .map(function (l) { return { kod: '', metin: anaMetin(l) }; }).filter(function (x) { return x.metin; });
+    return satirlar(t).filter(function (x) { return x.metin; });
   }
   function tarihEtiketi(label) { var s = String(label || ''); var c = s.indexOf(':') >= 0 ? s.split(':').slice(1).join(':').trim() : ''; return c || s; }
   function hafta(item) {
@@ -98,6 +118,6 @@
     return null;
   }
   function suAnkiHafta(haftalar, yil, simdi) { var now = simdi || new Date(), son = null; for (var i = 0; i < haftalar.length; i++) { var w = haftalar[i]; if (w.tatil) continue; var a = tarihAraligi(w.tarih, yil); if (!a) continue; var bit = new Date(a.bit.getTime() + 2 * 86400000); if (now >= a.bas && now <= bit) return w.hafta; if (a.bas <= now) son = w.hafta; } return son; }
-  var api = { hafta: hafta, kazanimBol: kazanimBol, kazanimAna: kazanimAna, anaMetin: anaMetin, oku: oku, tarihAraligi: tarihAraligi, suAnkiHafta: suAnkiHafta };
+  var api = { hafta: hafta, kazanimBol: kazanimBol, kazanimAna: kazanimAna, anaMetin: anaMetin, anaSatirlar: anaSatirlar, oku: oku, tarihAraligi: tarihAraligi, suAnkiHafta: suAnkiHafta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FEN = Object.assign(root.FEN || {}, { cerceve: api });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -251,3 +251,76 @@ details.sistem-bilgi > .grid2 { padding: 0 14px 14px; }
   .belge-tablo td.islem { text-align: left; white-space: normal; display: flex; flex-wrap: wrap; gap: 8px; }
   .belge-tablo td.islem .btn { margin: 0 !important; flex: 1 1 auto; }
 }
+/* ===== Sade akış: adımlar, belge listesi, kazanım kartı, eşit düğmeler ===== */
+.adim-yolu { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 14px; counter-reset: none; }
+.adim-yolu li { margin: 0; }
+.adim-yolu button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 4px 16px 4px 5px; font: inherit; font-weight: 600; font-size: 14px; color: #475569; cursor: pointer; }
+.adim-yolu button b { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #e2e8f0; color: #334155; font-size: 14px; }
+.adim-yolu li.aktif button { border-color: #1e4e8c; color: #1e4e8c; box-shadow: 0 0 0 3px rgba(30, 78, 140, .12); }
+.adim-yolu li.aktif button b { background: #1e4e8c; color: #fff; }
+.adim-yolu li.bitti button b { background: #16a34a; color: #fff; }
+.adim-yolu button:disabled { opacity: .55; cursor: default; }
+section.adim[hidden], #evSis[hidden], .adim-yolu[hidden] { display: none !important; }
+.adim-alt:not(.son) #evIndir, .adim-alt:not(.son) [data-ikiz] { display: none !important; }
+.adim-alt.son #evIleri, .adim-alt.ilk #evGeri { display: none !important; }
+.adim-alt .btns > * { min-width: 140px; justify-content: center; }
+.satir-dug { display: flex; gap: 8px; align-items: center; }
+.satir-dug > input, .satir-dug > select { flex: 1; min-width: 0; margin: 0; }
+.satir-dug > .btn { flex: none; }
+
+/* belge listesi */
+.belge-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.belge-liste li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.belge-liste li:hover { border-color: #c7d6ea; box-shadow: 0 2px 8px rgba(15, 23, 42, .06); }
+.bl-ik { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; font-weight: 800; font-size: 13px; color: #fff; letter-spacing: .3px; }
+.bl-w { background: #2b5797; } .bl-x { background: #1d7a46; } .bl-p { background: #c2362b; font-size: 11px; } .bl-d { background: #64748b; }
+.bl-ad { flex: 1; min-width: 0; }
+.bl-ad b { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
+.bl-ad small { display: block; color: #64748b; font-size: 12px; margin-top: 2px; }
+.bl-is { flex: none; display: flex; gap: 6px; }
+.bl-is .bl-b { min-height: 38px; min-width: 64px; padding: 6px 12px; font-size: 13px; border-radius: 9px; justify-content: center; }
+.bl-is .bl-sil { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
+.bl-is .bl-sil:hover { background: #fef2f2; }
+.panel.madde h2, .bos-madde li { display: flex; align-items: center; gap: 10px; }
+.madde-no { flex: none; display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 8px; background: #e0ecfb; color: #1e4e8c; font-size: 14px; font-weight: 800; }
+.bos-madde { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 14px; color: #64748b; font-size: 14px; }
+.bos-madde .madde-no { background: #f1f5f9; color: #64748b; min-width: 24px; height: 24px; font-size: 12px; }
+
+/* kazanım kartı */
+.kz-nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 6px 0 12px; }
+.kz-nav .btn { min-width: 52px; min-height: 48px; justify-content: center; font-size: 18px; font-weight: 700; }
+.kz-nav .btn .uzun { font-size: 15px; }
+.kz-nav .bos { visibility: hidden; }
+.kz-hafta { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.kz-hafta b { font-size: 20px; color: #0f172a; }
+.kz-hafta small { color: #64748b; font-size: 14px; }
+.kz-hafta em { font-style: normal; font-size: 12px; font-weight: 700; color: #15803d; background: #dcfce7; border-radius: 999px; padding: 2px 10px; }
+.kz-hafta a { font-size: 13px; color: #1e4e8c; }
+.kz-kart { padding: 0; overflow: hidden; }
+.kz-unite { background: linear-gradient(135deg, #1e4e8c, #2f6fbf); color: #fff; font-weight: 700; font-size: 17px; padding: 14px 18px; line-height: 1.35; }
+.kz-blok { padding: 14px 18px; border-top: 1px solid #eef2f7; }
+.kz-unite + .kz-blok { border-top: 0; }
+.kz-blok h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: #9a3412; }
+.kz-blok p { margin: 0; font-size: 16px; line-height: 1.5; color: #1e293b; }
+.kz-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.kz-liste li { display: flex; gap: 10px; align-items: flex-start; font-size: 17px; font-weight: 600; line-height: 1.45; color: #0f172a; }
+.kz-kod { flex: none; font-size: 12px; font-weight: 800; color: #1e4e8c; background: #e0ecfb; border-radius: 6px; padding: 3px 7px; margin-top: 2px; white-space: nowrap; }
+.kz-saat { padding: 10px 18px; background: #f8fafc; border-top: 1px solid #eef2f7; color: #475569; font-size: 14px; }
+
+@media (max-width: 640px) {
+  /* formlardaki düğme sıraları: eşit genişlikte, alt alta taşmadan */
+  .panel .btns:not(.no-print) { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .panel .btns:not(.no-print) > .btn, .panel .btns:not(.no-print) > button, .panel .btns:not(.no-print) > a.btn { width: 100%; min-width: 0; justify-content: center; text-align: center; }
+  .panel .btns.satir-dug { display: flex; }
+  .adim-alt .btns { grid-template-columns: 1fr 1fr; }
+  .adim-alt .btns > * { min-width: 0; }
+  .adim-yolu button { padding-right: 12px; font-size: 13px; }
+  .belge-liste li { flex-wrap: wrap; }
+  .bl-is { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+  .bl-is .bl-b { width: 100%; min-width: 0; }
+  .bos-madde { grid-template-columns: 1fr; }
+  .kz-nav .btn .uzun { display: none; }
+  .kz-unite { font-size: 16px; padding: 12px 14px; }
+  .kz-blok { padding: 12px 14px; }
+  .kz-liste li { font-size: 16px; flex-direction: column; gap: 4px; }
+}
