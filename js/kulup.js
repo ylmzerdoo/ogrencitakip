@@ -261,7 +261,7 @@
       out = ib.xml; if (ib.adet) rapor.push({ tur: 'kulupIsbirligi', satir: ib.adet });
     }
     if (!var_ && /\bAYLAR\b|FAALİYET TARİHİ/.test(UP(tl.map(function (t) { return duz(t.xml); }).join(' '))) && !/bilim/i.test(kulup.ad || ''))
-      uyari.push('Bu kulübün çalışma planı sistemde yok: etkinlik tabloları taslaktaki (Bilim, Fen ve Teknoloji) yazılarla kaldı. Yönetici kulübe plan dosyası yükleyebilir.');
+      uyari.push((kulup.ad ? kulup.ad.replace(/\s*Kulübü\s*$/i, '') + ' Kulübü' : 'Bu kulüp') + ' için çalışma planı sistemde yok: etkinlik tabloları taslaktaki örnek yazılarla kaldı. Yönetici, Evrak > Kulüp > Kulüpler bölümünden kulübün plan dosyasını yükleyebilir.');
     return { xml: out, rapor: rapor, uyari: uyari };
   }
   /* ---------- FAZ 6: yönetmelik bölümleri ayrı sayfada, Yönetim Kurulu imzalarında adlar ---------- */

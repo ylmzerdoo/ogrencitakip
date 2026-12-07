@@ -225,3 +225,29 @@ button:disabled, .btn[disabled] { cursor: not-allowed; }
 button.yukleniyor, .btn.yukleniyor { cursor: progress; opacity: .85; }
 button.yukleniyor::before, .btn.yukleniyor::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fen-don .7s linear infinite; }
 @keyframes fen-don { to { transform: rotate(360deg); } }
+/* Evrak formu ve belge listeleri (genel düzen) */
+.sablon-ad { margin: -6px 0 12px; font-size: 12px; }
+details.sistem-bilgi { margin-top: 14px; border: 1px solid #dbe3ee; border-radius: 12px; background: #f8fafc; }
+details.sistem-bilgi > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+details.sistem-bilgi > summary::-webkit-details-marker { display: none; }
+details.sistem-bilgi > summary span { font-weight: 700; color: #1e293b; white-space: nowrap; }
+details.sistem-bilgi > summary small { flex: 1; min-width: 0; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.sistem-bilgi > summary b { flex: none; font-size: 12px; color: #1e4e8c; background: #e0ecfb; border-radius: 999px; padding: 4px 10px; }
+details.sistem-bilgi[open] > summary b { visibility: hidden; }
+details.sistem-bilgi > .grid2 { padding: 0 14px 14px; }
+#evForm:empty { display: none; }
+#evIndir, button[data-ikiz="pdf"] { min-height: 48px; padding: 12px 22px; font-size: 16px; border-radius: 12px; }
+#evSon { margin-top: 10px; line-height: 1.5; }
+.belge-tablo td.ad { text-align: left; }
+.belge-tablo td.ad b { display: block; font-weight: 600; color: #0f172a; }
+.belge-tablo td.ad .tarih { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+.belge-tablo td.islem { text-align: right; white-space: nowrap; width: 1%; }
+.belge-tablo td.islem .btn { margin: 3px 0 3px 6px; }
+@media (max-width: 640px) {
+  #evIndir, button[data-ikiz="pdf"] { flex: 1 1 140px; }
+  .belge-tablo thead { display: none; }
+  .belge-tablo tr { display: block; border-bottom: 1px solid #e2e8f0; padding: 8px 0; }
+  .belge-tablo td { display: block; border: 0 !important; padding: 4px 6px !important; width: auto !important; }
+  .belge-tablo td.islem { text-align: left; white-space: normal; display: flex; flex-wrap: wrap; gap: 8px; }
+  .belge-tablo td.islem .btn { margin: 0 !important; flex: 1 1 auto; }
+}

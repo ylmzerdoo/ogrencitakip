@@ -831,7 +831,8 @@
     return { bytes: bytes, ad: n };
   }
   // FAZ 21: bir kare çizimini bekler (düğmenin 'Hazırlanıyor' durumu ekrana çıksın, sonra ağır iş)
-  function ciz() { return new Promise(function (r) { (window.requestAnimationFrame || setTimeout)(function () { setTimeout(r, 0); }); }); }
+  // bir kare bekle (düğmedeki "Hazırlanıyor" görünsün); sekme arka plandaysa kare gelmez → 120 ms sonra yine devam
+  function ciz() { return new Promise(function (r) { var bitti = false; function son() { if (!bitti) { bitti = true; setTimeout(r, 0); } } if (window.requestAnimationFrame) requestAnimationFrame(son); setTimeout(son, 120); }); }
   F.ciz = ciz;
   var WORD_RE = /word\s*(i|İ)ndir/i;
   function ikizle(kok) {

@@ -20,8 +20,8 @@
         .replace(/[^A-Za-z0-9\-]+/g, '_').replace(/_+/g, '_').replace(/^[_\-]+|[_\-]+$/g, '');
     }).filter(Boolean).join('_').replace(/_+/g, '_').slice(0, 150);
   }
-  // uzantılı ad: dosyaAdiUzanti('5/A İrem Karnesi.docx') → 5A_Irem_Karnesi.docx
-  function dosyaAdiUzanti(ad) { var m = String(ad || '').match(/^(.*?)(\.[A-Za-z0-9]{2,5})?$/); return (dosyaAdi(m[1]) || 'dosya') + (m[2] || ''); }
+  // uzantılı ad, okunur: dosyaAdiUzanti('5/A İrem Karnesi.docx') → "5-A İrem Karnesi.docx" (Türkçe harf ve boşluk kalır)
+  function dosyaAdiUzanti(ad) { var m = String(ad || '').match(/^(.*?)(\.[A-Za-z0-9]{2,5})?$/); return (okunurAd(String(m[1]).replace(/_+/g, ' ')) || 'dosya') + (m[2] || ''); }
   // FAZ 11: okunur ad (Türkçe harf ve boşluk kalır): okunurAd('5/A', 'Etkinlik 1 - Güneş Modeli', 'Analitik Rubrik')
   //   → "5-A - Etkinlik 1 - Güneş Modeli - Analitik Rubrik". Windows'ta yasak \ / : * ? " < > | atılır, "5/A" → "5-A";
   //   bir parça öncekinin tamamıyla başlıyorsa (ölçek adı etkinlik adını içeriyorsa) önceki tekrar yazılmaz.

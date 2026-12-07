@@ -382,7 +382,7 @@
         var out = await F.docx.doldur(await r.arrayBuffer(), { yil: b.yil, okul: b.okul, sinif: sinif.replace(/\s+/g, ''), ogretmen: b.ogretmen });
         if (out.eksik.length) { d.className = 'bad'; d.textContent = 'Taslakta şu alanlar bulunamadı, dosya indirilmedi: ' + out.eksik.join(', '); return; }
         var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
-        a.download = F.dosyaAdi(sinif, REHAD[REHBERLIK[g].indexOf(bt.getAttribute('data-f'))]) + '.docx'; a.click();
+        a.download = F.dosyaAdiUzanti(sinif + ' ' + REHAD[REHBERLIK[g].indexOf(bt.getAttribute('data-f'))] + '.docx'); a.click();
         // FAZ 10: Öğretmen Dosyası > Sınıf Rehberlik'e de
         var rad = REHAD[REHBERLIK[g].indexOf(bt.getAttribute('data-f'))] || bt.getAttribute('data-f');
         if (F.belgeler) F.belgeler.uretilen({ aile: 'rehberlik', ad: sinif + ' ' + rad, sablonAd: rad, sinif: sinif, dosyaAdi: a.download }, out.bytes);

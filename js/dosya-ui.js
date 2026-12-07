@@ -87,9 +87,9 @@
   }
   function tablo(L, ops) {
     ops = ops || {};
-    return '<table class="t2"><thead><tr><th style="text-align:left">Belge</th><th></th></tr></thead><tbody>' + L.map(function (k) {
-      return '<tr><td style="text-align:left">' + esc(k.ad) + '</td>' + // FAZ 17: Sınıf / Kaynak / Tarih sütunları yok
-        '<td style="white-space:nowrap">' + acDugme(k) +
+    return '<table class="t2 belge-tablo"><thead><tr><th style="text-align:left">Belge</th><th></th></tr></thead><tbody>' + L.map(function (k) {
+      return '<tr><td class="ad"><b>' + esc(k.ad) + '</b>' + (k.zaman ? '<span class="tarih">' + esc(tarih(k.zaman)) + '</span>' : '') + '</td>' +
+        '<td class="islem">' + acDugme(k) +
         (k.paylasilan ? '' : ' <button class="btn r" data-sil="' + esc(k.id) + '">Sil</button>') + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
@@ -184,7 +184,7 @@
       if (bos.length === subeler.length) throw new Error('Bu ' + (subeler.length > 1 ? 'şubelerde' : 'şubede') + ' kayıtlı öğrenci yok (sınıf sayfasından öğrenci ekle).');
       var bytes = await F.planDocx.sinifListesiDocx({ okul: kb.okul, yil: kb.yil, ogretmen: kb.ogretmen, ders: F.kapak ? F.kapak.bransAd(kb.brans) : kb.brans },
         subeler.filter(function (s) { return R[s].length; }).map(function (s) { return { sube: s, ogrenciler: R[s] }; }), root.JSZip);
-      var ad = tur === 'tek' ? subeler[0] + ' Sınıf Listesi' : 'Dersine Girilen Sınıfların Listesi (' + (subeler.length - bos.length) + ' şube)', dosyaAdi = (F.dosyaAdi ? F.dosyaAdi(ad) : ad.replace(/[^\w]+/g, '_')) + '.docx';
+      var ad = tur === 'tek' ? subeler[0] + ' Sınıf Listesi' : 'Dersine Girilen Sınıfların Listesi (' + (subeler.length - bos.length) + ' şube)', dosyaAdi = F.dosyaAdiUzanti(ad + '.docx');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = dosyaAdi; document.body.appendChild(a); a.click(); a.remove();
       var u = await belgeler.uretilen({ aile: tur === 'tek' ? 'sinifListe' : 'siniflar', ad: ad, sablonAd: ad, sinif: tur === 'tek' ? subeler[0] : '', dosyaAdi: dosyaAdi }, bytes.buffer ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes);
       if (u) alert(u); if (bos.length) alert('Öğrencisi olmayan şube atlandı: ' + bos.join(', '));
