@@ -42,7 +42,9 @@
     if (k.length) return k.map(function (x) { return { kod: x.kod, metin: anaMetin(x.metin) }; });
     return satirlar(t).filter(function (x) { return x.metin; });
   }
-  function tarihEtiketi(label) { var s = String(label || ''); var c = s.indexOf(':') >= 0 ? s.split(':').slice(1).join(':').trim() : ''; return c || s; }
+  // çerçevedeki ay yazım yanlışları ekranda/Word'de düzgün görünsün ("21-25 Eylü" → "21-25 Eylül")
+  function ayDuzelt(s) { return String(s).replace(/\bEylü(?!l)/g, 'Eylül').replace(/\bEkm\b/g, 'Ekim').replace(/\bAğu\b/g, 'Ağustos'); }
+  function tarihEtiketi(label) { var s = String(label || ''); var c = s.indexOf(':') >= 0 ? s.split(':').slice(1).join(':').trim() : ''; return ayDuzelt(c || s); }
   function hafta(item) {
     if (item.holiday) return { tatil: true, aciklama: item.label || item.text || 'Tatil', ay: item.ay };
     return { hafta: parseInt(item.no, 10), ay: item.ay, tarih: tarihEtiketi(item.label), saat: item.saat, unite: [item.unite], konu: item.konu ? [item.konu] : [],

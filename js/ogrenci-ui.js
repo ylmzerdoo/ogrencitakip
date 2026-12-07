@@ -173,7 +173,7 @@
         var durum = e.bitti ? '<span class="ok">✓ Tamamlandı</span>' : e.kilitli ? '<span class="mut">🔒 ' + esc(e.neden) + '</span>' : r && r.percent ? '<span>%' + r.percent + '</span>' : '<span class="mut">Başlanmadı</span>';
         return (e.kilitli ? '<div class="og-k kilit">' : '<a class="og-k" href="' + hedef + '">') + '<span class="tur ' + l.type + '">' + TUR[l.type] + '</span><b>' + esc(l.title) + '</b>' + durum + (e.kilitli ? '</div>' : '</a>');
       }).join('') || '<p class="mut">Bu bölümde henüz içerik yok.</p>') + '</div>' +
-      '<p class="mut">İçerikler sırayla açılır: önce videolar, sonra konu anlatımı, deney ve quiz.</p>';
+      '';
     cikisBagla();
   }
   function bolumAdresi(i, l) {

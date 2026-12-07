@@ -740,9 +740,87 @@
         return !!(ic && ic.contains(n) && (n.matches('section.docx') || (n.parentNode === ic && n.tagName === 'DIV'))); // diğer sayfalar
       } });
   }
+  /* Numaralı listeler: docx-preview "1-", "a." gibi numaraları CSS sayacıyla (::before counter()) çizer; html2canvas
+     sayaçları resme aktarmaz → PDF'te numaralar kayboluyor, girintiler kayıyordu (ŞÖK gündem maddeleri).
+     Kurallar okunur, sayaçlar belge sırasıyla hesaplanır, numara paragrafın başına gerçek yazı olarak konur. */
+  function romen(n, kucuk) { var r = '', d = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; d.forEach(function (x) { while (n >= x[0]) { r += x[1]; n -= x[0]; } }); return kucuk ? r.toLowerCase() : r; }
+  function harf(n, buyuk) { var s = ''; while (n > 0) { n--; s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26); } return buyuk ? s.toUpperCase() : s; }
+  function sayacBicim(n, t) {
+    switch (t) { case 'lower-alpha': case 'lower-latin': return harf(n); case 'upper-alpha': case 'upper-latin': return harf(n, true);
+      case 'lower-roman': return romen(n, true); case 'upper-roman': return romen(n); case 'decimal-leading-zero': return (n < 10 ? '0' : '') + n; default: return String(n); }
+  }
+  function ciftler(s) { var o = [], p = String(s || '').trim().split(/\s+/); for (var i = 0; i < p.length; i++) { if (!p[i] || p[i] === 'none') continue; var ad = p[i], v = /^-?\d+$/.test(p[i + 1] || '') ? +p[++i] : null; o.push([ad, v]); } return o; }
+  function cssMetin(s) { return s.replace(/\\([0-9a-fA-F]{1,6})\s?/g, function (m, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/\\(.)/g, '$1'); }
+  // numbering.xml: numId → abstractNumId (docx-preview kuralları abstract numarasıyla, paragraf sınıfını numId ile yazıyor)
+  // numbering.xml'den liste tanımları: docx-preview bazı listelere (lvlOverride'lı w:num gibi) hiç kural üretmiyor → numara ve girinti buradan
+  var NUM_FMT = { decimal: 'decimal', lowerLetter: 'lower-alpha', upperLetter: 'upper-alpha', lowerRoman: 'lower-roman', upperRoman: 'upper-roman', decimalZero: 'decimal-leading-zero' };
+  async function numBilgi(bytes) {
+    var B = { num: {}, abs: {}, baglam: [] };
+    try {
+      var z = await root.JSZip.loadAsync(bytes), f = z.file('word/numbering.xml'); if (!f) return B;
+      var d = new DOMParser().parseFromString(await f.async('string'), 'application/xml'), W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      var at = function (e, ad) { return e ? (e.getAttributeNS(W, ad) || e.getAttribute('w:' + ad)) : null; }, bir = function (e, ad) { return e ? e.getElementsByTagNameNS(W, ad)[0] || null : null; };
+      Array.prototype.forEach.call(d.getElementsByTagNameNS(W, 'abstractNum'), function (a) {
+        var L = {};
+        Array.prototype.forEach.call(a.getElementsByTagNameNS(W, 'lvl'), function (v) {
+          var ind = bir(v, 'ind'), b = bir(bir(v, 'rPr'), 'b');
+          L[at(v, 'ilvl')] = { start: +(at(bir(v, 'start'), 'val') || 1), fmt: at(bir(v, 'numFmt'), 'val') || 'decimal', text: at(bir(v, 'lvlText'), 'val') || '',
+            left: +(at(ind, 'left') || at(ind, 'start') || 0), hang: +(at(ind, 'hanging') || 0), bold: !!b && at(b, 'val') !== '0' && at(b, 'val') !== 'false' };
+        });
+        B.abs[at(a, 'abstractNumId')] = L;
+      });
+      Array.prototype.forEach.call(d.getElementsByTagNameNS(W, 'num'), function (n) {
+        var o = {}; Array.prototype.forEach.call(n.getElementsByTagNameNS(W, 'lvlOverride'), function (v) { var s = bir(v, 'startOverride'); if (s) o[at(v, 'ilvl')] = +at(s, 'val'); });
+        B.num[at(n, 'numId')] = { abs: at(bir(n, 'abstractNumId'), 'val'), over: o };
+      });
+      // contextualSpacing: aynı stildeki art arda paragraflar arasında boşluk yok (Word ayarı; docx-preview uygulamıyor)
+      var sf = z.file('word/styles.xml'); if (sf) { var sd = new DOMParser().parseFromString(await sf.async('string'), 'application/xml'); B.baglam = Array.prototype.filter.call(sd.getElementsByTagNameNS(W, 'style'), function (s) { var c = bir(bir(s, 'pPr'), 'contextualSpacing'); return c && at(c, 'val') !== '0' && at(c, 'val') !== 'false'; }).map(function (s) { return 'docx_' + String(at(s, 'styleId') || '').toLowerCase(); }); }
+    } catch (e) {}
+    return B;
+  }
+  function numaraYaz(fd, ic, NB) {
+    var kur = {}, set = {}, deger = {}, sayac = {}; NB = NB || { num: {}, abs: {} };
+    Array.prototype.forEach.call(fd.styleSheets, function (sh) { var rs; try { rs = sh.cssRules; } catch (e) { return; }
+      Array.prototype.forEach.call(rs || [], function (r) { if (!r.style) return; var sel = r.selectorText || '', st = r.style;
+        if (st.counterReset && st.counterReset !== 'none' && /:root|html|body|docx/.test(sel)) ciftler(st.counterReset).forEach(function (c) { deger[c[0]] = c[1] == null ? 0 : c[1]; });
+        var m = /^p\.(docx-num-\d+-\d+)(::?before)?$/.exec(sel); if (!m) return;
+        if (m[2]) kur[m[1]] = { icerik: st.content || '', artis: st.counterIncrement || '', fw: st.fontWeight, ff: st.fontFamily, fs: st.fontSize, renk: st.color };
+        else if (st.counterSet && st.counterSet !== 'none') set[m[1]] = ciftler(st.counterSet); }); });
+    var stl = fd.createElement('style'); stl.textContent = 'p[class*="docx-num-"]::before{content:none !important}'; fd.head.appendChild(stl);
+    var gw = fd.defaultView;
+    Array.prototype.forEach.call(ic.querySelectorAll('p'), function (p) {
+      var cls = Array.prototype.filter.call(p.classList, function (c) { return kur[c] || set[c]; })[0], k = null, yazi = '', sekme = true;
+      if (cls) {
+        (set[cls] || []).forEach(function (c) { deger[c[0]] = c[1] == null ? 0 : c[1]; });
+        k = kur[cls]; if (!k) return;
+        ciftler(k.artis).forEach(function (c) { deger[c[0]] = (deger[c[0]] || 0) + (c[1] == null ? 1 : c[1]); });
+        var re = /"((?:[^"\\]|\\.)*)"|counter\(\s*([\w-]+)\s*(?:,\s*([\w-]+))?\s*\)/g, mm;
+        while ((mm = re.exec(k.icerik))) yazi += mm[2] ? sayacBicim(deger[mm[2]] || 0, mm[3]) : cssMetin(mm[1]);
+        sekme = /\t/.test(yazi);
+      } else {
+        var nm = Array.prototype.map.call(p.classList, function (c) { return /^docx-num-(\d+)-(\d+)$/.exec(c); }).filter(Boolean)[0]; if (!nm) return;
+        var nu = NB.num[nm[1]], L = nu && NB.abs[nu.abs], lv = +nm[2], tn = L && L[lv]; if (!tn) return;
+        var c = sayac[nm[1]] || (sayac[nm[1]] = []), bas = function (i) { return nu.over[i] != null ? nu.over[i] : (L[i] ? L[i].start : 1); };
+        c[lv] = c[lv] == null ? bas(lv) : c[lv] + 1; for (var j = lv + 1; j < 9; j++) c[j] = null;
+        yazi = tn.fmt === 'none' ? '' : tn.fmt === 'bullet' ? (!tn.text || /[\uE000-\uF8FF]/.test(tn.text) ? '•' : tn.text)
+          : tn.text.replace(/%(\d)/g, function (m, d) { var i = +d - 1; return sayacBicim(c[i] == null ? bas(i) : c[i], NUM_FMT[(L[i] || tn).fmt] || 'decimal'); });
+        var ps = p.style; // paragrafın kendi girintisi yoksa listeninki (Word'de de böyle)
+        if (!ps.marginLeft && !ps.marginInlineStart && !ps.paddingLeft && !ps.paddingInlineStart) ps.marginLeft = (tn.left / 20) + 'pt';
+        if (!ps.textIndent) ps.textIndent = (-tn.hang / 20) + 'pt';
+        k = { fw: tn.bold ? 'bold' : '' };
+      }
+      yazi = yazi.replace(/[\t\s]+$/, '').replace(/\t/g, ' '); if (!yazi) return;
+      var ti = parseFloat(gw.getComputedStyle(p).textIndent) || 0, sp = fd.createElement('span');
+      sp.textContent = yazi + (ti < 0 && sekme ? '' : '\u00a0');
+      sp.style.cssText = 'display:inline-block;text-indent:0;white-space:pre;' + (ti < 0 ? 'min-width:' + (-ti) + 'px;' : '') + (k.fw ? 'font-weight:' + k.fw + ';' : '') + (k.ff ? 'font-family:' + k.ff + ';' : '') + (k.fs ? 'font-size:' + k.fs + ';' : '') + (k.renk ? 'color:' + k.renk + ';' : '');
+      p.insertBefore(sp, p.firstChild);
+      if (ti < 0 && sp.offsetWidth > -ti + 1) sp.style.paddingRight = '0.3em'; // numara girintiden uzunsa yazıya yapışmasın
+    });
+    (NB.baglam || []).forEach(function (sc) { if (!/^docx_[\w-]+$/.test(sc)) return; Array.prototype.forEach.call(ic.querySelectorAll('p.' + sc), function (p) { var s = p.nextElementSibling; if (s && s.tagName === 'P' && s.classList.contains(sc)) { p.style.marginBottom = '0'; s.style.marginTop = '0'; } }); });
+  }
   async function docxPdfBayt(bytes) {
     try { await pdfAraclari(); } catch (e) { console.warn(e.message + ' → yedek PDF motoru'); return docxPdfBaytEski(bytes); }
-    bytes = await docxTemizle(bytes);
+    bytes = await docxTemizle(bytes); var harita = await numBilgi(bytes);
     // FAZ 19: Word sayfaları ayrı, gizli bir çerçevede (iframe) dizilir: sitenin CSS'i (mobil kuralları dahil) ve ekran genişliği belgeyi etkilemez → masaüstü ve telefonda aynı sayfalar
     var host = document.createElement('iframe'); host.setAttribute('aria-hidden', 'true'); host.tabIndex = -1;
     host.style.cssText = 'position:fixed;left:-30000px;top:0;width:2400px;height:1600px;border:0;visibility:visible;pointer-events:none;'; document.body.appendChild(host);
@@ -752,6 +830,7 @@
     try {
       await root.docx.renderAsync(new Blob([bytes]), ic, ic, { className: 'docx', inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: true, ignoreWidth: false, ignoreHeight: false, ignoreFonts: false, experimental: true, trimXmlDeclaration: true, useBase64URL: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true });
       if (fd.fonts && fd.fonts.ready) { try { await fd.fonts.ready; } catch (e) {} }
+      try { numaraYaz(fd, ic, harita); } catch (e) { console.warn('numara: ' + e.message); }
       await bekle(60);
       var secs = Array.prototype.slice.call(ic.querySelectorAll('section.docx'));
       if (!secs.length) throw new Error('Word sayfaları okunamadı');
@@ -871,6 +950,6 @@
     var app = document.getElementById('app') || document.body; ikizle(app);
     new MutationObserver(function () { if (bekl) return; bekl = 1; setTimeout(function () { bekl = 0; ikizle(app); }, 0); }).observe(app, { childList: true, subtree: true });
   }
-  F.indir = { _pdfEski: function (b) { return docxPdfBaytEski(b); }, _pdfYeni: function (b) { return docxPdfBayt(b); }, blob: blobIndir, dosya: dosya, alanPdf: alanPdf, alanWord: alanWord, docxPdf: docxPdf, docxHtml: docxHtml, excelHtml: excelHtml, excelCevir: excelCevir, dugmeler: dugmeler, adYap: adYap, pdfYap: pdfYap, ikizle: ikizle, _pdfIste: function () { pdfIstek = Date.now(); } };
+  F.indir = { _numaraYaz: function (fd, ic, nb) { return numaraYaz(fd, ic, nb); }, _numBilgi: function (b) { return numBilgi(b); }, _pdfEski: function (b) { return docxPdfBaytEski(b); }, _pdfYeni: function (b) { return docxPdfBayt(b); }, blob: blobIndir, dosya: dosya, alanPdf: alanPdf, alanWord: alanWord, docxPdf: docxPdf, docxHtml: docxHtml, excelHtml: excelHtml, excelCevir: excelCevir, dugmeler: dugmeler, adYap: adYap, pdfYap: pdfYap, ikizle: ikizle, _pdfIste: function () { pdfIstek = Date.now(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else basla();
 })(window);

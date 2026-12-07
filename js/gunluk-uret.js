@@ -36,7 +36,7 @@
     });
     if (!pl.length) throw new Error('Seçilen hafta aralığında üretilecek hafta yok (tatil olabilir).');
     var b = g.bilgi, baslik = b.yil + ' EĞİTİM-ÖĞRETİM YILI ' + String(b.okul || '').toLocaleUpperCase('tr') + ' ' + g.sinif + '. SINIF ' + String(b.dersAd || '').toLocaleUpperCase('tr') + ' DERSİ GÜNLÜK PLANI';
-    var bytes = await D.docx(g.JSZip, pl, { baslik: baslik, ders: String(b.dersAd || '').toLocaleUpperCase('tr'), sinif: String(g.sinif), ogretmen: b.ogretmen || '', mudur: b.mudur || '', dersOgretmenUnvan: (b.dersAd || '') + ' Öğretmeni' });
+    var bytes = await D.docx(g.JSZip, pl, { baslik: baslik, ders: String(b.dersAd || '').toLocaleUpperCase('tr'), sinif: String(g.sinif), ogretmen: b.ogretmen || '', mudur: b.mudur || '', dersOgretmenUnvan: String(b.dersAd || '').toLocaleLowerCase('tr').replace(/(^|[\s(\-])(\S)/g, function (m, a, c) { return a + c.toLocaleUpperCase('tr'); }).replace(/\b(Ve)\b/g, 've') + ' Öğretmeni' });
     return { bytes: bytes, ozet: ozet, uyarilar: uyarilar, haftalar: haftalar.filter(function (w) { return !w.tatil; }).map(function (w) { return { hafta: w.hafta, tarih: w.tarih, unite: w.unite }; }) };
   }
   var api = { uret: uret, sayfaBul: sayfaBul, uniteSec: uniteSec, uniteNo: uniteNo };

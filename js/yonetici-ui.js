@@ -166,7 +166,7 @@
   }
   function renk(id) { return (F.DERSLER.filter(function (d) { return d.id === id; })[0] || {}).renk || '#334155'; }
   async function branslarEkrani() {
-    app.innerHTML = geri('#/yonetici', 'Yönetici') + '<h1>Branşlar</h1><p class="mut">Her branşın çerçevesi (Excel), öğretim programı ve öğretmenleri. Yüklediğin çerçeve o branşın bütün öğretmenlerinin günlük planına, yıllık planına, BEP, DYK ve nöbet evrakına gider.</p><div class="tiles" id="yB"></div>';
+    app.innerHTML = geri('#/yonetici', 'Yönetici') + '<h1>Branşlar</h1><div class="tiles" id="yB"></div>';
     var K = null, cs = [], ps = [];
     var tok = SIRA; try { var r = await Promise.all([katalog(), F.depo.liste('cerceve/'), F.depo.liste('program/')]); K = r[0]; cs = r[1]; ps = r[2]; } catch (e) {}
     if (!canli(tok) || !$('yB')) return;
@@ -220,14 +220,14 @@
         '<label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-weight:400;margin-top:8px"><input type="checkbox" id="bZO" style="width:auto;margin:0" checked> Başka okulun / branşın dosyası: paylaşım notlarını, karalamaları ve afiş görsellerini temizle; okul, yıl, tarih, saat, boş çizgiler, sınav tarihleri, branş ve imzadaki adları (zümre başkanı, üyeler, müdür, müdür yrd.) otomatik işaretle; kaydetmeden önce önizleme göster</label>' +
         '<div class="btns"><button class="btn o" id="bZY">Zümre şablonunu yükle</button></div><div id="bZD"></div></div>';
     if (bol === 'yillik') h = '<div class="panel"><h2 style="margin-top:0">Yıllık plan (çerçeveden)</h2>' +
-        '<p class="mut">Yıllık plan ayrı şablon istemez: çerçevenin o sınıfa ait sayfası olduğu gibi alınır, başlığa okul ve yıl yazılır, altına öğretmen ve "UYGUNDUR" müdür imzası eklenir. Öğretmenler de sınıf sayfasındaki "Yıllık plan" kartından kendi adlarıyla indirir.</p>' +
+        '' +
         '<div class="grid2"><label>Onay tarihi<input id="bYT" type="date"></label><label>Öğretmen adı (imza)<input id="bYO" value="' + esc(ctx.BEN.ogretmen || '') + '"></label></div>' +
         '<div class="btns" id="bYS">' + SINIFLAR(P).map(function (x) { return '<button class="btn o" type="button" data-ys="' + x.sinif + '" data-yb="' + x.brans + '">' + x.sinif + '. sınıf yıllık plan (Excel)' + (P.length > 1 ? ' · ' + esc(x.ad) : '') + '</button>'; }).join('') + '</div><div id="bYD"></div></div>';
     if (bol === 'unite') h = '<div class="panel"><h2 style="margin-top:0">Üniteler, bölümler ve rapor metinleri</h2>' +
-        '<p class="mut">Buraya girilenler bu branşın bütün öğretmenlerinin panelinde ve öğrencilerinde görünür.</p>' +
+        '' +
         '<div class="btns" id="bMS">' + SINIFLAR(P).map(function (x) { return '<button class="btn x" type="button" data-ms="' + x.sinif + '">' + x.sinif + '. sınıf' + (P.length > 1 ? ' · ' + esc(x.ad) : '') + '</button>'; }).join('') + '</div><div id="bM"></div></div>';
     if (bol === 'olcek') h = '<div class="panel"><h2 style="margin-top:0">Etkinlik ölçekleri</h2>' +
-        '<p class="mut">Ünite ve bölümdeki etkinliklerin ölçekleri (analitik/bütüncül rubrik, kontrol listesi, öz/akran değerlendirme, gözlem formu). Buraya eklenenler bu branşın bütün öğretmenlerinin sınıf sayfasındaki "Etkinlik" notu ekranında görünür. Ünite ve bölümler <a href="#/yonetici/brans/' + b.id + '/unite">Üniteler / Bölümler</a> kartından gelir.</p>' +
+        '' +
         '<div class="btns" id="bES">' + SINIFLAR(P).map(function (x) { return '<button class="btn x" type="button" data-es="' + x.sinif + '">' + x.sinif + '. sınıf' + (P.length > 1 ? ' · ' + esc(x.ad) : '') + '</button>'; }).join('') + '</div><div id="bE"></div></div>';
     app.innerHTML = ust + h;
     if (bol === 'cerceve') P.forEach(function (p, i) { cercevePaneli(p, i); });

@@ -16,7 +16,8 @@
   function evrakGeri() { return BEN && BEN.admin ? ['#/ana', 'Ana Sayfa'] : ['#/evrak', 'Evrak']; }
   function yonetici() { return !!(BEN && BEN.admin) || (!BEN && !!S.misafir); } // girişsiz kullanımda şablonlar yalnız bu tarayıcıda
   function ben() { return BEN ? { admin: !!BEN.admin, ders: BEN.ders } : { admin: true, ders: S.bilgi.ders }; }
-  function subeler() { var l = (BEN && BEN.subeler && BEN.subeler.length) ? BEN.subeler.slice() : []; var s = S.sinifSec || S.bilgi.sinif; if (s && l.indexOf(s) < 0) l.push(s); return l; }
+  // öğretmenin şubeleri; tarayıcıda kalmış eski ölçek seçimi (S.sinifSec) yalnız şubesi hiç yoksa eklenir (öğretmende olmayan 5/B görünüyordu)
+  function subeler() { var l = (BEN && BEN.subeler && BEN.subeler.length) ? BEN.subeler.slice() : []; var s = S.sinifSec || S.bilgi.sinif; if (s && !l.length) l.push(s); return l; }
   // FAZ 15: FEN.indir.dosya ("PDF İndir" ile tetiklendiyse aynı Word PDF olarak iner)
   function indir(bytes, ad) { if (F.indir) return F.indir.dosya(bytes, ad, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = F.dosyaAdiUzanti ? F.dosyaAdiUzanti(ad) : ad.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); }
   function yilBas() { var m = /(20\d\d)/.exec(S.bilgi.yil || ''); if (m) return +m[1]; var d = new Date(); return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; }
@@ -254,7 +255,7 @@
       (!Z || yon ? (Z ? '<h2>Şablonlar <small class="mut">(yönetici)</small></h2>' : '') + '<p class="mut">' + (A.brans ? 'Bu evraklar yalnız aynı branştaki öğretmenlere görünür.' : 'Bu evraklar tüm öğretmenlere görünür.') + '</p>' +
         '<div class="panel"><div id="evL" class="mut">Yükleniyor...</div></div>' : '') +
       (yon && aid === 'kulup' ? '<div class="panel"><h2 style="margin-top:0">Kulüpler <small class="mut">(yönetici)</small></h2>' +
-        '<p class="mut">Öğretmenler evrak oluştururken kulübünü bu listeden seçer. Kulübün yönetmeliğini / iç tüzüğünü / yıllık planını (başka okulun ya da internetten bulunan Word dosyası olabilir) eklersen kulübün <b>çalışma alanları</b> ve <b>aylık etkinlik planı</b> çıkarılır; sistemin yönetmelik, yıllık plan, aylık, dönem ve yıl sonu taslaklarına bunlar yazılır (raporlarda geçmiş zamanla). Dosya eklenmeyen kulüpte taslaktaki etkinlikler kalır.</p>' +
+        '' +
         '<div id="evKD" class="mut">Okunuyor...</div>' +
         '<div class="grid2"><label>Kulüp adı (sonunda "Kulübü" yazma)<input id="evKA" placeholder="Bilim, Fen ve Teknoloji"></label><label>Kulübün yönetmelik / plan dosyası (isteğe bağlı, .docx)<input id="evKF" type="file" accept=".docx"></label></div>' +
         '<div class="btns"><button class="btn o" id="evKE">Kulübü ekle</button></div><div id="evKR"></div></div>' : '') +
@@ -620,7 +621,7 @@
       if (al.anahtar === 'OGRENCI_SAYISI' && aid === 'kulup' && kUyeSay) return String(kUyeSay);
       if (onceki[al.anahtar] != null && al.tur !== 'sistem' && !(al.tur === 'sinif' && seviye && String(onceki[al.anahtar]).charAt(0) !== seviye)) return onceki[al.anahtar];
       if (al.tur === 'sistem') return sistemDegeri(al.anahtar, H, seviye || S.sinifSec || S.bilgi.sinif || '');
-      if (al.tur === 'sinif') { var v = pre.sube || S.sinifSec || S.bilgi.sinif || ''; return !seviye || v.charAt(0) === seviye ? v : (sb.length === 1 ? sb[0] : seviye + '/'); }
+      if (al.tur === 'sinif') { var v = pre.sube || S.sinifSec || S.bilgi.sinif || ''; if (sb.length && sb.indexOf(v) < 0) v = sb.filter(function (x) { return !seviye || x.charAt(0) === seviye; })[0] || sb[0]; return !seviye || v.charAt(0) === seviye ? v : (sb.length === 1 ? sb[0] : seviye + '/'); }
       if (al.tur === 'kalici') return H.ortak[al.anahtar] || '';
       return '';
     }
@@ -917,9 +918,7 @@
     var bep = aid === 'bep', H = hafiza(); H.ortak = H.ortak || {};
     var g = seviyeVars(secOku('oto-' + aid).seviye), sihir = '#/evrak/' + aid;
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="' + sihir + '">← ' + (bep ? 'BEP' : 'DYK') + '</a></div><h1>' + (bep ? 'BEP Planı' : 'DYK Yıllık Planı') + '</h1>' +
-      '<div class="panel"><p class="mut">' + (bep ? 'Seçilen öğrencinin BEP planı, sınıfın çerçeve planındaki haftalardan hazırlanır: uzun dönemli amaçlar haftanın konuları ve kazanım fiilinden, kısa dönemli amaçlar kazanımlardan. Tatil haftaları ayrı satır.' :
-        'Destekleme ve yetiştirme kursu yıllık planı sınıfın çerçeve planından hazırlanır: haftalar "N. HAFTA" sırasıyla, haftada 2 ders saati, ünite/konu ve kazanımlar; tatiller ayrı satır.') +
-      ' Okul, yıl, öğretmen ve müdür (' + esc((BEN && BEN.mudur) || S.bilgi.mudur || 'kayıtlı değil') + ') sistemden gelir.</p>' +
+      '<div class="panel">' +
       '<div class="grid2">' + sinifSecHtml(g) +
       (bep ? '<label>Şube<select id="plSb"></select></label><label>Öğrenci<select id="plO"><option value="">Önce şube seç</option></select></label><label>Rehber öğretmen<input id="plR" value="' + esc(H.ortak.REHBER || '') + '"></label>' : '') +
       '<label>Onay tarihi<input id="plT" type="date"></label></div><div id="plOD" class="mut" style="font-size:13px"></div>' +
@@ -968,7 +967,7 @@
     var H = hafiza(); H.nobet = H.nobet || {}; var sb = subeler(), yb = yilBas(), ayS = E.AY_ADLARI.slice(0, 10);
     var simdi = new Date().getMonth() + 1, varsayilanAy = ayS.filter(function (a) { return E.ayNo(a) === simdi; })[0] || 'Eylül';
     app.innerHTML = rehberUst('Nöbet listesi') +
-      '<div class="panel"><p class="mut">Şubedeki öğrenciler hafta içi günlere numara sırasıyla dağıtılır. Ara tatiller çerçeveden gelir; sıra bir sonraki aya devreder.</p>' +
+      '<div class="panel">' +
       '<div class="grid2"><label>Sınıf / şube' + (sb.length ? '<select id="nSb">' + sb.map(function (x) { return '<option' + (x === (S.sinifSec || S.bilgi.sinif) ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '<input id="nSb" value="' + esc(S.sinifSec || S.bilgi.sinif || '') + '" placeholder="5/A">') + '</label>' +
       '<label>Ay<select id="nAy">' + ayS.map(function (a) { return '<option' + (a === varsayilanAy ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label></div>' +
       (function () { var t = H.nobetTatil || '29.10 Cumhuriyet Bayramı\n1.1 Yılbaşı\n23.4 Ulusal Egemenlik ve Çocuk Bayramı\n1.5 Emek ve Dayanışma Günü\n19.5 Atatürk\'ü Anma, Gençlik ve Spor Bayramı', n = t.split('\n').filter(function (x) { return x.trim(); }).length;
@@ -1027,7 +1026,7 @@
   }
   async function oturma() {
     var RB = F.rehberBelge, H = hafiza(); H.oturma = H.oturma || {};
-    app.innerHTML = rehberUst('Oturma Planı') + '<div class="panel"><p class="mut">Yazı tahtası önde, öğretmen masası solda. Her sırada iki öğrenci oturur; bir öğrenci yalnız bir yerde seçilebilir. Sıra sayısı sınıf mevcuduna göre artar.</p>' +
+    app.innerHTML = rehberUst('Oturma Planı') + '<div class="panel">' +
       '<div class="grid2"><label>Sınıf / şube' + sbSecim('oSb') + '</label></div>' +
       '<div class="btns"><button class="btn x" id="oNo">Numara sırasıyla yerleştir</button><button class="btn x" id="oKar">Karışık yerleştir</button><button class="btn x" id="oTem">Temizle</button></div>' +
       '<div id="oPano" class="mut">Öğrenciler okunuyor...</div><div class="btns"><button class="btn o" id="oIn">⬇ Word indir</button></div><div id="oD"></div></div>' + belgelerimHtml();
@@ -1075,7 +1074,7 @@
   var GOREV = [['baskan', 'Sınıf başkanı'], ['yardimci', 'Sınıf başkan yardımcısı'], ['temsilci', 'Sınıf temsilcisi']];
   async function secim() {
     var RB = F.rehberBelge, bugun = new Date(), iso = bugun.getFullYear() + '-' + String(bugun.getMonth() + 1).padStart(2, '0') + '-' + String(bugun.getDate()).padStart(2, '0');
-    app.innerHTML = rehberUst('Seçim / Tutanak İşlemleri') + '<div class="panel"><p class="mut">Adayları seçip aldıkları oyu yaz. En çok oy alan seçilmiş yazılır; oylar eşitse uyarı verilir. Aynı öğrenci iki görevde aday olamaz. Başkan ve yardımcı bir tutanakta, temsilci ayrı sayfada çıkar.</p>' +
+    app.innerHTML = rehberUst('Seçim / Tutanak İşlemleri') + '<div class="panel">' +
       '<div class="grid2"><label>Sınıf / şube' + sbSecim('sSb') + '</label><label>Seçim tarihi<input type="date" id="sTar" value="' + iso + '"></label></div>' +
       '<div id="sBlok" class="mut" style="margin-top:10px">Öğrenciler okunuyor...</div><div class="btns"><button class="btn o" id="sIn">⬇ Tutanağı Word indir</button></div><div id="sD"></div></div>' + belgelerimHtml();
     belgelerim('secim');

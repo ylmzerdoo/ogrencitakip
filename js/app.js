@@ -368,7 +368,7 @@
     var eksik = [!b.okul && 'okul adı', !b.yil && 'eğitim yılı', !b.ogretmen && 'öğretmen adı', !sinif && 'sınıf/şube'].filter(Boolean);
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak/rehberlik">← Rehberlik</a></div><h1>Evrak</h1>' +
       '<div class="panel"><h2 style="margin-top:0">Rehberlik çalışmaları (sitedeki hazır taslaklar)</h2>' +
-      '<p class="mut">Taslağın tablosu, satırları ve biçimi olduğu gibi kalır. Yalnızca yıl, okul, sınıf ve öğretmen adı değişir. Word dosyası olarak iner.</p>' +
+      '' +
       '<div class="grid2"><div>' + oku('Okul', b.okul) + '</div><div>' + oku('Eğitim yılı', b.yil) + '</div><div>' + oku('Sınıf / şube', sinif) + '</div><div>' + oku('Sınıf öğretmeni', b.ogretmen) + '</div></div>' +
       (eksik.length ? '<div class="note">Eksik bilgi: <b>' + eksik.join(', ') + '</b>. <a href="#/notlar">Ölçekler &gt; Ders ve bilgiler</a> ekranından tamamla.</div>' : '') +
       (g ? '<div class="btns" id="rehBtns">' + REHBERLIK[g].map(function (f, i) { return '<button class="btn o" data-f="' + f + '">⬇ ' + g + '. sınıf · ' + REHAD[i] + '</button>'; }).join('') + '</div>' : '<p class="mut">Önce ana sayfadan sınıf/şube seç (örn. 5/B).</p>') +

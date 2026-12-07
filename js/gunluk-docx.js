@@ -2,9 +2,11 @@
 (function (root) {
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function par(t, o) { o = o || {}; return '<w:p><w:pPr><w:spacing w:before="20" w:after="20"/>' + (o.ort ? '<w:jc w:val="center"/>' : '') + '</w:pPr>' + String(t == null ? '' : t).split('\n').map(function (l, i) { return '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>' + (o.b ? '<w:b/>' : '') + '<w:sz w:val="' + (o.sz || 20) + '"/></w:rPr>' + (i ? '<w:br/>' : '') + '<w:t xml:space="preserve">' + esc(l) + '</w:t></w:r>'; }).join('') + '</w:p>'; }
-  function hucre(t, w, o) { o = o || {}; var ps = Array.isArray(t) ? t.map(function (x) { return par(x, o); }).join('') : par(t, o); return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.gri ? '<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>' : '') + '</w:tcPr>' + ps + '</w:tc>'; }
+  function hucre(t, w, o) { o = o || {}; var ps = Array.isArray(t) ? t.map(function (x) { return par(x, o); }).join('') : par(t, o); if (!ps) ps = par('', o); /* Word: hücrede en az bir paragraf olmalı (yoksa 'dosya bozuk') */ return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.gri ? '<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>' : '') + '</w:tcPr>' + ps + '</w:tc>'; }
+  // tblGrid zorunlu: sütun genişlikleri ilk satırın hücrelerinden
+  function izgara(r) { var m, w = [], re = /<w:tcW w:w="(\d+)"/g; while ((m = re.exec(r))) w.push(m[1]); return '<w:tblGrid>' + w.map(function (x) { return '<w:gridCol w:w="' + x + '"/>'; }).join('') + '</w:tblGrid>'; }
   function tablo(satirlar) { var B = '<w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/>';
-    return '<w:tbl><w:tblPr><w:tblW w:w="10200" w:type="dxa"/><w:tblBorders>' + B + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' + satirlar.map(function (r) { return '<w:tr>' + r + '</w:tr>'; }).join('') + '</w:tbl>' + par(''); }
+    return '<w:tbl><w:tblPr><w:tblW w:w="10200" w:type="dxa"/><w:tblBorders>' + B + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' + izgara(satirlar[0] || '') + satirlar.map(function (r) { return '<w:tr>' + r + '</w:tr>'; }).join('') + '</w:tbl>' + par(''); }
   function sat(etiket, deger) { return hucre(etiket, 2600, { b: 1, gri: 1 }) + hucre(deger, 7600); }
   function govde(p, ust) {
     var h = [], pr = [];

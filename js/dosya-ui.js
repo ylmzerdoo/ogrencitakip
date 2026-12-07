@@ -218,7 +218,7 @@
   function oku(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsArrayBuffer(f); }); }
   async function yukle() {
     app.innerHTML = geri('#/evrak/dosya', 'Öğretmen Dosyası') + '<h1>Dosya yükle</h1>' + bulutNotu() +
-      '<div class="panel"><p class="mut">Birden fazla dosya seçebilirsin: PDF, Word, Excel, PowerPoint, resim. Adına göre yerleşemeyen dosya seçtiğin bölümün "Diğer" kısmına düşer.</p>' +
+      '<div class="panel">' +
       '<div class="grid2"><label>Bölüm<select id="yBol"><option value="auto">Adına göre yerleştir</option>' + D.BOLUMLER.map(function (b) { return '<option value="' + b.id + '">' + esc(b.ad) + '</option>'; }).join('') + '</select></label>' +
       '<label>İdari İşlemler dönemi<select id="yDon">' + donemSecenekleri('', 'Adından tahmin et') + '</select></label>' +
       (yonetici() ? '<label><span><input type="checkbox" id="yOrt" checked style="width:auto"> Tüm öğretmenler görsün (kapak, mevzuat, Atatürk belgeleri gibi; işareti kaldırırsan yalnız sende kalır)</span></label>' : '') +
