@@ -132,10 +132,16 @@
     while (h.length && h[0].tatil) h.shift(); while (h.length && h[h.length - 1].tatil && kapsam.tur !== 'yil') h.pop();
     return h;
   }
-  function kazanimSatir(w) { var k = C.kazanimBol(w.kazanimHam); return k.length ? k.map(function (x) { return x.kod + '. ' + x.metin; }).join('\n') : String(w.kazanimHam || '').trim(); }
+  // Yalnız kodlu ana kazanım: a) b) c) süreç bileşenleri tabloya yazılmaz (Türkçe çerçevesinde DYK raporu 10 sayfaya çıkıyordu)
+  function kazanimSatir(w) {
+    var k = C.kazanimAna ? C.kazanimAna(w.kazanimHam) : C.kazanimBol(w.kazanimHam);
+    return k.length ? k.map(function (x) { return (x.kod ? x.kod + '. ' : '') + x.metin; }).join('\n') : String(w.kazanimHam || '').trim();
+  }
   // BEP uzun dönemli amaç (eski bepLong): haftanın konuları + kazanımın fiili ("Güneş'in Yapısı'nı açıklar"); konu yoksa ünite, o da yoksa kazanımlar
   function bepKonular(konu) {
-    var t = String(konu || '').replace(/\r/g, ''); if (!bosluk(t) || /^D\d+\./.test(bosluk(t)) || /Okuryazar/.test(t)) return [];
+    // Türkçe çerçevesinde konu sütununda kazanım kodları ve a) b) maddeleri var: bunlar konu sayılmaz
+    var t = String(konu || '').replace(/\r/g, '').split('\n').filter(function (l) { l = bosluk(l); return !/^\(?[a-zçğıöşü][).]\s/.test(l) && !/^[A-ZÇĞİÖŞÜ]{1,4}(?:\.[A-ZÇĞİÖŞÜ]{1,4})*\.\d+\.\d+/.test(l); }).join('\n');
+    if (!bosluk(t) || /^D\d+\./.test(bosluk(t)) || /Okuryazar/.test(t)) return [];
     return t.replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g, '$1|$2').split(/\||\n|;/).map(bosluk).filter(Boolean);
   }
   function bepBelirtme(s) {
@@ -151,7 +157,7 @@
     ['açıklar', 'açıklar'], ['tanımlar', 'tanımlar'], ['karşılaştırır', 'karşılaştırır'], ['sınıflandırır', 'sınıflandırır'], ['gözlemler', 'gözlemler'], ['hesaplar', 'hesaplar'], ['çözer', 'çözer'], ['yorumlar', 'yorumlar'], ['tasarlar', 'tasarlar']];
   function bepFiil(k) { var t = String(k || '').toLocaleLowerCase('tr'); for (var i = 0; i < FIIL.length; i++) if (t.indexOf(FIIL[i][0]) >= 0) return FIIL[i][1]; return 'öğrenir'; }
   function bepUzun(w) {
-    var ks = C.kazanimBol(w.kazanimHam), konular = bepKonular(w.konu);
+    var ks = (C.kazanimAna ? C.kazanimAna(w.kazanimHam).filter(function (x) { return x.kod; }) : C.kazanimBol(w.kazanimHam)), konular = bepKonular(w.konu);
     if (!konular.length) { var u = bosluk(w.unite).replace(/^\d+\s*\.\s*(ÜNİTE|ünite|TEMA|Tema)\s*:?\s*/, ''); if (u) konular = [u]; }
     if (!konular.length) return kazanimSatir(w);
     return konular.map(function (t, i) { var k = ks[Math.min(i, Math.max(ks.length - 1, 0))]; return bepBelirtme(t) + ' ' + bepFiil(k ? k.metin : w.kazanimHam); }).join('\n');
@@ -169,7 +175,7 @@
       C.kazanimBol(w.kazanimHam).forEach(function (k) {
         if (gor[k.kod]) return; gor[k.kod] = 1;
         var no = k.kod.split('.')[2], u = us.filter(function (x) { return new RegExp('^' + no + '\\s*\\.').test(x); })[0] || us[us.length - 1] || '';
-        if (!grup[u]) { grup[u] = []; sira.push(u); } grup[u].push({ metin: k.kod + '. ' + k.metin, baslik: false });
+        if (!grup[u]) { grup[u] = []; sira.push(u); } grup[u].push({ metin: k.kod + '. ' + (C.anaMetin ? C.anaMetin(k.metin) : k.metin), baslik: false });
       });
       if (us.length) son = us[us.length - 1];
     });
