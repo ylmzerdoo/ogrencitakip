@@ -245,7 +245,8 @@
         }
         for (var k = j, n = 0; k < P.length - 1 && n < 6; k++) { if (P[k].tablo) break; if (P[k].t) n++; if (k > j && /müdür/i.test(P[k].t)) break; if (P[k + 1].tablo || (P[k + 1].t || '').length > 90) break; tut(P[k].i); }
       } else if (UNVAN.test(x.t)) {
-        for (var v = j - 1, m = 0; v >= 0 && m < 2; v--) { if (P[v].tablo || P[v].t.length > 60) break; tut(P[v].i); if (P[v].t) m++; }
+        // nokta ile biten cümle ("olmasına karar verilmiştir.") imzanın parçası değil: zincire girerse tablonun son satırını da çekiyordu
+        for (var v = j - 1, m = 0; v >= 0 && m < 2; v--) { if (P[v].tablo || P[v].t.length > 60 || (P[v].t.length > 15 && /[.:;]$/.test(P[v].t))) break; tut(P[v].i); if (P[v].t) m++; }
       }
     });
     /* Tablonun hemen altındaki imza: tablo sayfayı doldurunca imza sonraki sayfaya tek başına düşüyordu (kulüp yıl sonu).
