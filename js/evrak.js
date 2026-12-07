@@ -227,9 +227,29 @@
         var r2 = aile === 'kulup' ? /\{\{SINIF\}\}( s[ıi]n[ıi]f[ıi]nda)/g : /\{\{SINIF\}\}( s[ıi]n[ıi]f[ıi]nda| S[ıI]n[ıi]f[ıi]| SINIFI)?/g;
         while ((m = r2.exec(t))) ms.push([m.index, r2.lastIndex, /nda$/.test(m[1] || '') ? '{{TOPLANTI_YERI_DA}}' : '{{TOPLANTI_YERI}}']);
       }
+      if (aile === 'kulup') {
+        /* İnceleme turu (Gezi yönetmelik): taslaktaki sabit "Sosyal Kulübün …" kulübün adıyla, "{{KULUP_ADI_BUYUK}} SOSYAL KULÜBÜNÜN" → "… KULÜBÜNÜN",
+           boş bırakılmış "________ öğrenciden" üye sayısıyla dolar */
+        var r3 = /Sosyal Kulübün\b|\}\}( SOSYAL)(?= KULÜBÜ)|_{3,}(?=\s*öğrenciden)/g;
+        while ((m = r3.exec(t))) {
+          if (m[1]) ms.push([m.index + 2, r3.lastIndex, '']);
+          else ms.push([m.index, r3.lastIndex, m[0].charAt(0) === '_' ? '{{OGRENCI_SAYISI}}' : '{{KULUP_ADI}} Kulübünün']);
+        }
+      }
       if (t.trim()) dolu.push(t.trim());
       return ms;
     });
+    /* İnceleme turu (kulüp dönem/yıl sonu): imza çaprazdı — "Danışman Öğretmen   {{MUDUR}}" / "{{OGRETMEN}}   Okul Müdürü".
+       Soldaki unvan ile ad yer değiştirir: üstte adlar, altta unvanlar (sağ sütun gibi). */
+    if (aile === 'kulup') for (var pi = 0; pi + 1 < ps.length; pi++) {
+      var a1 = /^(\s*)(Danışman Öğretmen(?:i)?)(\s+\{\{MUDUR(?:_[A-Z]+)?\}\})/.exec(metinler[pi]);
+      if (!a1) continue;
+      var qi = pi + 1; while (qi < ps.length && !metinler[qi].trim()) qi++;
+      var a2 = qi < ps.length && /^(\s*)(\{\{OGRETMEN(?:_[A-Z]+)?\}\})(\s+Okul Müdürü)/.exec(metinler[qi]);
+      if (!a2) continue;
+      plan[pi].push([a1[1].length, a1[1].length + a1[2].length, a2[2]]);
+      plan[qi].push([a2[1].length, a2[1].length + a2[2].length, a1[2]]);
+    }
     ps.forEach(function (p, pi) {
       var yeni = p.xml; plan[pi].sort(function (a, b) { return b[0] - a[0]; }).forEach(function (x) { yeni = D.degistir(yeni, x[0], x[1], x[2]); });
       cikti += xml.slice(son, p.start) + yeni; son = p.end;

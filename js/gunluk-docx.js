@@ -5,8 +5,11 @@
   function hucre(t, w, o) { o = o || {}; var ps = Array.isArray(t) ? t.map(function (x) { return par(x, o); }).join('') : par(t, o); if (!ps) ps = par('', o); /* Word: hücrede en az bir paragraf olmalı (yoksa 'dosya bozuk') */ return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.gri ? '<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>' : '') + '</w:tcPr>' + ps + '</w:tc>'; }
   // tblGrid zorunlu: sütun genişlikleri ilk satırın hücrelerinden
   function izgara(r) { var m, w = [], re = /<w:tcW w:w="(\d+)"/g; while ((m = re.exec(r))) w.push(m[1]); return '<w:tblGrid>' + w.map(function (x) { return '<w:gridCol w:w="' + x + '"/>'; }).join('') + '</w:tblGrid>'; }
-  function tablo(satirlar) { var B = '<w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/>';
-    return '<w:tbl><w:tblPr><w:tblW w:w="10200" w:type="dxa"/><w:tblBorders>' + B + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' + izgara(satirlar[0] || '') + satirlar.map(function (r) { return '<w:tr>' + r + '</w:tr>'; }).join('') + '</w:tbl>' + par(''); }
+  /* İnceleme turu: tablolar arasındaki boşluk 6 punto (tam satır imzayı 2. sayfaya taşıyordu); birlikte:true → son satır sonraki tabloyla (imza) aynı sayfada */
+  var ARA = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/><w:rPr><w:sz w:val="8"/></w:rPr></w:pPr></w:p>';
+  function birlikte(r) { return r.replace(/<w:pPr>/g, '<w:pPr><w:keepNext/>'); }
+  function tablo(satirlar, o) { o = o || {}; if (o.birlikte && satirlar.length) satirlar = satirlar.slice(0, -1).concat(birlikte(satirlar[satirlar.length - 1])); var B = '<w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/>';
+    return '<w:tbl><w:tblPr><w:tblW w:w="10200" w:type="dxa"/><w:tblBorders>' + B + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' + izgara(satirlar[0] || '') + satirlar.map(function (r) { return '<w:tr>' + (o.bolunmez ? '<w:trPr><w:cantSplit/></w:trPr>' : '') + r + '</w:tr>'; }).join('') + '</w:tbl>' + (o.birlikte ? birlikte(ARA) : ARA); }
   function sat(etiket, deger) { return hucre(etiket, 2600, { b: 1, gri: 1 }) + hucre(deger, 7600); }
   function govde(p, ust) {
     var h = [], pr = [];
@@ -16,8 +19,8 @@
     var kz = p.kazanimlar.map(function (k) { return k.kod + ' ' + k.metin; });
     var sr = []; p.surec.forEach(function (s) { sr.push(s.kod); s.surec.forEach(function (x) { sr.push(x); }); });
     h.push(tablo([sat('ÖĞRENME ÇIKTILARI', kz), sat('SÜREÇ BİLEŞENLERİ', sr), sat('ANAHTAR KAVRAMLAR', p.kavram), sat('TEMEL KABULLER', p.kabul), sat('ÖN DEĞERLENDİRME SÜRECİ', p.on), sat('KÖPRÜ KURMA', p.kopru),
-      sat('ÖĞRENME-ÖĞRETME UYGULAMALARI', p.uygulama.map(function (u) { return u.kod + ': ' + u.metin; })), sat('ZENGİNLEŞTİRME', p.zengin), sat('DESTEKLEME', p.destek), sat('ÖĞRENME KANITLARI (ÖLÇME VE DEĞERLENDİRME)', p.kanit)]));
-    h.push(tablo([hucre(ust.ogretmen + '\n' + (ust.dersOgretmenUnvan || 'Ders Öğretmeni'), 5100, { ort: 1 }) + hucre('UYGUNDUR\n' + ust.mudur + '\nOkul Müdürü', 5100, { ort: 1 })]));
+      sat('ÖĞRENME-ÖĞRETME UYGULAMALARI', p.uygulama.map(function (u) { return u.kod + ': ' + u.metin; })), sat('ZENGİNLEŞTİRME', p.zengin), sat('DESTEKLEME', p.destek), sat('ÖĞRENME KANITLARI (ÖLÇME VE DEĞERLENDİRME)', p.kanit)], { birlikte: true }));
+    h.push(tablo([hucre(ust.ogretmen + '\n' + (ust.dersOgretmenUnvan || 'Ders Öğretmeni'), 5100, { ort: 1 }) + hucre('UYGUNDUR\n' + ust.mudur + '\nOkul Müdürü', 5100, { ort: 1 })], { bolunmez: true }));
     return h.join('');
   }
   async function docx(JSZip, planlar, ust) {

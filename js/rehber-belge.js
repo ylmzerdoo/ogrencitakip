@@ -45,7 +45,7 @@
     return sirala(a, satir);
   }
   function oturmaXml(bilgi, yerler, satir) {
-    var b = p(yilYaz(bilgi.yil), { align: 'center', bold: true, size: 26 }) + p(bilgi.okul || '', { align: 'center', bold: true, size: 24 }) +
+    var b = p(yilYaz(bilgi.yil), { align: 'center', bold: true, size: 26 }) + p(String(bilgi.okul || '').toLocaleUpperCase('tr-TR'), { align: 'center', bold: true, size: 24 }) +
       p(bilgi.sinif + ' SINIFI OTURMA PLANI', { align: 'center', bold: true, size: 28, after: 200 });
     b += tablo(['<w:tr>' + hucre(p('ÖĞRETMEN MASASI', { align: 'center', bold: true, size: 18, color: '9A3412', after: 40 }) + p(bilgi.ogretmen || '', { align: 'center', bold: true, size: 18, after: 0 }), { w: 2400, fill: 'FFF7ED' }) +
       bosluk(400) + hucre(p('YAZI TAHTASI', { align: 'center', bold: true, size: 28, color: 'FFFFFF', after: 0 }), { w: 7000, fill: '1F2937' }) + '</w:tr>'], [2400, 400, 7000]) + p(' ', { after: 160 });
@@ -95,11 +95,12 @@
     var L1 = (durum.baskan || []).concat(durum.yardimci || []).filter(function (s) { return s.ad; }), L2 = (durum.temsilci || []).filter(function (s) { return s.ad; });
     var m = secimMetni(bilgi.sinif, durum), b = '';
     function kapak(baslik, giris, tbl, sonuc) {
-      return p(yilYaz(bilgi.yil), { align: 'center', bold: true, size: 26 }) + p((bilgi.okul || '') + (bilgi.okul && !/MÜDÜRLÜĞÜ$/i.test(bilgi.okul) ? ' MÜDÜRLÜĞÜ' : ''), { align: 'center', bold: true, size: 24 }) +
+      return p(yilYaz(bilgi.yil), { align: 'center', bold: true, size: 26 }) + p(String(bilgi.okul || '').toLocaleUpperCase('tr-TR') + (bilgi.okul && !/MÜDÜRLÜĞÜ$/i.test(bilgi.okul) ? ' MÜDÜRLÜĞÜ' : ''), { align: 'center', bold: true, size: 24 }) +
         p(baslik, { align: 'center', bold: true, size: 28, after: 240 }) + p(giris, { size: 22, after: 200, align: 'both' }) + tbl + p(' ', { after: 120 }) + p(sonuc, { size: 22, after: 240, align: 'both' }) +
         p(' ', { after: 300 }) + p(tarihYaz(bilgi.tarih), { align: 'right', size: 22 }) + p(bilgi.ogretmen || '', { align: 'right', bold: true, size: 22, after: 0 }) + p(bilgi.sinif + ' Sınıf Rehber Öğretmeni', { align: 'right', size: 22 });
     }
-    if (L1.length) b += kapak('SINIF BAŞKANI VE BAŞKAN YARDIMCISI SEÇİM TUTANAĞI', 'Okulumuz ' + bilgi.sinif + ' sınıfı öğrencileri arasında sınıf başkanı ve başkan yardımcısı seçimi yapılmıştır. Oyların sayımı yapılarak oy dökümü aşağıya çıkarılmıştır.', oyTablosu(L1), m.baskanMetin);
+    var yv = (durum.yardimci || []).some(function (s) { return s.ad; }), gr = yv ? 'sınıf başkanı ve başkan yardımcısı' : 'sınıf başkanı'; // yardımcı adayı yoksa başlıkta da yok
+    if (L1.length) b += kapak(gr.toLocaleUpperCase('tr-TR') + ' SEÇİM TUTANAĞI', 'Okulumuz ' + bilgi.sinif + ' sınıfı öğrencileri arasında ' + gr + ' seçimi yapılmıştır. Oyların sayımı yapılarak oy dökümü aşağıya çıkarılmıştır.', oyTablosu(L1), m.baskanMetin);
     if (L2.length) { if (b) b += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'; b += kapak('SINIF TEMSİLCİSİ SEÇİM TUTANAĞI', 'Okulumuz ' + bilgi.sinif + ' sınıfı öğrencileri arasında sınıf temsilcisi seçimi yapılmıştır. Oyların sayımı yapılarak oy dökümü aşağıya çıkarılmıştır.', oyTablosu(L2), m.temsilciMetin); }
     return { xml: b, uyari: m.uyari, bos: !L1.length && !L2.length };
   }

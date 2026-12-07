@@ -48,7 +48,7 @@
   belgeler.uretilen = async function (o, bytes) {
     var yer = D.aileYeri(o.aile, o.sablonAd || o.ad);
     try {
-      var r = await belgeler.ekle({ tur: 'uretilen', ad: o.ad, aile: o.aile, bolum: yer.bolum, dilim: yer.dilim, donem: D.donemTahmin(o.sablonAd || o.ad, o.ay, new Date()), sinif: o.sinif || '', ders: o.ders || '',
+      var r = await belgeler.ekle({ tur: 'uretilen', ad: o.ad, sablonAd: o.sablonAd || '', aile: o.aile, bolum: yer.bolum, dilim: yer.dilim, donem: D.donemTahmin(o.sablonAd || o.ad, o.ay, new Date()), sinif: o.sinif || '', ders: o.ders || '',
         mime: o.mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dosyaAdi: o.dosyaAdi }, bytes);
       return r.ok ? '' : r.uyari;
     } catch (e) { return 'Öğretmen dosyasına kaydedilemedi: ' + e.message; }

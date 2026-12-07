@@ -80,6 +80,18 @@
       });
       return k.length ? '<definedNames>' + k.join('') + '</definedNames>' : '';
     });
+    /* İnceleme turu: yıllık plan 5 sayfa yazdırılıyor, başlık satırları 2. sayfadan sonra yoktu → yazdırma başlığı (ilk ay satırından öncekiler) */
+    if (!/Print_Titles/.test(wbXml)) {
+      var ilkAy = 0, rre = /<row\b[^>]*\br="(\d+)"[^>]*>([\s\S]*?)<\/row>/g, rm;
+      while (!ilkAy && (rm = rre.exec(sh))) {
+        var yz = []; rm[2].replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, function (m, at, ic) { ic = ic || ''; var v = (ic.match(/<v>([^<]*)<\/v>/) || [])[1]; if (/t="s"/.test(at) && v != null) yz.push(S[+v] || ''); else yz.push(coz((ic.match(/<t[^>]*>([^<]*)<\/t>/) || [])[1] || '')); return m; });
+        if (yz.some(function (t) { return /^\s*(EYLÜL|SEPTEMBER|EYLUL)\b/i.test(String(t)); })) ilkAy = +rm[1];
+      }
+      if (ilkAy >= 3 && ilkAy <= 10) {
+        var pt = '<definedName name="_xlnm.Print_Titles" localSheetId="0">\'' + esc(ad.replace(/'/g, "''")) + '\'!$1:$' + (ilkAy - 1) + '</definedName>';
+        wbXml = /<definedNames>/.test(wbXml) ? wbXml.replace('</definedNames>', pt + '</definedNames>') : wbXml.replace('</sheets>', '</sheets><definedNames>' + pt + '</definedNames>');
+      }
+    }
     wbXml = /activeTab="/.test(wbXml) ? wbXml.replace(/activeTab="\d+"/, 'activeTab="0"') : wbXml.replace('<workbookView ', '<workbookView activeTab="0" ');
     wbXml = wbXml.replace(/\sfirstSheet="\d+"/, '');
     if (ss) z.file('xl/sharedStrings.xml', ss);

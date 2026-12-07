@@ -118,8 +118,29 @@
     }
     if (kesme >= 0) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); } // belge sonu: son sayfa boş kalmasın
     dizi.slice(1).forEach(function (k) { sil[k] = 1; }); // belge sonundaki boş satırlardan biri kalır (tablodan sonra paragraf gerekir)
+    /* İnceleme turu (8-A ŞÖK): tabloyu bölüm sonu paragrafı izliyor. Tablo sayfayı doldurunca bu (yazısız) paragraf yeni sayfaya taşar = boş sayfa.
+       Yazısız bölüm paragrafı tablonun hemen ardındaysa 1 punto, aralıksız olur; ardından gelen yazısız yeni sayfa bölümü (boş bölüm) silinir. */
+    var onceki = null;
+    for (var j = 0; j < L.length; j++) {
+      if (sil[j] || !/^<w:(p|tbl|sdt)\b/.test(L[j])) continue;
+      // yazısız: yalnız boşluk olan yazı da (icerikli'deki [^<]*\S boşluktan sonraki "<"yi yazı sayıyor)
+      var t = L[j], tp = /^<w:p\b/.test(t), tb = tp && /<w:sectPr\b/.test(t) && !/<w:t(?:\s[^>]*)?>[^<]*[^\s<]/.test(t) && !/<(w:drawing|w:pict|w:object|mc:AlternateContent|w:fldSimple|m:oMath)\b/.test(t);
+      if (tb && onceki && onceki.tur === 'tbl') L[j] = kucukParagraf(t);
+      else if (tb && onceki && onceki.bolum && !/<w:type w:val="continuous"\/>/.test(t) && !/<w:headerReference|<w:footerReference/.test(t.slice(t.indexOf('<w:sectPr')))) sil[j] = 1;
+      onceki = { tur: tp ? 'p' : 'tbl', bolum: tp && /<w:sectPr\b/.test(t) };
+    }
     if (!Object.keys(sil).length && L.join('') === xml.slice(b0 + 8, b1)) return xml;
     return xml.slice(0, b0 + 8) + L.filter(function (s, i) { return !sil[i]; }).join('') + xml.slice(b1);
+  }
+  // Yazısız paragrafı (bölüm sonu taşıyan) en küçük yüksekliğe indirir: koşular silinir, satır 1 punto, aralık 0
+  function kucukParagraf(p) {
+    var a = p.indexOf('<w:pPr'), b = p.indexOf('</w:pPr>'); if (a < 0 || b < 0) return p;
+    var pp = p.slice(a, b + 8).replace(/<w:spacing\b[^>]*\/>/g, '').replace(/<w:rPr>[\s\S]*?<\/w:rPr>/, '');
+    var ic = '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>', r = '<w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>';
+    pp = pp.replace(/<w:(ind|contextualSpacing|mirrorIndents|suppressOverlap|jc|textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|sectPr)\b/, function (m) { return ic + m; }) // şema sırası: spacing, ind/jc'den önce
+      .replace(/<w:sectPr\b/, r + '<w:sectPr');
+    var bas = p.slice(0, p.indexOf('>') + 1);
+    return bas + pp + '</w:p>';
   }
   /* FAZ 21: PDF (docx-preview) "sayfa başında" (pageBreakBefore) özelliğini tanımıyor, yalnız <w:br w:type="page"/> ile sayfa açıyor.
      PDF'e giden kopyada gövdedeki bu paragrafların önüne tek bir sayfa sonu paragrafı konur (belgenin ilk içeriğinden önce konmaz),
@@ -214,7 +235,14 @@
     P.forEach(function (x, j) {
       if (x.tablo || !x.t || x.t.length > 90) return;
       if (/UYGUNDUR|ONAYLANMIŞTIR/i.test(x.t)) {
-        var u = j - 1; while (u >= 0 && !P[u].tablo && !P[u].t) u--; if (u >= 0 && !P[u].tablo && P[u].t.length < 40 && /\/\s*20\d\d|\.{2,}\s*\//.test(P[u].t)) for (var a = u; a < j; a++) tut(P[a].i);
+        var u = j - 1; while (u >= 0 && !P[u].tablo && !P[u].t) u--;
+        if (u >= 0 && !P[u].tablo && P[u].t.length < 40 && /\/\s*20\d\d|\.{2,}\s*\/|\b\d{1,2}[.\/]\d{1,2}[.\/]20\d\d\b/.test(P[u].t)) {
+          /* İnceleme turu (Gezi yönetmelik): tarihin üstündeki imza (Danışman Öğretmen) da onay bloğuyla birlikte: sayfaya sığmazsa
+             "Uygundur / Müdür" yeni sayfaya tek başına düşmesin, imzalar birlikte geçsin. */
+          var w = u - 1; while (w >= 0 && w > u - 4 && !P[w].tablo && !P[w].t) w--;
+          if (w >= 0 && !P[w].tablo && w > u - 4 && UNVAN.test(P[w].t)) u = w;
+          for (var a = u; a < j; a++) tut(P[a].i);
+        }
         for (var k = j, n = 0; k < P.length - 1 && n < 6; k++) { if (P[k].tablo) break; if (P[k].t) n++; if (k > j && /müdür/i.test(P[k].t)) break; if (P[k + 1].tablo || (P[k + 1].t || '').length > 90) break; tut(P[k].i); }
       } else if (UNVAN.test(x.t)) {
         for (var v = j - 1, m = 0; v >= 0 && m < 2; v--) { if (P[v].tablo || P[v].t.length > 60) break; tut(P[v].i); if (P[v].t) m++; }

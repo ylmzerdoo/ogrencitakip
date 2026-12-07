@@ -144,8 +144,13 @@
   function belgelerimHtml() { return '<div class="panel"><h2 style="margin-top:0">Oluşturulan Belgelerim</h2><div id="evBel" class="mut">Yükleniyor...</div></div>'; }
   function belgelerim(ailer, sab) {
     ailer = [].concat(ailer); var sa = sab && sab.ad ? String(sab.ad).toLocaleLowerCase('tr') : '';
+    // şablon adı taşımayan eski kayıtlar belge adından: "5/A Rehberlik Sene Başı Çalışma Planı" ⊃ "rehberlik sene başı çalışma planı"
+    var sb = ''; try { sb = sab && sab.id ? belgeBaslik(ailer[0], sab, '', null).toLocaleLowerCase('tr').replace(/^kulüp\s+/, '') : ''; } catch (e) {}
     // şablon sayfasında yalnız o şablondan üretilenler (sablonAd = şablon adı [+ ay])
-    if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('evBel'), function (k) { return ailer.indexOf(k.aile) >= 0 && (!sa || String(k.sablonAd || '').toLocaleLowerCase('tr').indexOf(sa) === 0); });
+    if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('evBel'), function (k) {
+      if (ailer.indexOf(k.aile) < 0) return false; if (!sa) return true;
+      return k.sablonAd ? String(k.sablonAd).toLocaleLowerCase('tr').indexOf(sa) === 0 : !!sb && String(k.ad || '').toLocaleLowerCase('tr').indexOf(sb) >= 0;
+    });
     else if ($('evBel')) $('evBel').textContent = 'Belgeler okunamadı.';
   }
 
@@ -740,7 +745,7 @@
     $('evYol').onclick = function (e) { var b = e.target.closest && e.target.closest('[data-adim]'); if (b && !b.disabled) adimGoster(+b.getAttribute('data-adim')); };
     // indirme hatası önceki bir adımdaki alandaysa o adıma dön
     new MutationObserver(function () {
-      if (!/bad/.test($('evSon').className)) return;
+      var es = $('evSon'); if (!es || !/bad/.test(es.className)) return; // sayfadan ayrılınca alan yok
       var L = adimlar(), k = [].filter.call(app.querySelectorAll('[data-k]'), function (i) { return /dc2626|220, 38, 38/.test(i.style.outline); })[0], sx = k && k.closest('section.adim');
       if (sx && L.indexOf(sx) >= 0 && L.indexOf(sx) !== adimNo) adimGoster(L.indexOf(sx));
     }).observe($('evSon'), { childList: true, characterData: true, subtree: true, attributes: true });

@@ -196,7 +196,7 @@
           else ls = mevcut.slice(ai * parca, (ai + 1) * parca); // plansız kulüp: taslaktaki yazılar aylara bölünür
           dd[hk2] = ls.length ? ls.join('\n') : '—';
           var sx = T.satirYaz(r0.xml, dd);
-          return otoNum ? sx.replace(/<w:numPr>[\s\S]*?<\/w:numPr>/g, '') : sx;
+          return otoNum ? numsuz(sx) : sx;
         }).join('');
         if (var_) adet += hs.length;
         isler.push({ r: r0, xml: yeniXml }); continue;
@@ -208,7 +208,7 @@
         var oto1 = /<w:numPr>/.test(cs[hk].xml);
         if (oto1 || numarali(paragrafYazilari(cs[hk].xml)[0] || '')) ls = numarala(ls);
         d[hk] = ls.length ? ls.join('\n') : '—'; adet++;
-        if (oto1) { isler.push({ r: rs[i], xml: T.satirYaz(rs[i].xml, d).replace(/<w:numPr>[\s\S]*?<\/w:numPr>/g, '') }); continue; }
+        if (oto1) { isler.push({ r: rs[i], xml: numsuz(T.satirYaz(rs[i].xml, d)) }); continue; }
       }
       if (Object.keys(d).length) isler.push({ r: rs[i], d: d });
     }
@@ -280,6 +280,15 @@
     Object.keys(plan).forEach(function (k) { o[k] = Array.isArray(plan[k]) ? plan[k].map(function (l) { return String(l).replace(re, yeni); }) : plan[k]; });
     return o;
   }
+  /* Liste numarası (numPr) kaldırılan paragraf listenin girintisini (Liste Paragrafı stili / ind) korumasın: Ocak maddeleri sağa kaymıştı.
+     Numara yazıyla verildiği için girinti sıfırlanır; diğer aylardaki gibi hücrenin solundan başlar. */
+  function numsuz(x) {
+    return x.replace(/<w:pPr>((?:(?!<\/w:pPr>)[\s\S])*?)<w:numPr>[\s\S]*?<\/w:numPr>((?:(?!<\/w:pPr>)[\s\S])*?)<\/w:pPr>/g, function (m, a, b) {
+      var ic = (a + b).replace(/<w:pStyle w:val="(?:ListeParagraf|ListParagraph)[^"]*"\/>/, '').replace(/<w:ind\b[^>]*\/>/g, '');
+      var ind = '<w:ind w:left="0" w:firstLine="0"/>', k = ic.search(/<w:(contextualSpacing|mirrorIndents|suppressOverlap|jc|textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)\b/);
+      return '<w:pPr>' + (k < 0 ? ic + ind : ic.slice(0, k) + ind + ic.slice(k)) + '</w:pPr>';
+    }).replace(/<w:numPr>[\s\S]*?<\/w:numPr>/g, '');
+  }
   // kulup: {ad, alanlar, plan, ay ('Ekim')}. Dönen: {xml, rapor:[{tur, satir}], uyari:[]}
   function doldur(xml, kulup) {
     kulup = kulup || {};
@@ -310,6 +319,12 @@
       out = ib.xml; if (ib.adet) rapor.push({ tur: 'kulupIsbirligi', satir: ib.adet });
     }
     out = kendiniAt(out, kulup.ad);
+    /* İnceleme turu (Gezi aylık, Eylül planı yok): taslağın örnek yazısında kalan "Bilim, Fen ve Teknoloji Kulübü" başka kulüpte o kulübün adı olur */
+    var kAd = String(kulup.ad || '').replace(/\s+kul[üu]b[üu]\s*$/i, '').trim();
+    if (kAd && !/bilim/i.test(kAd)) {
+      var kYaz = kAd !== UP(kAd) ? kAd : kAd.split(' ').map(function (w, i) { var k = w.toLocaleLowerCase('tr'); return i && /^(ve|ile|veya)$/.test(k) ? k : w.split('-').map(function (x) { return x.charAt(0) + x.slice(1).toLocaleLowerCase('tr'); }).join('-'); }).join(' ');
+      out = out.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)/g, function (m, a, b) { return a + b.replace(/Bilim,?\s*-?\s*Fen ve Teknoloji [Kk]ulübü|Bilim ve [Ff]en [Tt]eknoloji [Kk]ulübü/g, kYaz + ' Kulübü'); });
+    }
     if (!var_ && /\bAYLAR\b|FAALİYET TARİHİ/.test(UP(tl.map(function (t) { return duz(t.xml); }).join(' '))) && !/bilim/i.test(kulup.ad || ''))
       uyari.push((kulup.ad ? kulup.ad.replace(/\s*Kulübü\s*$/i, '') + ' Kulübü' : 'Bu kulüp') + ' için çalışma planı sistemde yok: etkinlik tabloları taslaktaki örnek yazılarla kaldı. Yönetici, Evrak > Kulüp > Kulüpler bölümünden kulübün plan dosyasını yükleyebilir.');
     return { xml: out, rapor: rapor, uyari: uyari };

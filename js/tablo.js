@@ -145,7 +145,7 @@
     return t.replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g, '$1|$2').split(/\||\n|;/).map(bosluk).filter(Boolean);
   }
   function bepBelirtme(s) {
-    var t = bosluk(s).replace(/[.:;]+$/, ''); if (!t) return '';
+    var t = bosluk(s).replace(/[.:;*†\s]+$/, ''); if (!t) return ''; // çerçevedeki dipnot yıldızı: "GÜVENLİĞİ*'i" → "GÜVENLİĞİ'ni"
     var p = t.split(' '), kok = p[p.length - 1].replace(/['’].*$/, ''), sesli = kok.toLocaleLowerCase('tr').match(/[aeıioöuü]/g) || ['e'];
     var uyum = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }[sesli[sesli.length - 1]] || 'i';
     p[p.length - 1] = kok + "'" + (/[aeıioöuüAEIİOÖUÜ]$/.test(kok) ? 'n' : '') + uyum; return p.join(' ');
