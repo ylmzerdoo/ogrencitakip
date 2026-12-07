@@ -13,7 +13,7 @@
   function hata(r) { if (r && r.error) throw new Error(r.error.message || String(r.error)); return r ? r.data : null; }
   function geri(h, ad) { return '<div class="btns no-print"><a class="btn x" href="' + h + '">← ' + ad + '</a></div>'; }
   function dersAd(id) { if (id === 'ingilizce_cydem') id = 'ingilizce'; return (F.DERSLER.filter(function (d) { return d.id === id; })[0] || {}).ad || id; }
-  function hataYaz(el, e) { el.innerHTML = '<div class="bad">' + esc(e && e.message || String(e)) + '</div>'; }
+  function hataYaz(el, e) { if (!el) return; el.innerHTML = '<div class="bad">' + esc(e && e.message || String(e)) + '</div>'; }
 
   async function katalog() {
     var r = await Promise.all([
@@ -37,8 +37,10 @@
   }
   function sayi(v) { return v == null ? '<span class="mut">?</span>' : String(v); }
 
+  var SIRA = 0; // FAZ 18: geç dönen eski ekran isteği yeni ekrana yazmasın
+  function canli(t) { return t === SIRA; }
   function render(el, cx, args) {
-    app = el; ctx = cx; esc = cx.esc;
+    app = el; ctx = cx; esc = cx.esc; SIRA++;
     var a = args[0];
     if (a === 'okul') return okulEkrani();
     if (a === 'brans') return args[1] ? bransEkrani(args[1], args[2]) : branslarEkrani();
@@ -48,12 +50,13 @@
     return '<a class="tile proje" href="#/yonetici/okul">Okullar ve Öğretmenler<small>Kayıtlı okullar ve öğretmenler. Öğretmenin adına tıklayınca onun paneline girersin.</small></a>' +
       '<a class="tile dinleme" href="#/yonetici/brans">Branşlar<small>Branş başına çerçeve, öğretim programı, şablonlar ve öğretmen takibi</small></a>';
   }
-  function ana() { app.innerHTML = '<h1>Yönetici</h1><div class="tiles">' + kartlar() + '</div>'; }
+  function ana() { app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>Yönetici</h1><div class="tiles">' + kartlar() + '</div>'; }
 
   /* ---------- Okullar ve öğretmenler ---------- */
   async function okulEkrani() {
     app.innerHTML = geri('#/yonetici', 'Yönetici') + '<h1>Okullar ve Öğretmenler</h1><div id="yO"><p class="mut">Yükleniyor...</p></div>';
-    var K; try { K = await katalog(); } catch (e) { return hataYaz($('yO'), e); }
+    var tok = SIRA, K; try { K = await katalog(); } catch (e) { if (canli(tok)) hataYaz($('yO'), e); return; }
+    if (!canli(tok) || !$('yO')) return;
     var gruplar = Y.grupla(K.okullar, K.ogretmenler, K.subeler, ctx.BEN.okulId), yil = (K.okullar.filter(function (s) { return s.id === ctx.BEN.okulId; })[0] || K.okullar[0] || {}).academic_year || '';
     $('yO').innerHTML =
       '<div class="panel"><h2 style="margin-top:0">Eğitim yılı</h2><p class="mut">Bütün okullara yazılır. Öğretmenler, şubeler ve notlar silinmez.</p>' +
@@ -165,7 +168,8 @@
   async function branslarEkrani() {
     app.innerHTML = geri('#/yonetici', 'Yönetici') + '<h1>Branşlar</h1><p class="mut">Her branşın çerçevesi (Excel), öğretim programı ve öğretmenleri. Yüklediğin çerçeve o branşın bütün öğretmenlerinin günlük planına, yıllık planına, BEP, DYK ve nöbet evrakına gider.</p><div class="tiles" id="yB"></div>';
     var K = null, cs = [], ps = [];
-    try { var r = await Promise.all([katalog(), F.depo.liste('cerceve/'), F.depo.liste('program/')]); K = r[0]; cs = r[1]; ps = r[2]; } catch (e) {}
+    var tok = SIRA; try { var r = await Promise.all([katalog(), F.depo.liste('cerceve/'), F.depo.liste('program/')]); K = r[0]; cs = r[1]; ps = r[2]; } catch (e) {}
+    if (!canli(tok) || !$('yB')) return;
     var n = K ? Y.bransSayilari(K.ogretmenler, F.dersBul) : {};
     $('yB').innerHTML = BRANSLAR.map(function (b) {
       var P = parcalar(b, true), ogr = 0, cer = 0, pr = 0;
@@ -204,10 +208,13 @@
         return '<div class="panel"><h2 style="margin-top:0">Çerçeve' + (P.length > 1 ? ' · ' + esc(p.ad) : '') + '</h2><div id="bC' + i + '" class="mut">Okunuyor...</div>' +
           '<div class="btns" style="align-items:center"><label class="btn o" style="margin:0">Çerçeve Excel yükle / değiştir<input id="bCY' + i + '" type="file" accept=".xlsx" style="display:none"></label><button class="btn x" id="bCI' + i + '" style="display:none">Çerçeveyi indir</button><span id="bCD' + i + '"></span></div></div>';
       }).join('') + '<p class="mut">Çerçevede her sayfa bir sınıf olmalı (sayfa adında 5, 6, 7, 8 geçer). Eski .xls dosyasını Excel\'de açıp .xlsx olarak kaydet.</p>';
-    if (bol === 'program') h = '<div class="panel"><h2 style="margin-top:0">Öğretim programı</h2><div id="bP" class="mut">Okunuyor...</div>' +
-        '<div class="btns" style="align-items:center"><label class="btn o" style="margin:0">Program PDF\'lerini yükle<input id="bPY" type="file" accept=".pdf,application/pdf" multiple style="display:none"></label>' +
+    // FAZ 18: program PDF'i başlık tahmini olmadan seçilen Sınıf + Ünite'ye bağlanır
+    if (bol === 'program') h = '<div class="panel"><h2 style="margin-top:0">Öğretim programı</h2>' +
+        '<div class="grid2"><label>Sınıf<select id="bPS"><option value="">Seçin</option>' + SINIFLAR(P).map(function (x) { return '<option value="' + x.brans + '|' + x.sinif + '">' + x.sinif + '. sınıf' + (P.length > 1 ? ' · ' + esc(x.ad) : '') + '</option>'; }).join('') + '</select></label>' +
+        '<label>Ünite / Tema<select id="bPU" disabled><option value="">Önce sınıf seçin</option></select></label></div>' +
+        '<div class="btns" style="align-items:center"><label class="btn o" id="bPYL" style="margin:0">Program PDF\'ini yükle<input id="bPY" type="file" accept=".pdf,application/pdf" style="display:none"></label>' +
         '<label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-weight:400;margin:0"><input type="checkbox" id="bPO" style="width:auto;margin:0"> Taranmış PDF\'te OCR dene (yavaş)</label></div><div id="bPD"></div>' +
-        '<p class="mut" style="margin-bottom:0">Her PDF bir ünite/tema. Ders, sınıf ve ünite PDF başlığından okunur. Kazanımlar çerçeveden, diğer bölümler (uygulama, zenginleştirme, destek...) programdan gelir.</p></div>';
+        '<h2>Yüklü programlar</h2><div id="bP" class="mut">Okunuyor...</div></div>';
     if (bol === 'zumre') h = '<div class="panel"><h2 style="margin-top:0">Zümre şablonları</h2><div id="bZ" class="mut">Okunuyor...</div>' +
         '<div class="grid2"><label>Toplantı<select id="bZT"><option value="1b">1. Dönem Başı</option><option value="2b">2. Dönem Başı</option><option value="ys">Yıl Sonu</option></select></label><label>Word taslağı (.docx)<input id="bZF" type="file" accept=".docx"></label></div>' +
         '<label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-weight:400;margin-top:8px"><input type="checkbox" id="bZO" style="width:auto;margin:0" checked> Başka okulun / branşın dosyası: okul, yıl, tarih, saat, branş ve imzadaki adları (zümre başkanı, üyeler, müdür, müdür yrd.) otomatik işaretle</label>' +
@@ -261,7 +268,7 @@
   // öğretmen takibi (branş menüsünün altında)
   async function ogretmenTakip(P, ids) {
     try {
-      var K = await katalog(), T = [], ok = {};
+      var K = await katalog(), T = [], ok = {}; if (!$('bO')) return; // FAZ 18: ekran değiştiyse yazma
       // FAZ 7: İngilizce'de seçili programın öğretmenleri (program teachers.subject'teki ekten)
       ids.forEach(function (x) {
         var PT = F.programTur, c2 = PT ? PT.coz(x) : [x, 'normal'], L = Y.bransOgretmenleri(K.ogretmenler, c2[0], F.dersBul);
@@ -287,26 +294,60 @@
     return out;
   }
   /* ---------- öğretim programı: özet + PDF yükleme (gunluk-ui.programYukle) ---------- */
+  function uniteNoBul(ad, sira) {
+    var s = String(ad || ''), m = /^\s*(\d+)/.exec(s) || /(\d+)\s*\.?\s*(?:ünite|unite|tema|theme)/i.exec(s) || /(?:ünite|unite|tema|theme)\s*(\d+)/i.exec(s);
+    return m ? String(+m[1]) : String(sira + 1);
+  }
   async function programPaneli(P, ids) {
-    async function ozet() {
+    var A = ctx.BEN.id, KAYIT = [];
+    function secili() { var v = ($('bPS') || {}).value || '', u = ($('bPU') || {}).value || ''; if (!v || !u) return null; var a = v.split('|'), b = u.split('|'); return { kayitId: a[0], sinif: a[1], no: b[0], baslik: b.slice(1).join('|') }; }
+    async function uniteler(kayitId, g) {
+      var r = await Y.bransliSorgu(function (k) { return c().from('units_sections').select(k).eq('teacher_id', A).eq('grade', g); }, 'id, unit_name, section_name');
+      var benKok = Y.bransKok(F.dersBul(ctx.BEN.ders)), L = [];
+      (hata(r) || []).forEach(function (x) { var ok = x.brans ? Y.bransKok(x.brans) === Y.bransKok(kayitId) : benKok === Y.bransKok(kayitId); var u = String(x.unit_name || '').trim(); if (ok && u && L.indexOf(u) < 0) L.push(u); });
+      return L.map(function (u, i) { return { no: uniteNoBul(u, i), ad: u }; });
+    }
+    async function uniteDoldur(sec) {
+      var s = $('bPU'), v = $('bPS').value; s.disabled = true;
+      if (!v) { s.innerHTML = '<option value="">Önce sınıf seçin</option>'; return; }
+      s.innerHTML = '<option value="">Okunuyor...</option>';
       try {
-        var sat = [];
+        var a = v.split('|'), L = await uniteler(a[0], a[1]);
+        s.innerHTML = L.length ? '<option value="">Seçin</option>' + L.map(function (u) { var val = u.no + '|' + u.ad; return '<option value="' + esc(val) + '"' + (sec && sec === u.no ? ' selected' : '') + '>' + esc(u.ad) + (/^\s*\d/.test(u.ad) ? '' : ' (' + u.no + '. ünite)') + '</option>'; }).join('')
+          : '<option value="">Bu sınıfta ünite yok (Üniteler / Bölümler kartından ekleyin)</option>';
+        s.disabled = !L.length;
+      } catch (e) { s.innerHTML = '<option value="">' + esc(e.message) + '</option>'; }
+    }
+    async function ozet() {
+      var el = $('bP'); if (!el) return;
+      try {
+        KAYIT = [];
         for (var j = 0; j < P.length; j++) {
-          var ps = await F.depo.liste('program/' + P[j].id + '/'), sn = {};
-          ps.forEach(function (k) { var s = k.split('/')[2]; if (P[j].siniflar.indexOf(s) >= 0 || P.length === 1) sn[s] = (sn[s] || 0) + 1; });
-          Object.keys(sn).sort().forEach(function (s) { sat.push(s + '. sınıf: ' + sn[s] + ' ünite/tema'); });
+          var ps = await F.depo.liste('program/' + P[j].id + '/');
+          for (var i = 0; i < ps.length; i++) { var s = ps[i].split('/')[2]; if (P[j].siniflar.indexOf(s) < 0 && P.length > 1) continue; var p = null; try { p = await F.depo.oku(ps[i]); } catch (e) {} KAYIT.push({ k: ps[i], kayitId: P[j].id, sinif: s, no: p && p.meta ? String(p.meta.no || '') : ps[i].split('/')[3], baslik: p && p.meta ? p.meta.baslik || '' : '' }); }
         }
-        $('bP').innerHTML = sat.length ? sat.join(' · ') : '<span class="bad">Yüklenmemiş.</span> Günlük planın kazanım dışındaki bölümleri boş kalır.';
+        if (!$('bP')) return;
+        KAYIT.sort(function (x, y) { return (+x.sinif - +y.sinif) || ((+x.no || 99) - (+y.no || 99)); });
+        el.innerHTML = KAYIT.length ? '<table class="t2"><thead><tr><th>Sınıf</th><th style="text-align:left">Ünite / Tema</th><th></th></tr></thead><tbody>' + KAYIT.map(function (x, i) {
+          return '<tr><td>' + esc(x.sinif) + '. sınıf</td><td style="text-align:left">' + esc((x.no && !/^\s*\d/.test(x.baslik) ? x.no + '. ' : '') + (x.baslik || '')) + '</td><td style="white-space:nowrap"><button class="btn x" data-pdeg="' + i + '">Değiştir</button> <button class="btn r" data-psil="' + i + '">Sil</button></td></tr>';
+        }).join('') + '</tbody></table>' : '<span class="bad">Yüklenmemiş.</span> Günlük planın kazanım dışındaki bölümleri boş kalır.';
       } catch (e) { hataYaz($('bP'), e); }
     }
     ozet();
+    $('bPS').onchange = function () { uniteDoldur(); };
+    $('bPYL').onclick = function (e) { if (e.target.id === 'bPY') return; if (!secili()) { e.preventDefault(); $('bPD').innerHTML = '<p class="bad">Önce Sınıf ve Ünite / Tema seçin.</p>'; } };
+    $('bP').onclick = async function (e) {
+      var t = e.target, i;
+      if ((i = t.getAttribute('data-psil')) != null) { var x = KAYIT[+i]; if (!x || !confirm(x.sinif + '. sınıf ' + (x.baslik || x.no) + ' programı silinsin mi?')) return; t.disabled = true; try { await F.depo.sil(x.k); } catch (er) { alert(er.message); } return ozet(); }
+      if ((i = t.getAttribute('data-pdeg')) != null) { var y = KAYIT[+i]; if (!y) return; $('bPS').value = y.kayitId + '|' + y.sinif; await uniteDoldur(y.no); $('bPD').innerHTML = '<p class="mut">' + esc(y.sinif + '. sınıf ' + (y.baslik || y.no)) + ' seçildi; yeni PDF\'i yükleyin (eskisinin yerine geçer).</p>'; $('bPY').click(); }
+    };
     $('bPY').onchange = async function () {
-      var fs = Array.prototype.slice.call(this.files || []), d = $('bPD'); this.value = ''; if (!fs.length) return;
-      F.depo.uyari = ''; var h = await F.gunlukUI.programYukle(fs, $('bPO').checked, d, ids);
+      var fs = Array.prototype.slice.call(this.files || []), d = $('bPD'), s = secili(); this.value = ''; if (!fs.length) return;
+      if (!s) { d.innerHTML = '<p class="bad">Önce Sınıf ve Ünite / Tema seçin.</p>'; return; }
+      F.depo.uyari = ''; var h = await F.gunlukUI.programYukle(fs.slice(0, 1), $('bPO').checked, d, ids, s);
       d.innerHTML = h.join('<br>') + (F.depo.uyari ? '<div class="bad">' + esc(F.depo.uyari) + '</div>' : ''); ozet();
     };
-  }
-  /* ---------- branş şablonları (zümre, yıllık plan): liste, yükle, sil ---------- */
+  }  /* ---------- branş şablonları (zümre, yıllık plan): liste, yükle, sil ---------- */
   function sablonPaneli(b, ids, aile, kutuId, etiket, y) {
     async function listele() {
       var el = $(kutuId);

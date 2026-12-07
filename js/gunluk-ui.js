@@ -101,7 +101,8 @@
   }
   // Öğretim programı PDF'leri: okunur, ders/sınıf/ünite başlıktan bulunur, 'program/<ders>/<sınıf>/<no>' olarak kaydedilir.
   // Yönetici Günlük Plan ekranından ve Branşlar > branş sayfasından kullanır. beklenen: ders kimliği (başka branşın PDF'i yüklenirse uyarır). Dönen: rapor satırları (HTML)
-  async function programYukle(fs, ocrAcik, d, beklenen) {
+  // FAZ 18: sec = {kayitId, sinif, no, baslik} verilirse başlık tahmini yapılmaz; PDF doğrudan bu Branş + Sınıf + Ünite'ye kaydedilir
+  async function programYukle(fs, ocrAcik, d, beklenen, sec) {
     var G = F.gunluk, depo = F.depo, esc = kisa, h = [];
     for (var i = 0; i < fs.length; i++) {
       if (d) d.innerHTML = (i + 1) + '/' + fs.length + ' okunuyor: ' + esc(fs[i].name);
@@ -109,6 +110,13 @@
         var buf = await fs[i].arrayBuffer(), r = await F.pdfMetin.oku(buf), bolumler, metin;
         if (r.bos) { if (!ocrAcik) { h.push('<span class="bad">' + esc(fs[i].name) + ': metin katmanı yok. "OCR dene" kutusunu işaretleyip tekrar yükle.</span>'); continue; } metin = await ocr(buf, function (p, n) { if (d) d.innerHTML = esc(fs[i].name) + ': OCR ' + p + '/' + n; }); bolumler = G.bolumlerDuz(metin); }
         else { metin = r.metin; bolumler = G.bolumlerLayout(metin); }
+        if (sec) {
+          var su = G.uniteKur(bolumler), sid = F.programTur ? F.programTur.coz(sec.kayitId)[0] : sec.kayitId, sad = F.programTur && F.programTur.dersAdi ? F.programTur.dersAdi(sid, sec.sinif) : sid;
+          await depo.kaydet('program/' + sec.kayitId + '/' + sec.sinif + '/' + sec.no, { meta: { dersId: sid, dersAd: sad, sinif: sec.sinif, no: sec.no, baslik: sec.baslik, elle: true, dosya: fs[i].name }, bolumler: bolumler });
+          var se = ['uygulama', 'zengin', 'destek', 'on', 'kopru'].filter(function (t) { return !(su.ham[t] || []).length; });
+          h.push('<span class="ok">' + esc(sec.sinif + '. sınıf · ' + sec.baslik) + '</span> programı kaydedildi (' + esc(fs[i].name) + '): ' + su.ciktilar.length + ' öğrenme çıktısı' + (se.length ? ', <span class="bad">bulunamayan bölüm: ' + se.join(', ') + '</span>' : ''));
+          continue;
+        }
         var meta = G.metaOku(metin); if (!meta) { h.push('<span class="bad">' + esc(fs[i].name) + ': başlıktan ders/sınıf/ünite okunamadı.</span>'); continue; }
         var id = F.dersBul(meta.dersAd), u = G.uniteKur(bolumler), no = meta.no || slug(meta.baslik);
         // FAZ 7: beklenen 'ingilizce_cydem' ise İngilizce PDF'i ÇYDEM programına kaydedilir

@@ -65,7 +65,7 @@
   }
   var DURUM = /^(\d|%|boş|bos|kayıt yok|yok|hazır|yüklenmedi|yüklendi|var\b)|\b(dosya|içerik|şube|öğrenci|belge|ölçek|ünite|bölüm|hafta)\b/i;
   function kart(t) {
-    if (t.getAttribute('data-k')) return; t.setAttribute('data-k', '1');
+    if (t.getAttribute('data-kart')) return; t.setAttribute('data-kart', '1'); // FAZ 18: data-k evrak formunun alan adı, çakışıyordu
     // açıklamalar: yalnız durum etiketi kalır
     // FAZ 17: sayı/durum rozetleri de atılır ("8 dosya", "Boş", "0 içerik", "3 şube", "%40"); yalnız ad gibi ayırt edici etiket kalır
     Array.prototype.slice.call(t.querySelectorAll('small')).forEach(function (sm) { if (!sm.classList.contains('etiket') || DURUM.test(sm.textContent.trim())) sm.remove(); });
@@ -80,7 +80,7 @@
     if (bas.textContent.trim()) t.insertBefore(bas, ik.nextSibling);
   }
   function tablo(tb) {
-    if (tb.getAttribute('data-k') || tb.closest('.scroll, .tablo-kay, .sheet')) return; tb.setAttribute('data-k', '1');
+    if (tb.getAttribute('data-kart') || tb.closest('.scroll, .tablo-kay, .sheet')) return; tb.setAttribute('data-kart', '1');
     var p = tb.parentNode; if (!p) return;
     var w = document.createElement('div'); w.className = 'tablo-kay'; p.insertBefore(w, tb); w.appendChild(tb);
   }
@@ -95,8 +95,8 @@
   }
   function tara(kok) {
     aciklamaSil(kok);
-    (kok || document).querySelectorAll('.tile:not([data-k])').forEach(kart);
-    (kok || document).querySelectorAll('main table:not([data-k])').forEach(tablo);
+    (kok || document).querySelectorAll('.tile:not([data-kart])').forEach(kart);
+    (kok || document).querySelectorAll('main table:not([data-kart])').forEach(tablo);
   }
   var bekle = 0;
   function basla() {

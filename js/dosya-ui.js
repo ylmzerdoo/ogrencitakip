@@ -75,9 +75,11 @@
   // tablo: kayıtlar (sil: kendi kaydıysa)
   // FAZ 15: belge türüne göre indirme düğmeleri: Word → PDF + Word, Excel → PDF + Word + Excel, PDF → PDF, diğer → İndir
   function turu(k) { var a = (k.dosyaAdi || k.ad || '') + ' ' + (k.mime || ''); return /pdf/i.test(k.mime || '') || /\.pdf$/i.test(k.dosyaAdi || '') ? 'pdf' : /wordprocessingml|\.docx\b/i.test(a) ? 'docx' : /spreadsheetml|\.xlsx\b/i.test(a) ? 'xlsx' : ''; }
+  function yillikMi(k) { return k.aile === 'yillik' || /y[ıi]ll[ıi]k[\s_-]*plan/i.test((k.ad || '') + ' ' + (k.dosyaAdi || '') + ' ' + (k.sablonAd || '')); }
   function acDugme(k) {
     var id = esc(k.id), b = function (mod, yazi, sinif) { return '<button class="btn ' + sinif + '" data-ac="' + id + '"' + (mod ? ' data-mod="' + mod + '"' : '') + '>' + yazi + '</button> '; }, t = turu(k);
     if (t === 'docx') return b('pdf', 'PDF', 'g') + b('', 'Word', 'o');
+    if (t === 'xlsx' && yillikMi(k)) return b('', 'Excel', 'g'); // FAZ 18: yıllık plan yalnız Excel
     if (t === 'xlsx') return b('pdf', 'PDF', 'g') + b('word', 'Word', 'o') + b('', 'Excel', 'x');
     if (t === 'pdf') return b('', 'PDF', 'g');
     return b('', 'İndir', 'x');

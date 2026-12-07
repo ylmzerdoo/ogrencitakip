@@ -391,10 +391,13 @@
       if (cerIds.indexOf(v) < 0 && !$('evCer').querySelector('[value="' + v + '"]')) $('evCer').insertAdjacentHTML('beforeend', '<option value="' + esc(v) + '">' + esc(v) + '</option>');
       $('evCer').value = v;
     }
+    var TEKIL_GOREV = ['Başkan', 'Başkan Yardımcısı', 'Sekreter', 'Sayman'];
     function uyeCiz() {
       var d = $('evKU'); if (!d) return; var roller = ['Üye', 'Başkan'].concat(T.ROLLER.filter(function (r) { return r !== 'Başkan'; }));
       d.innerHTML = st.uyeler.length ? '<table class="t2"><thead><tr><th>Sınıf</th><th>No</th><th>Ad Soyad</th><th>Görev</th><th></th></tr></thead><tbody>' + st.uyeler.map(function (u, i) {
-        return '<tr><td>' + esc(u.sinif) + '</td><td>' + esc(u.no) + '</td><td style="text-align:left">' + esc(u.ad) + '</td><td><select data-gr="' + i + '">' + roller.map(function (r) { return '<option' + ((u.gorev || 'Üye') === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></td><td><button class="btn r" type="button" data-us="' + i + '" style="padding:2px 8px">Sil</button></td></tr>';
+        // FAZ 18: tek kişilik görev (Başkan, Başkan Yardımcısı, Sekreter, Sayman) başka öğrencideyse listede görünmez
+        var gor = roller.filter(function (r) { return TEKIL_GOREV.indexOf(r) < 0 || (u.gorev || 'Üye') === r || !st.uyeler.some(function (o, j) { return j !== i && o.gorev === r; }); });
+        return '<tr><td>' + esc(u.sinif) + '</td><td>' + esc(u.no) + '</td><td style="text-align:left">' + esc(u.ad) + '</td><td><select data-gr="' + i + '">' + gor.map(function (r) { return '<option' + ((u.gorev || 'Üye') === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></td><td><button class="btn r" type="button" data-us="' + i + '" style="padding:2px 8px">Sil</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="mut">Henüz üye yok.</p>';
     }
     async function subedenSec(sbId, listeId, ekle) {
@@ -453,7 +456,7 @@
         uyeCiz();
         $('evKLis').onclick = function () { subedenSec('evKSb', 'evKL', function (sec) { sec.forEach(function (o) { if (!st.uyeler.some(function (u) { return u.sinif === o.sinif && u.no === o.no; })) st.uyeler.push(Object.assign({ gorev: 'Üye' }, o)); }); uyeCiz(); }); };
         $('evKU').onclick = function (e) { var i = e.target.getAttribute('data-us'); if (i != null) { st.uyeler.splice(+i, 1); uyeCiz(); } };
-        $('evKU').onchange = function (e) { var i = e.target.getAttribute('data-gr'); if (i != null) st.uyeler[+i].gorev = e.target.value; };
+        $('evKU').onchange = function (e) { var i = e.target.getAttribute('data-gr'); if (i != null) { st.uyeler[+i].gorev = e.target.value; uyeCiz(); } };
       }
     }
     // İndirmeden önce: tablo verisi (+ hafızaya yazılacak durum). Hata varsa {hata}.
@@ -560,6 +563,9 @@
       return '<input ' + k + ' value="' + esc(v) + '"' + (al.tur === 'sistem' ? ' style="background:#f1f5f9"' : '') + '>';
     }
     var AL = inc.alanlar.filter(function (a) { return a.tur !== 'konusma'; });
+    // FAZ 18: kulüpte (aylık rapor hariç) Tarih 1 ve Ay formda yok; indirirken Toplantı tarihinden doldurulur
+    var KGIZ = aid === 'kulup' && kTur !== 'aylik' ? AL.filter(function (a) { return a.anahtar === 'TARIH_1' || a.anahtar === 'AY'; }).map(function (a) { return a.anahtar; }) : [];
+    if (KGIZ.length) AL = AL.filter(function (a) { return KGIZ.indexOf(a.anahtar) < 0; });
     var TP = inc.tablolar && inc.tablolar.length ? tabloPaneli(inc.tablolar, s, H, onceki, { seviye: seviye, oto: oto, kapsam: E.kapsamTahmin(s), haftaGeldi: haftaGeldi,
       kulupForm: aid !== 'kulup' || kTur === 'yonetmelik' || !kTur, kulupId: klp ? klp.id : '', donem: bTur === '1' || bTur === '2' ? bTur : '',
       formOg: aid === 'bep' && AL.some(function (a) { return a.anahtar === 'OGRENCI_AD'; }) && AL.some(function (a) { return a.anahtar === 'SINIF'; }) ? function () {
@@ -643,8 +649,9 @@
     };
     $('evIndir').onclick = async function () {
       var form = {}, d = $('evSon'), b = this;
-      app.querySelectorAll('[data-k]').forEach(function (i) { form[i.getAttribute('data-k')] = i.value.trim(); i.style.outline = ''; });
+      app.querySelectorAll('input[data-k], select[data-k], textarea[data-k]').forEach(function (i) { form[i.getAttribute('data-k')] = String(i.value || '').trim(); i.style.outline = ''; });
       // FAZ 16: 8. sınıf belgesinde Sosyal Bilgiler → T.C. İnkılap Tarihi ve Atatürkçülük (sınıf alanından, yoksa seçilen seviyeden)
+      if (KGIZ.length) { var kt = form.TOPLANTI_TARIHI || form.DILEKCE_TARIHI || ''; if (KGIZ.indexOf('TARIH_1') >= 0) form.TARIH_1 = kt; if (KGIZ.indexOf('AY') >= 0) form.AY = ayAdiTarih(kt); }
       var gD = (form.SINIF || '').charAt(0) || (form.SINIF_NO || '').charAt(0) || seviye || ($('evSev') ? $('evSev').value : '') || '';
       if (form.DERS_ADI) form.DERS_ADI = dersAdiSinif(form.DERS_ADI, gD); else if (gD && inc.isaretler.some(function (x) { return /^DERS_ADI/.test(x.anahtar); })) form.DERS_ADI = dersAdiSinif((BEN && BEN.ders) || S.bilgi.ders || '', gD);
       // hatırla: kalıcı alanlar herkes için, diğerleri bu şablon için
@@ -681,11 +688,16 @@
           d.innerHTML += u ? '<br><span class="bad">' + esc(u) + '</span>' : '<br>Öğretmen Dosyası\'na, İdari İşlemler\'e ve aşağıdaki "Oluşturulan Belgelerim" listesine kaydedildi.';
           belgelerim(aid);
         }
-      } catch (e) { d.className = 'bad'; d.textContent = 'Oluşturulamadı: ' + e.message; } finally { b.disabled = false; }
+      } catch (e) { d.className = 'bad'; d.textContent = 'Oluşturulamadı: ' + e.message; } finally { b.disabled = false; if (d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); }
     };
   }
 
   /* ---------- FAZ 7: şablonsuz planlar (yıllık plan Excel, BEP planı ve DYK yıllık planı Word) ---------- */
+  // FAZ 18: '2026-09-15' ya da '15.09.2026' → 'Eylül' (boşsa bugünün ayı)
+  function ayAdiTarih(s) {
+    var AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], m = /^(\d{4})-(\d{1,2})/.exec(s || '') || /^\d{1,2}[.\/]\s*(\d{1,2})[.\/]/.exec(s || '');
+    var n = m ? +(m.length > 2 ? m[2] : m[1]) : new Date().getMonth() + 1; return AY[n - 1] || AY[new Date().getMonth()];
+  }
   function seviyeVars(g) { if (/^[5-8]$/.test(g || '')) return g; var s = subeler()[0]; return s && /^[5-8]/.test(s) ? s.charAt(0) : '5'; }
   // öğretmenin sınıftaki çerçevesi (Sosyal 8 → İnkılap; İngilizce ÇYDEM → ingilizce_cydem)
   function cerId(g) { var d = BEN ? BEN.ders : (S.bilgi.ders || S.dersId); return F.programTur ? F.programTur.cerceveId(d, g) : (F.dersBul(d) || ''); }
@@ -700,9 +712,10 @@
   // Ders Yıllık Planı (eski downloadPlanExcel): çerçevenin sınıf sayfası tek sayfalık Excel; müdür sistemden
   function yillikEkrani(g) {
     g = seviyeVars(g);
-    app.innerHTML = geriHtml() + '<h1>Yıllık Plan</h1><div class="panel"><p class="mut">Yıllık plan çerçeveden otomatik hazırlanır: çerçevenin sınıf sayfası tablosu bozulmadan alınır, başlığa okulun ve eğitim yılı yazılır, altına senin adınla öğretmen imzası ve "UYGUNDUR" müdür onayı (' + esc((BEN && BEN.mudur) || S.bilgi.mudur || 'müdür adı kayıtlı değil') + ') eklenir.</p>' +
+    // FAZ 18: yalnız Excel (PDF/Word düğmesi ve açıklama yok)
+    app.innerHTML = geriHtml() + '<h1>Yıllık Plan</h1><div class="panel">' +
       '<div class="grid2">' + sinifSecHtml(g) + '<label>Onay tarihi<input id="plT" type="date"></label></div>' +
-      '<div class="btns"><button class="btn g" data-tur="pdf">PDF İndir</button><button class="btn o" data-tur="word">Word İndir</button><button class="btn x" id="plI" data-tur="excel">Excel İndir</button></div><div id="plD"></div></div>' + belgelerimHtml();
+      '<div class="btns"><button class="btn g excel-tek" id="plI" data-tur="excel">Excel İndir</button></div><div id="plD"></div></div>' + belgelerimHtml();
     belgelerim('yillik');
     // FAZ 15: aynı plan PDF (yatay), Word ya da Excel olarak iner; Öğretmen Dosyası'na Excel kaydedilir
     Array.prototype.forEach.call(document.querySelectorAll('[data-tur]'), function (bt) { bt.onclick = yillikIndir; });
