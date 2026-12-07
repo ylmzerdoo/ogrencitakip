@@ -97,6 +97,7 @@
             ms.push([a, b, m[2] === UP(m[2]) ? 'DERS_ADI_BUYUK' : 'DERS_ADI', 2]);
         }
       }
+      bosYerler(t, aile).forEach(function (x) { ms.push(x); }); // FAZ 21
       I.eslesmeler(t, tarihler, { kl: aile === 'zumre' ? 'zumre' : aile === 'kulup' ? 'kulup' : 'sok' }).forEach(function (x) {
         if (/^(OGRETMEN|MUDUR|REHBER|ZUMRE_)/.test(x[2]) && Object.keys(roller).length) return; // kişiler yalnız imzadan
         if (aile !== 'kulup' && /^KULUP_/.test(x[2])) return;
@@ -112,6 +113,78 @@
     cikti += xml.slice(son);
     return { xml: cikti, sayac: sayac, roller: roller, brans: brans, tarihler: tarihler };
   }
-  var API = { isaretle: isaretle, rolleriBul: rolleriBul, adMi: adMi, rol: rol, bransBul: bransBul };
+  /* ---------- FAZ 21: paylaşılan (internetten indirilen) zümre taslaklarının temizliği ---------- */
+  var NOT_RE = /ARKADAŞLAR|TARAFIMCA\s+HAZIRLAN|BURAYA\s+B[İI]R\s+K[İI]TAP\s+L[İI]STES[İI]|EKLEYEB[İI]L[İI]RS[İI]N[İI]Z|INSTAGRAM|İNSTAGRAM|TAKİP\s+ED|YOUTUBE|TELEGRAM|WHATSAPP|(^|\s)@[A-Za-z0-9_.]{3,}/i;
+  var SESLI = /[AEIİOÖUÜaeıioöuü]/;
+  // sesli harfsiz 5+ harflik büyük "kelime" (FGHFHFH, DKJHNKDJHD): klavye karalaması
+  function karalamaMi(w) { return /^[A-ZÇĞŞ]{5,}$/.test(w) && !SESLI.test(w); }
+  function tabloAraliklari(xml) { var out = [], re = /<w:tbl>[\s\S]*?<\/w:tbl>/g, m; while ((m = re.exec(xml))) out.push([m.index, m.index + m[0].length]); return out; }
+  function reklamResmi(dr) {
+    var e = /<wp:extent cx="(\d+)" cy="(\d+)"/.exec(dr), ad = (/<wp:docPr[^>]*>/.exec(dr) || [''])[0];
+    if (/instagram|reklam|afi[sş]|@|logo_?ins|qr/i.test(ad)) return true;
+    return !!(e && +e[1] >= 5000000 && +e[2] >= 6500000); // en az ~14 x 18 cm: tam sayfa afiş
+  }
+  // Dönen: {xml, silinen:[açıklama]}
+  function temizle(xml) {
+    var ps = D.paragraflar(xml), tl = tabloAraliklari(xml), silinen = [], out = '', son = 0;
+    ps.forEach(function (p) {
+      if (/<w:sectPr/.test(p.xml)) return;
+      var t = bosluk(D.metin(p.xml)), ic = tl.some(function (r) { return p.start > r[0] && p.end < r[1]; }), yeni = p.xml, not = '';
+      if (t && NOT_RE.test(t)) { not = 'paylaşım/açıklama notu: "' + (t.length > 60 ? t.slice(0, 60) + '…' : t) + '"'; yeni = ic ? D.degistir(p.xml, 0, D.metin(p.xml).length, '') : ''; }
+      else {
+        var ham = D.metin(p.xml), re = /[A-Za-zÇĞİÖŞÜçğıöşü]+/g, m, kes = [];
+        while ((m = re.exec(ham))) if (karalamaMi(m[0])) kes.push([m.index, m.index + m[0].length, m[0]]);
+        if (kes.length) {
+          kes.reverse().forEach(function (k) { yeni = D.degistir(yeni, k[0], k[1], ''); });
+          not = 'anlamsız karakter: ' + kes.map(function (k) { return k[2]; }).reverse().join(', ');
+          if (!ic && !bosluk(D.metin(yeni)) && !/<w:drawing|<w:pict/.test(yeni)) yeni = '';
+        }
+        if (/<w:drawing[\s>]/.test(yeni)) {
+          var n0 = 0; yeni = yeni.replace(/<w:r(?:\s[^>]*)?>(?:(?!<\/w:r>)[\s\S])*?<w:drawing[\s>][\s\S]*?<\/w:drawing>[\s\S]*?<\/w:r>/g, function (r) { if (!reklamResmi(r)) return r; n0++; return ''; });
+          if (n0) { not = (not ? not + '; ' : '') + n0 + ' tam sayfa afiş/reklam görseli'; if (!ic && !bosluk(D.metin(yeni)) && !/<w:drawing|<w:pict/.test(yeni)) yeni = ''; }
+        }
+      }
+      if (!not) return;
+      silinen.push(not); out += xml.slice(son, p.start) + yeni; son = p.end;
+    });
+    return { xml: out + xml.slice(son), silinen: silinen };
+  }
+  // Boş alt çizgi / nokta / tire doldurma yerleri: önündeki etikete göre işaret (etiket tanınmazsa dokunulmaz)
+  var BOS_ETIKET = [[/zümre\s+başkan/i, 'ZUMRE_BASKANI'], [/müdür\s+yard/i, 'MUDUR_YRD'], [/okul\s+müdür/i, 'MUDUR'], [/(eğitim|öğretim)[\s-]*(öğretim\s+)?yıl/i, 'YIL'], [/okul(un)?\s*(adı)?\s*:?\s*$/i, 'OKUL'],
+    [/(toplantı\s+)?tarih(i)?\s*:?\s*$/i, 'TOPLANTI_TARIHI'], [/saat(i)?\s*:?\s*$/i, 'SAAT'], [/(toplantı\s+)?yer(i)?\s*:?\s*$/i, 'TOPLANTI_YERI']];
+  function bosYerler(t, aile) {
+    if (aile !== 'zumre') return [];
+    var out = [], re = /_{4,}|\.{6,}|…{2,}|-{4,}/g, m;
+    while ((m = re.exec(t))) {
+      var on = t.slice(Math.max(0, m.index - 40), m.index), k = null;
+      BOS_ETIKET.some(function (e) { if (e[0].test(on)) { k = e[1]; return true; } return false; });
+      if (k) out.push([m.index, m.index + m[0].length, k, 2]);
+    }
+    return out;
+  }
+  // Sınav tarihleri tablosu: başlığında SINAV geçen tablodaki tarihler -> {{SINAV_<dönem>_<n>}}
+  var TARIH_RE = /\b(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(20\d\d)\b|\.{2,}\s*\/\s*\.{2,}\s*\/\s*20\d\d/g;
+  function sinavTablosu(xml, donem) {
+    var say = 0, out = '', son = 0;
+    tabloAraliklari(xml).forEach(function (r) {
+      var tx = xml.slice(r[0], r[1]), duz = D.paragraflar(tx).map(function (p) { return D.metin(p.xml); }).join(' ');
+      if (!/SINAV|YAZILI/i.test(duz)) return;
+      var d = donem || 1, rows = tx.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g) || [], yeniT = tx;
+      rows.forEach(function (row) {
+        var rd = D.paragraflar(row).map(function (p) { return D.metin(p.xml); }).join(' '), dm = /([12])\s*\.\s*DÖNEM/i.exec(rd); if (dm) d = +dm[1];
+        var n = 0, yr = row.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, function (p) {
+          var t = D.metin(p), ms = [], m; TARIH_RE.lastIndex = 0; while ((m = TARIH_RE.exec(t))) ms.push([m.index, m.index + m[0].length]);
+          if (!ms.length) return p;
+          var num = /([123])\s*\.\s*(SINAV|YAZILI)/i.exec(t);
+          var y = p; ms.slice().reverse().forEach(function (x, i) { var k = num && ms.length === 1 ? +num[1] : n + ms.length - i; y = D.degistir(y, x[0], x[1], '{{SINAV_' + d + '_' + Math.min(k, 3) + '}}'); say++; });
+          n += ms.length; return y;
+        });
+        if (yr !== row) yeniT = yeniT.replace(row, yr);
+      });
+      if (yeniT !== tx) { out += xml.slice(son, r[0]) + yeniT; son = r[1]; }
+    });
+    return { xml: out + xml.slice(son), adet: say };
+  }
+  var API = { isaretle: isaretle, rolleriBul: rolleriBul, adMi: adMi, rol: rol, bransBul: bransBul, temizle: temizle, karalamaMi: karalamaMi, sinavTablosu: sinavTablosu, bosYerler: bosYerler };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { donustur: API });
 })(typeof window !== 'undefined' ? window : globalThis);

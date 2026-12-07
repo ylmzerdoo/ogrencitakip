@@ -55,7 +55,8 @@
       /Kulübün\s+adı\s*:?\s*([^\n]{3,60}?)\s+Kulübü(?:dür|’dür|'dür)?\b/i,
       /KULÜBÜN\s+ADI\s*:\s*([^\n]{3,60}?)\s+KULÜBÜ/,
       /([^\n]{3,60}?)\s+(?:Kulübü|KULÜBÜ)\s+(?:İç\s+Tüz|İÇ\s+TÜZ|Yönetmeli|YÖNETMELİ|Yıllık|YILLIK|Çalışma|ÇALIŞMA|Dönem|DÖNEM|Yıl\s+Sonu|YIL\s+SONU|Aylık|AYLIK|Sene\s+Başı|SENE\s+BAŞI)/,
-      /^([^\n]{3,60}?)\s+(?:Kulübü|KULÜBÜ)\s*$/m];
+      /^([^\n]{3,60}?)\s+(?:Kulübü|KULÜBÜ)\s*$/m,
+      /^([^\n]{3,60}?)\s+(?:Kulübünün|KULÜBÜNÜN)\s+(?:Çalışma|ÇALIŞMA|İş|İŞ)/m]; // FAZ 21
     for (var i = 0; i < desen.length; i++) if ((m = desen[i].exec(metin))) { var a = adTemizle(m[1]); if (a) return a; }
     return '';
   }
@@ -68,6 +69,19 @@
       var l = satirlar[i]; if (ALAN_DUR.test(l)) break;
       if (/:\s*$/.test(l) || /şunlardır|şu alanlarda|kapsamında yürüt/i.test(l)) continue;
       var c = sade(l); if (c.length >= 15 && out.indexOf(c) < 0) out.push(c);
+    }
+    return out;
+  }
+  // FAZ 21: "... Kulübünün İş Birliği Yapacağı Diğer Eğitici Kulüpler" altındaki kulüp adları
+  var IB_BAS = /İŞ\s*BİRLİĞİ\s+YAPACAĞI|İŞBİRLİĞİ\s+YAPACAĞI/, IB_DUR = /tutacağı|defter ve dosya|sorumlu olduğu|çalışma alan|yürürlük|^madde\b|bölüm(?![a-zçğıöşü])|görevli öğrenci|toplum hizmeti|danışman/i;
+  function isbirligiBul(satirlar) {
+    var bas = -1; satirlar.forEach(function (l, i) { if (bas < 0 && IB_BAS.test(UP(l)) && l.length < 160) bas = i; });
+    if (bas < 0) return [];
+    var out = [];
+    for (var i = bas + 1; i < satirlar.length && out.length < 15; i++) {
+      var l = satirlar[i]; if (IB_DUR.test(l) || IB_BAS.test(UP(l))) break;
+      if (/:\s*$/.test(l)) continue;
+      String(l).split(/\s*[,;]\s*|\s+(?=\d{1,2}\s*[.)]\s)/).forEach(function (p) { var c = sade(p).replace(/[.]+$/, ''); if (c.length >= 3 && c.length <= 80 && out.indexOf(c) < 0) out.push(c); });
     }
     return out;
   }
@@ -99,7 +113,7 @@
   // xml: dış dosyanın word/document.xml'i. Dönen: {ad, alanlar:[...], plan:{EYLÜL:[...]}}
   function coz(xml) {
     var satirlar = paragrafYazilari(xml);
-    return { ad: adBul(satirlar), alanlar: alanBul(satirlar), plan: planBul(xml) };
+    return { ad: adBul(satirlar), alanlar: alanBul(satirlar), plan: planBul(xml), isbirligi: isbirligiBul(satirlar) };
   }
 
   /* ---------- plan maddesini geçmiş zamana çevirme (rapor) ---------- */
@@ -242,6 +256,10 @@
       var a = paragrafBlok(out, /ÇALIŞMA ALANI/i, ALAN_DUR, kulup.alanlar);
       out = a.xml; if (a.adet) rapor.push({ tur: 'kulupAlan', satir: a.adet });
     }
+    if ((kulup.isbirligi || []).length) { // FAZ 21
+      var ib = paragrafBlok(out, /İŞ\s*BİRLİĞİ\s+YAPACAĞI|İş\s*[Bb]irliği\s+[Yy]apacağı/, IB_DUR, kulup.isbirligi);
+      out = ib.xml; if (ib.adet) rapor.push({ tur: 'kulupIsbirligi', satir: ib.adet });
+    }
     if (!var_ && /\bAYLAR\b|FAALİYET TARİHİ/.test(UP(tl.map(function (t) { return duz(t.xml); }).join(' '))) && !/bilim/i.test(kulup.ad || ''))
       uyari.push('Bu kulübün çalışma planı sistemde yok: etkinlik tabloları taslaktaki (Bilim, Fen ve Teknoloji) yazılarla kaldı. Yönetici kulübe plan dosyası yükleyebilir.');
     return { xml: out, rapor: rapor, uyari: uyari };
@@ -299,6 +317,6 @@
     return { xml: xml, adet: isler.length, eksik: eksik };
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  var API = { sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR };
+  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { kulup: API });
 })(typeof window !== 'undefined' ? window : globalThis);

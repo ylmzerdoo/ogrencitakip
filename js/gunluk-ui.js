@@ -82,7 +82,7 @@
       } catch (e) { so.innerHTML = '<div class="bad">' + esc(e.message) + '</div>'; }
     };
     if (yonetici) {
-      $('gListe').onclick = async function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-sil'); if (k && confirm('Silinsin mi?')) { await depo.sil(k); yenile(); } };
+      $('gListe').onclick = async function (e) { var ts = e.target.closest && e.target.closest('[data-sil]'), k = ts && ts.getAttribute('data-sil'); if (k && confirm('Silinsin mi?')) { await depo.sil(k); yenile(); } };
       $('gCer').onchange = async function () {
         var f = this.files[0]; if (!f) return; var d = $('gYukDurum'); d.innerHTML = 'Okunuyor...';
         try { var buf = await f.arrayBuffer(), sh = await F.xlsx.oku(buf), rapor = [], say = 0;

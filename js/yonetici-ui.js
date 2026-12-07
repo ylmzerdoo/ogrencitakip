@@ -217,7 +217,7 @@
         '<h2>Yüklü programlar</h2><div id="bP" class="mut">Okunuyor...</div></div>';
     if (bol === 'zumre') h = '<div class="panel"><h2 style="margin-top:0">Zümre şablonları</h2><div id="bZ" class="mut">Okunuyor...</div>' +
         '<div class="grid2"><label>Toplantı<select id="bZT"><option value="1b">1. Dönem Başı</option><option value="2b">2. Dönem Başı</option><option value="ys">Yıl Sonu</option></select></label><label>Word taslağı (.docx)<input id="bZF" type="file" accept=".docx"></label></div>' +
-        '<label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-weight:400;margin-top:8px"><input type="checkbox" id="bZO" style="width:auto;margin:0" checked> Başka okulun / branşın dosyası: okul, yıl, tarih, saat, branş ve imzadaki adları (zümre başkanı, üyeler, müdür, müdür yrd.) otomatik işaretle</label>' +
+        '<label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-weight:400;margin-top:8px"><input type="checkbox" id="bZO" style="width:auto;margin:0" checked> Başka okulun / branşın dosyası: paylaşım notlarını, karalamaları ve afiş görsellerini temizle; okul, yıl, tarih, saat, boş çizgiler, sınav tarihleri, branş ve imzadaki adları (zümre başkanı, üyeler, müdür, müdür yrd.) otomatik işaretle; kaydetmeden önce önizleme göster</label>' +
         '<div class="btns"><button class="btn o" id="bZY">Zümre şablonunu yükle</button></div><div id="bZD"></div></div>';
     if (bol === 'yillik') h = '<div class="panel"><h2 style="margin-top:0">Yıllık plan (çerçeveden)</h2>' +
         '<p class="mut">Yıllık plan ayrı şablon istemez: çerçevenin o sınıfa ait sayfası olduğu gibi alınır, başlığa okul ve yıl yazılır, altına öğretmen ve "UYGUNDUR" müdür imzası eklenir. Öğretmenler de sınıf sayfasındaki "Yıllık plan" kartından kendi adlarıyla indirir.</p>' +
@@ -337,7 +337,7 @@
     $('bPS').onchange = function () { uniteDoldur(); };
     $('bPYL').onclick = function (e) { if (e.target.id === 'bPY') return; if (!secili()) { e.preventDefault(); $('bPD').innerHTML = '<p class="bad">Önce Sınıf ve Ünite / Tema seçin.</p>'; } };
     $('bP').onclick = async function (e) {
-      var t = e.target, i;
+      var t = (e.target.closest && e.target.closest('button,a,[role="button"],[data-action]')) || e.target, i;
       if ((i = t.getAttribute('data-psil')) != null) { var x = KAYIT[+i]; if (!x || !confirm(x.sinif + '. sınıf ' + (x.baslik || x.no) + ' programı silinsin mi?')) return; t.disabled = true; try { await F.depo.sil(x.k); } catch (er) { alert(er.message); } return ozet(); }
       if ((i = t.getAttribute('data-pdeg')) != null) { var y = KAYIT[+i]; if (!y) return; $('bPS').value = y.kayitId + '|' + y.sinif; await uniteDoldur(y.no); $('bPD').innerHTML = '<p class="mut">' + esc(y.sinif + '. sınıf ' + (y.baslik || y.no)) + ' seçildi; yeni PDF\'i yükleyin (eskisinin yerine geçer).</p>'; $('bPY').click(); }
     };
@@ -358,7 +358,7 @@
           return '<tr><td style="text-align:left"><b>' + esc(s.ad) + '</b><br><small class="mut">' + etiket(s) + '</small></td><td style="white-space:nowrap"><button class="btn x" data-ad="' + esc(s.id) + '">Adı</button> <button class="btn r" data-sil="' + esc(s.id) + '">Sil</button></td></tr>';
         }).join('') + '</tbody></table>' : '<span class="mut">Bu branşa yüklenmiş şablon yok.</span>';
         el.onclick = async function (e) {
-          var t = e.target, sid;
+          var t = (e.target.closest && e.target.closest('button,a,[role="button"],[data-action]')) || e.target, sid;
           try {
             if ((sid = t.getAttribute('data-sil'))) { if (!confirm('Bu şablon silinsin mi? Branşın bütün öğretmenlerinden kalkar.')) return; await F.sablonlar.sil(sid); return listele(); }
             if ((sid = t.getAttribute('data-ad'))) { var s = L.filter(function (x) { return x.id === sid; })[0], yeni = prompt('Şablonun adı', s.ad); if (!yeni) return; await F.sablonlar.guncelle(sid, { ad: yeni.trim() }); return listele(); }
@@ -370,7 +370,9 @@
     $(y.btn).onclick = async function () {
       var f = ($(y.dosya).files || [])[0], d = $(y.durum), bt = this; if (!f) { d.innerHTML = '<p class="bad">Word dosyası seç.</p>'; return; }
       bt.disabled = true; d.textContent = 'Yükleniyor...';
-      d.innerHTML = await F.evrakUI.sablonYukle(f, Object.assign({ aile: aile, brans: b.ad, sinif: '' }, y.meta()));
+      var mt = Object.assign({ aile: aile, brans: b.ad, sinif: '' }, y.meta());
+      if (aile === 'zumre' && mt.donustur) await F.evrakUI.sablonYukleOnizle(f, mt, d, function () { listele(); }); // FAZ 21: önce önizleme, Kaydet ile kayıt
+      else d.innerHTML = await F.evrakUI.sablonYukle(f, mt);
       bt.disabled = false; $(y.dosya).value = ''; listele();
     };
   }

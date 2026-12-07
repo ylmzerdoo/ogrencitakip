@@ -648,7 +648,7 @@
   }
   function pdfAraclari() { return Promise.all([betik(CDN_DP, function () { return root.docx && root.docx.renderAsync; }), betik(CDN_H2C, function () { return root.html2canvas; })]); }
   async function docxTemizle(bytes) {
-    var T = F.evrakDocx && F.evrakDocx.sayfaSonuTemizle, Z = root.JSZip; if (!T || !Z) return bytes;
+    var T = F.evrakDocx && (F.evrakDocx.pdfKirilma || F.evrakDocx.sayfaSonuTemizle), Z = root.JSZip; // FAZ 21: sayfa başında → sayfa sonu, art arda olanlar teke if (!T || !Z) return bytes;
     try { var z = await Z.loadAsync(bytes), f = z.file('word/document.xml'); if (!f) return bytes; var x = await f.async('string'), y = T(x); if (y === x) return bytes; z.file('word/document.xml', y); return await z.generateAsync({ type: 'uint8array' }); } catch (e) { return bytes; }
   }
   function sayfaBos(sec) { var b = sec.querySelector('article') || sec; return !b.textContent.replace(/[\s​ ]/g, '') && !b.querySelector('img, svg, canvas, table'); }
@@ -660,7 +660,43 @@
       if (e.closest('tr') && e.tagName !== 'TR') return; // hücre içindeki paragraf satırı bölmesin
       var b = e.getBoundingClientRect(); if (b.height > 0) out.push(Math.round(b.bottom - r0));
     });
-    return out.sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return !i || v !== a[i - 1]; });
+    var B = imzaBloklari(sec, r0); // FAZ 21: imza bloğunun içinden kesilmez ("UYGUNDUR" bir sayfada, "Okul Müdürü" ötekinde kalmasın)
+    return out.sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return (!i || v !== a[i - 1]) && !B.some(function (r) { return v > r[0] + 1 && v < r[1] - 1; }); });
+  }
+  // FAZ 21: birlikte kalacak aralıklar [üst, alt] (bölüm üstüne göre px): UYGUNDUR → müdür adı/unvanı; imza unvanı + üstündeki ad/tarih satırları; küçük imza tabloları
+  var IMZA_UNVAN = /(müdürü|müdür\s*yardımcısı|müdür\s*yrd\.?|danışman\s+öğretmen|rehber\s+öğretmen|zümre\s+başkanı|sınıf\s+öğretmeni|öğretmeni|başkanı|üyesi|sekreter|sayman|veli)\s*$/i;
+  function imzaBloklari(sec, r0) {
+    var els = Array.prototype.filter.call(sec.querySelectorAll('article p, article table'), function (e) { return e.tagName === 'TABLE' ? !e.parentElement.closest('table') : !e.closest('table'); });
+    var kutu = function (e) { var b = e.getBoundingClientRect(); return [Math.round(b.top - r0), Math.round(b.bottom - r0)]; };
+    var yazi = function (e) { return (e.textContent || '').replace(/[\s\u200b\u00a0]+/g, ' ').trim(); };
+    var H = sec.offsetWidth > 1000 ? 794 : 1123, out = [];
+    els.forEach(function (e, i) {
+      var t = yazi(e);
+      if (e.tagName === 'TABLE') {
+        var k = kutu(e); if (k[1] - k[0] < H * 0.35 && t.length < 600 && /müdür|öğretmen|başkan|danışman|imza|uygundur/i.test(t)) out.push(k);
+        return;
+      }
+      if (!t || t.length > 90) return;
+      var bas = -1, son = -1;
+      if (/UYGUNDUR|ONAYLANMIŞTIR|^OLUR$/i.test(t)) { // aşağıya doğru müdür satırına kadar
+        bas = i; son = i; for (var j = i + 1, n = 0; j < els.length && n < 6; j++) { var tj = yazi(els[j]); if (!tj) continue; n++; if (els[j].tagName === 'TABLE' || tj.length > 90) break; son = j; if (/müdür/i.test(tj)) break; }
+        for (var u = i - 1; u >= 0; u--) { var tu = yazi(els[u]); if (!tu) continue; if (els[u].tagName !== 'TABLE' && tu.length < 40 && /\d{2,4}\s*$|\.{2,}\s*\/|\/\s*20\d\d/.test(tu)) bas = u; break; } // üstündeki tarih satırı
+      } else if (IMZA_UNVAN.test(t)) { // unvan + üstündeki en çok 2 kısa satır (ad, tarih/imza)
+        son = i; bas = i; for (var u2 = i - 1, n2 = 0; u2 >= 0 && n2 < 2; u2--) { var tu2 = yazi(els[u2]); if (!tu2) continue; if (els[u2].tagName === 'TABLE' || tu2.length > 60) break; bas = u2; n2++; }
+      }
+      if (bas < 0 || son < 0) return;
+      var a = kutu(els[bas])[0], b = kutu(els[son])[1]; if (b - a > 0 && b - a < H * 0.4) out.push([a, b]);
+    });
+    return out;
+  }
+  // FAZ 21: çizilen sayfada içerik var mı (alt bilgi şeridi hariç); bembeyaz sayfa PDF'e eklenmez
+  function tuvalBos(c, altPay) {
+    try {
+      // tam çözünürlükte (küçültünce tek harflik sayfa beyaz görünür), 2 pikselde bir
+      var ch = Math.max(1, c.height - Math.round(c.height * (altPay || 0))), d = c.getContext('2d').getImageData(0, 0, c.width, ch).data, W4 = c.width * 4;
+      for (var y = 0; y < ch; y += 2) for (var i = y * W4; i < (y + 1) * W4; i += 8) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) return false;
+      return true;
+    } catch (e) { return false; }
   }
   // html2canvas her çağrıda belgeyi kopyalar: hedef sayfa dışındaki her şey (site, diğer Word sayfaları) kopyaya alınmaz → hızlı
   // bölümdeki son görünür içeriğin altı (sondaki boş paragraflar ayrı boş sayfa açmasın)
@@ -729,7 +765,7 @@
         var sayfaPt = { ptW: W * 0.75, ptH: H0 * 0.75 };
         if (top <= H + 2) { // tek sayfa: tam sayfa boyunda çiz
           sec.style.height = H + 'px'; sec.style.overflow = 'hidden';
-          var c = await cizH2c(sec, olcek / f, Wc, H); tum.push(Object.assign({ jpeg: jpeg(c), pxW: c.width, pxH: c.height }, sayfaPt)); continue;
+          var c = await cizH2c(sec, olcek / f, Wc, H); if (tuvalBos(c, pb / H)) continue; tum.push(Object.assign({ jpeg: jpeg(c), pxW: c.width, pxH: c.height }, sayfaPt)); continue;
         }
         if (top <= H * 1.15) { // az taşan sayfa (Word'ün sıkı satır aralığı tek sayfaya sığdırır): eski sitedeki gibi küçültülerek tek sayfa
           sec.style.height = top + 'px'; sec.style.overflow = 'hidden'; if (alt) alt.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px';
@@ -751,7 +787,7 @@
           kes.appendChild(kop); sayfa.appendChild(kes);
           if (alt) { var af = alt.cloneNode(true); af.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px'; sayfa.appendChild(af); }
           ic.appendChild(sayfa);
-          try { var c2 = await cizH2c(sayfa, olcek / f, Wc, H); tum.push(Object.assign({ jpeg: jpeg(c2), pxW: c2.width, pxH: c2.height }, sayfaPt)); } finally { sayfa.remove(); }
+          try { var c2 = await cizH2c(sayfa, olcek / f, Wc, H); if (!tuvalBos(c2, pb / H)) tum.push(Object.assign({ jpeg: jpeg(c2), pxW: c2.width, pxH: c2.height }, sayfaPt)); } finally { sayfa.remove(); }
           bas = e; k++;
         }
       }    } catch (e) {
@@ -794,13 +830,24 @@
     blobIndir(bytes, n, mime || (docxMi ? DOCX : ''));
     return { bytes: bytes, ad: n };
   }
+  // FAZ 21: bir kare çizimini bekler (düğmenin 'Hazırlanıyor' durumu ekrana çıksın, sonra ağır iş)
+  function ciz() { return new Promise(function (r) { (window.requestAnimationFrame || setTimeout)(function () { setTimeout(r, 0); }); }); }
+  F.ciz = ciz;
   var WORD_RE = /word\s*(i|İ)ndir/i;
   function ikizle(kok) {
     Array.prototype.forEach.call((kok || document).querySelectorAll('button:not([data-ikiz]):not([data-indir])'), function (b) {
       if (!WORD_RE.test(b.textContent)) return;
       b.setAttribute('data-ikiz', '1'); b.textContent = 'Word İndir';
       var p = document.createElement('button'); p.type = 'button'; p.className = 'btn g'; p.textContent = 'PDF İndir'; p.setAttribute('data-ikiz', 'pdf');
-      p.onclick = function () { if (b.disabled) return; pdfIstek = Date.now(); ikizCagri = true; try { b.click(); } finally { ikizCagri = false; } };
+      p.onclick = function () {
+        if (b.disabled || p.disabled) return; pdfIstek = Date.now(); ikizCagri = true;
+        // FAZ 21: PDF düğmesi de Word düğmesi işi bitene kadar 'Hazırlanıyor...' ve kapalı
+        var y = p.textContent, bitti = function () { p.disabled = false; p.textContent = y; p.classList.remove('yukleniyor'); };
+        p.disabled = true; p.textContent = 'Hazırlanıyor...'; p.classList.add('yukleniyor');
+        try { b.click(); } finally { ikizCagri = false; }
+        if (!b.disabled) { setTimeout(function () { if (!b.disabled) bitti(); else izle(); }, 60); } else izle();
+        function izle() { var o = new MutationObserver(function () { if (!b.disabled) { o.disconnect(); bitti(); } }); o.observe(b, { attributes: true, attributeFilter: ['disabled'] }); }
+      };
       b.addEventListener('click', function () { if (!ikizCagri) pdfIstek = 0; }, true);
       b.parentNode.insertBefore(p, b);
     });
@@ -810,6 +857,7 @@
     var b = e.target.closest && e.target.closest('[data-indir]'); if (!b) return;
     e.preventDefault();
     var tur = b.getAttribute('data-indir'), el = alanBul(b), y = b.textContent; b.disabled = true; b.textContent = 'Hazırlanıyor...';
+    await ciz(); // FAZ 21: düğme durumu çizilmeden ağır iş başlamasın
     try {
       var r = tur === 'word' ? await alanWord(el, { ad: b.getAttribute('data-ad') || null }) : await alanPdf(el, { ad: b.getAttribute('data-ad') || null });
       if (b.getAttribute('data-kaydet') && F.indir.kaydet) F.indir.kaydet(r, tur, el, b);

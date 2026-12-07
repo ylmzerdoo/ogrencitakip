@@ -59,7 +59,7 @@
     d.adlar.forEach(function (n) { d.xml[n] = I.doldurIsaretli(d.xml[n], dm).xml; });
     var kalan = []; d.adlar.forEach(function (n) { (D.paragraflar(d.xml[n]).map(function (p) { return D.metin(p.xml); }).join(' ').match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).forEach(function (k) { if (kalan.indexOf(k) < 0) kalan.push(k); }); });
     if (kalan.length) return { hata: 'Doldurulamayan yerler kaldı: ' + kalan.join(', '), eksik: [] };
-    d.xml['word/document.xml'] = sayfaSonuTemizle(d.xml['word/document.xml']); // FAZ 19: boş bölümlerin bıraktığı art arda sayfa sonları
+    d.xml['word/document.xml'] = imzaBirlikte(sayfaSonuTemizle(d.xml['word/document.xml'])); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
   }
   /* FAZ 19: gövdenin üst düzey öğelerinde art arda zorunlu sayfa sonu ve aralarındaki boş paragraf yığınları boş sayfa bırakır.
@@ -82,17 +82,67 @@
     var L = ustOgeler(xml.slice(b0 + 8, b1)), sil = {}, kesme = -1, bos = [];
     function icerikli(s) { return /<w:t(?:\s[^>]*)?>[^<]*\S/.test(s) || /<(w:drawing|w:pict|w:object|mc:AlternateContent|w:fldSimple|m:oMath)\b/.test(s); }
     function kesmeMi(s) { return /<w:br\b[^>]*w:type="page"/.test(s) || /<w:pageBreakBefore(?![^>]*w:val="(?:0|false)")[^>]*\/>/.test(s); }
+    var PBB = /<w:pageBreakBefore(?![^>]*w:val="(?:0|false)")[^>]*\/>/;
+    // FAZ 21: yazıdan sonra paragrafın sonunda sayfa sonu var mı (sonrasında yazı yok)
+    function sonuKirik(s) { var k = s.lastIndexOf('w:type="page"'); if (k < 0) return false; var re = /<w:t(?:\s[^>]*)?>[^<]*\S[^<]*<\/w:t>/g, m, y = -1; while ((m = re.exec(s))) y = m.index; return k > y; }
+    var bekleyen = null; // içerikten sonra henüz kullanılmamış sayfa sonu: 'kesme' (boş paragraf), 'ic' (yazının sonundaki kırılma), 'bolum' (yeni sayfa bölümü)
     for (var i = 0; i < L.length; i++) {
       var s = L[i]; if (!/^<w:(p|tbl|sdt)\b/.test(s)) continue;
-      var p = /^<w:p\b/.test(s), bolum = p && /<w:sectPr\b/.test(s), dolu = !p || icerikli(s);
-      if (dolu) { kesme = -1; bos = []; continue; }
-      if (bolum) { var surekli = /<w:type w:val="continuous"\/>/.test(s); if (kesme >= 0 && !surekli) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); } kesme = -1; bos = []; continue; }
-      if (kesmeMi(s)) { if (kesme >= 0) { sil[i] = 1; bos.forEach(function (k) { sil[k] = 1; }); bos = []; } else { kesme = i; bos = []; } continue; }
+      var p = /^<w:p\b/.test(s), bolum = p && /<w:sectPr\b/.test(s), dolu = !p || icerikli(s), surekli = bolum && /<w:type w:val="continuous"\/>/.test(s);
+      if (dolu) {
+        // FAZ 21: bekleyen sayfa sonundan sonra "sayfa başında" (pageBreakBefore) başlayan bölüm başlığı → iki kırılma = boş sayfa
+        if (p && bekleyen && PBB.test(s)) {
+          if (bekleyen === 'kesme' && kesme >= 0) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); }
+          else { L[i] = s = s.replace(PBB, ''); }
+        }
+        kesme = -1; bos = []; bekleyen = bolum && !surekli ? 'bolum' : (p && sonuKirik(s) ? 'ic' : null); continue;
+      }
+      if (bolum) { if (kesme >= 0 && !surekli) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); } kesme = -1; bos = []; if (!surekli) bekleyen = 'bolum'; continue; }
+      if (kesmeMi(s)) {
+        if (kesme >= 0) { sil[i] = 1; bos.forEach(function (k) { sil[k] = 1; }); bos = []; }
+        else if (bekleyen === 'ic' || bekleyen === 'bolum') { sil[i] = 1; } // zaten yeni sayfadayız
+        else { kesme = i; bos = []; bekleyen = 'kesme'; }
+        continue;
+      }
       if (kesme >= 0) bos.push(i);
     }
     if (kesme >= 0) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); } // belge sonu: son sayfa boş kalmasın
-    if (!Object.keys(sil).length) return xml;
+    if (!Object.keys(sil).length && L.join('') === xml.slice(b0 + 8, b1)) return xml;
     return xml.slice(0, b0 + 8) + L.filter(function (s, i) { return !sil[i]; }).join('') + xml.slice(b1);
+  }
+  /* FAZ 21: PDF (docx-preview) "sayfa başında" (pageBreakBefore) özelliğini tanımıyor, yalnız <w:br w:type="page"/> ile sayfa açıyor.
+     PDF'e giden kopyada gövdedeki bu paragrafların önüne tek bir sayfa sonu paragrafı konur (belgenin ilk içeriğinden önce konmaz),
+     sonra sayfaSonuTemizle art arda gelenleri teke indirir. Word çıktısına dokunulmaz. */
+  function pdfKirilma(xml) {
+    var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
+    var PBB = /<w:pageBreakBefore(?![^>]*w:val="(?:0|false)")[^>]*\/>/, L = ustOgeler(xml.slice(b0 + 8, b1)), icerik = false, degisti = false;
+    for (var i = 0; i < L.length; i++) {
+      var s = L[i]; if (!/^<w:(p|tbl|sdt)\b/.test(s)) continue;
+      if (/^<w:p\b/.test(s) && PBB.test(s)) { L[i] = s.replace(PBB, ''); if (icerik) L[i] = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + L[i]; degisti = true; }
+      if (!/^<w:p\b/.test(s) || /<w:t(?:\s[^>]*)?>[^<]*\S/.test(s) || /<w:drawing\b|<w:pict\b/.test(s)) icerik = true;
+    }
+    return sayfaSonuTemizle(degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml);
+  }
+  /* FAZ 21: imza blokları Word'de de bölünmesin: "UYGUNDUR"dan müdür satırına kadar ve imza unvanının üstündeki ad/tarih satırları
+     "sonrakiyle birlikte" (keepNext) olur. Yalnız gövdenin üst düzey kısa paragrafları; biçime başka dokunulmaz. */
+  function imzaBirlikte(xml) {
+    var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), P = [], degisti = false;
+    L.forEach(function (s, i) { if (/^<w:p\b/.test(s) && !/<w:sectPr\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:tbl\b/.test(s)) P.push({ i: i, tablo: true }); });
+    var UNVAN = /(müdürü|müdür\s*yardımcısı|müdür\s*yrd\.?|danışman\s+öğretmen|rehber\s+öğretmen|zümre\s+başkanı|sınıf\s+öğretmeni|öğretmeni|başkanı)\s*$/i;
+    function tut(k) { var s = L[k]; if (/<w:keepNext\b/.test(s)) return; degisti = true;
+      if (/<w:pPr>/.test(s) || /<w:pPr\s/.test(s)) L[k] = /<w:pStyle\b[^>]*\/>/.test(s) ? s.replace(/(<w:pStyle\b[^>]*\/>)/, '$1<w:keepNext/>') : s.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
+      else L[k] = s.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>'); }
+    P.forEach(function (x, j) {
+      if (x.tablo || !x.t || x.t.length > 90) return;
+      if (/UYGUNDUR|ONAYLANMIŞTIR/i.test(x.t)) {
+        var u = j - 1; while (u >= 0 && !P[u].tablo && !P[u].t) u--; if (u >= 0 && !P[u].tablo && P[u].t.length < 40 && /\/\s*20\d\d|\.{2,}\s*\//.test(P[u].t)) for (var a = u; a < j; a++) tut(P[a].i);
+        for (var k = j, n = 0; k < P.length - 1 && n < 6; k++) { if (P[k].tablo) break; if (P[k].t) n++; if (k > j && /müdür/i.test(P[k].t)) break; if (P[k + 1].tablo || (P[k + 1].t || '').length > 90) break; tut(P[k].i); }
+      } else if (UNVAN.test(x.t)) {
+        for (var v = j - 1, m = 0; v >= 0 && m < 2; v--) { if (P[v].tablo || P[v].t.length > 60) break; tut(P[v].i); if (P[v].t) m++; }
+      }
+    });
+    return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
   }
   // İçinde verilen işaretlerden biri ({{ANAHTAR}} ya da {{ANAHTAR_...}}) geçen tablo satırlarını siler (iç içe tablo içermeyen satırlar)
   function satirSil(xml, anahtarlar) {
@@ -114,7 +164,11 @@
   // Başka okulun/branşın/kulübün Word'ünü işaretli taslağa çevirir (js/donustur.js). opt: {aile, kulupAd}
   // Dönen: {bytes, sayac, roller:{ad: anahtar}, brans, kulupAd}
   async function donustur(buffer, opt, JSZip) {
-    opt = opt || {}; var d = await ac(buffer, JSZip), doc = d.xml['word/document.xml'];
+    opt = opt || {}; var d = await ac(buffer, JSZip), silinen = [], sinav = 0;
+    // FAZ 21: zümre: paylaşım notları, karalamalar, afiş görselleri silinir; sınav tablosundaki tarihler SINAV_<dönem>_<n> olur
+    if (opt.aile === 'zumre') { var tm = DN.temizle(d.xml['word/document.xml']); d.xml['word/document.xml'] = tm.xml; silinen = tm.silinen;
+      var st = DN.sinavTablosu(d.xml['word/document.xml'], opt.tur === '2b' || opt.tur === 'ys' ? 2 : 1); d.xml['word/document.xml'] = st.xml; sinav = st.adet; }
+    var doc = d.xml['word/document.xml'];
     var metinler = D.paragraflar(doc).map(function (p) { return D.metin(p.xml); });
     var ortak = { aile: opt.aile, roller: DN.rolleriBul(metinler, opt.aile), tarihler: [] };
     if (opt.aile === 'zumre') ortak.brans = DN.bransBul(metinler.join('\n'));
@@ -124,7 +178,8 @@
       var r = DN.isaretle(d.xml[n], ortak); d.xml[n] = r.xml;
       Object.keys(r.sayac).forEach(function (k) { sayac[k] = (sayac[k] || 0) + r.sayac[k]; });
     });
-    return { bytes: Object.keys(sayac).length ? await paketle(d) : null, sayac: sayac, roller: ortak.roller, brans: ortak.brans || '', kulupAd: ortak.kulupAd || '' };
+    if (sinav) sayac.SINAV = sinav;
+    return { bytes: Object.keys(sayac).length || silinen.length ? await paketle(d) : null, sayac: sayac, roller: ortak.roller, brans: ortak.brans || '', kulupAd: ortak.kulupAd || '', silinen: silinen };
   }
   // Dış kulüp dosyasından kulüp bilgisi (ad, çalışma alanları, aylık plan)
   async function kulupCoz(buffer, JSZip) { var d = await ac(buffer, JSZip); return KU.coz(d.xml['word/document.xml']); }
@@ -147,6 +202,6 @@
     z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>');
     return z.generateAsync({ type: 'uint8array' });
   }
-  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle };
+  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle, imzaBirlikte: imzaBirlikte, pdfKirilma: pdfKirilma };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { evrakDocx: API });
 })(typeof window !== 'undefined' ? window : globalThis);

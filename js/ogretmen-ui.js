@@ -23,7 +23,7 @@
   function modal(baslik, icerik) {
     var m = document.createElement('div'); m.className = 'modal no-print';
     m.innerHTML = '<div class="modal-ic"><h2 style="margin-top:0">' + esc(baslik) + '</h2>' + icerik + '<div class="btns"><button class="btn x" data-kapat>Kapat</button></div></div>';
-    m.onclick = function (e) { if (e.target === m || e.target.hasAttribute('data-kapat')) m.remove(); };
+    m.onclick = function (e) { if (e.target === m || (e.target.closest && e.target.closest('[data-kapat]'))) m.remove(); };
     document.body.appendChild(m); return m;
   }
 
@@ -194,7 +194,7 @@
         try { await V.ogrenciGuncelle(s.id, p); } catch (x) { s[k] = once; pm.parentNode.querySelector('b').textContent = once; alert('Kaydedilemedi: ' + x.message); }
         return;
       }
-      if (e.target.hasAttribute('data-sil')) {
+      if (e.target.closest && e.target.closest('[data-sil]')) {
         if (!confirm(s.ad + ' (' + s.no + ') ve tüm notları kalıcı olarak silinsin mi?')) return;
         try { await V.ogrenciSil(s.id); await veri(true); sube(g, b, 'liste'); } catch (x) { alert(x.message); }
       }

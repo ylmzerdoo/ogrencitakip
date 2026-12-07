@@ -217,3 +217,11 @@ body.giris-ekran main{position:relative;z-index:1}
 td .btn.r, td button[data-sil], td button[data-psil], td button[data-us] { margin: 4px 0 4px 8px; }
 td > .btn:first-child, td > button:first-child { margin-left: 0; }
 .tile.sb .sil { font-size: 13px; }
+/* FAZ 21: ikon/yazıya tıklama düğmeye düşsün; anında görsel tepki (transform yok: düğme kayarsa bırakma dışarıda kalır, tıklama kaybolur) */
+button *, .btn *, [role="button"] *, [data-action] * { pointer-events: none; }
+button, .btn, [role="button"], [data-action] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; -webkit-user-select: none; user-select: none; }
+button:active:not(:disabled), .btn:active, .btn.basili, button.basili:not(:disabled) { filter: brightness(.88); box-shadow: inset 0 2px 4px rgba(0,0,0,.18); transition: none; }
+button:disabled, .btn[disabled] { cursor: not-allowed; }
+button.yukleniyor, .btn.yukleniyor { cursor: progress; opacity: .85; }
+button.yukleniyor::before, .btn.yukleniyor::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fen-don .7s linear infinite; }
+@keyframes fen-don { to { transform: rotate(360deg); } }

@@ -172,7 +172,7 @@
         if (t.hasAttribute('data-o')) q.options[+t.getAttribute('data-o')].text = t.value; else q[t.getAttribute('data-f')] = t.value;
       };
       m.querySelector('#kList').onclick = async function (e) {
-        var t = e.target, i;
+        var t = (e.target.closest && e.target.closest('button,a,[role="button"],[data-action]')) || e.target, i;
         if ((i = t.getAttribute('data-sil')) != null) { sorular.splice(+i, 1); aktif = Math.min(aktif, sorular.length - 1); liste(); ciz(); return; }
         if ((i = t.getAttribute('data-sekilsil')) != null) { var q = sorular[+i]; q._sekil = null; q._tam = false; await gorselYap(q); liste(); ciz(); return; }
         if ((i = t.getAttribute('data-sec')) != null) { aktif = +i; if (sorular[aktif].page !== sayfa) await git(sorular[aktif].page); liste(); ciz(); }
