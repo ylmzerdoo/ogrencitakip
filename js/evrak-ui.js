@@ -90,7 +90,7 @@
       '<a class="tile buyuk k2" href="#/notlar">Ders İçi Katılım ve Proje Ölçekleri<small>E-okul notlarını yapıştır, ölçekleri indir</small></a>' : '';
     return yil + ek + A.map(function (a) {
       return '<a class="tile buyuk ' + KRENK[a.id] + '" href="#/evrak/' + a.id + '">' + esc(a.ad) + '<small>' + esc(KACIK[a.id] || a.aciklama) + '</small></a>';
-    }).join('');
+    }).join('') + '<a class="tile buyuk k4" href="#/evrak/eba">EBA Sınav Raporu</a>'; // FAZ 19: tek EBA kartı (İdari İşlemler ve Öğretmen Dosyası'ndan kalktı)
   }
   // "Oluşturulan Belgelerim" paneli (Öğretmen Dosyası'ndaki kayıtlardan bu karta ait olanlar)
   function belgelerimHtml() { return '<div class="panel"><h2 style="margin-top:0">Oluşturulan Belgelerim</h2><div id="evBel" class="mut">Yükleniyor...</div></div>'; }
@@ -725,7 +725,7 @@
         var id = cerId(sv), buf = await cerceveBuf(id), dAd = dersAdi(id);
         var r = await F.yillikExcel.uret(buf, { JSZip: root.JSZip, sinif: sv, okul: B.okul || S.bilgi.okul || '', yil: B.yil || S.bilgi.yil || '', ders: dAd, ogretmen: B.ogretmen || S.bilgi.ogretmen || '', mudur: B.mudur || S.bilgi.mudur || '', tarih: $('plT').value });
         var gor = sv + '. Sınıf ' + dAd + ' Yıllık Plan.xlsx', ad = F.dosyaAdiUzanti(gor), mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', a = document.createElement('a');
-        if (tur === 'excel') { a.href = URL.createObjectURL(new Blob([r.bytes], { type: mime })); a.download = ad; document.body.appendChild(a); a.click(); a.remove(); }
+        if (tur === 'excel') { if (F.indir && F.indir.blob) F.indir.blob(r.bytes, ad, mime); else { a.href = URL.createObjectURL(new Blob([r.bytes], { type: mime })); a.download = ad; document.body.appendChild(a); a.click(); a.remove(); } } // FAZ 19: kayıttan sonra iner
         else ad = (await F.indir.excelCevir(r.bytes, tur, gor)).ad;
         var uy = F.belgeler ? await F.belgeler.uretilen({ aile: 'yillik', ad: gor.replace(/\.xlsx$/, ''), sablonAd: 'yıllık plan', sinif: sv, ders: dAd, mime: mime, dosyaAdi: F.dosyaAdiUzanti(gor) }, r.bytes) : 'Öğretmen Dosyası açık değil.';
         d.innerHTML = '<p class="ok">' + esc(ad) + ' indirildi (çerçeve sayfası: ' + esc(r.sayfa) + ').' + (uy ? '' : ' Öğretmen Dosyası &gt; İdari evrak\'a ve "Oluşturulan Belgelerim" listesine kaydedildi.') + '</p>' + (uy ? '<p class="bad">' + esc(uy) + '</p>' : '');

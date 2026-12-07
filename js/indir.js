@@ -23,9 +23,19 @@
     a = F.okunurAd ? F.okunurAd(a) : a.replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
     return (a || 'belge') + uz;
   }
-  function blobIndir(bytes, ad, mime) {
+  function tikla(bytes, ad, mime) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' })); a.download = ad;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  }
+  // FAZ 19: önce bulut kaydı (Öğretmen Dosyası), sonra indirme: mobilde indirme ekranı açılınca sekme arka plana düşüp yarım kalan
+  // yükleme "Buluta kaydedilmedi" veriyordu. Aynı akışta hemen ardından başlatılan kayıt sıraya girer, indirme onu bekler (en çok 60 sn).
+  function blobIndir(bytes, ad, mime) {
+    return new Promise(function (bitti) {
+      setTimeout(async function () {
+        try { if (F.belgeler && F.belgeler.bosta) await Promise.race([F.belgeler.bosta(), new Promise(function (r) { setTimeout(r, 60000); })]); } catch (e) {}
+        tikla(bytes, ad, mime); bitti();
+      }, 0);
+    });
   }
 
   /* ================= PDF dosyası (JPEG sayfalar) ================= */
@@ -621,7 +631,138 @@
     return { bolumler: birlesik, html: birlesik.map(function (b) { return b.html; }).join('<div class="sayfa-kes"></div>'), ust: s0.ust, alt: s0.alt, sayfa: s0.sayfa };
   }
   function doluMu(h) { return !!(h && (h.replace(/<[^>]+>|​/g, '').trim() || /<img/.test(h))); }
+  /* ================= FAZ 19: Word → PDF, eski sitenin çalışan yolu (office.js, git 328eec6) =================
+     docx-preview Word'ü kendi sayfa/bölüm kurallarıyla (Word'ün kaydettiği sayfa sonları, bölüm sonları, sayfa boyu/yönü,
+     üst/alt bilgi) <section> sayfalarına böler; her sayfa html2canvas ile resme çevrilir, sabit A4 (bölümün kendi boyu) olarak
+     PDF'e yazılır. Sayfadan taşan bölüm satır/paragraf altlarından kesilir (yazı ortadan bölünmez); içeriksiz sayfa atlanır.
+     Kütüphaneler yalnız PDF istenince jsdelivr'den yüklenir (eski sitede de oradandı); yüklenemezse FAZ 15 motoru. */
+  var CDN_DP = 'https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js', CDN_H2C = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', BETIK = {};
+  function betik(u, hazir) {
+    if (hazir()) return Promise.resolve();
+    return BETIK[u] || (BETIK[u] = new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = u; s.async = true;
+      s.onload = function () { hazir() ? ok() : no(new Error('PDF aracı yüklenemedi')); };
+      s.onerror = function () { delete BETIK[u]; s.remove(); no(new Error('PDF aracı yüklenemedi (internet bağlantısı?)')); };
+      document.head.appendChild(s);
+    }));
+  }
+  function pdfAraclari() { return Promise.all([betik(CDN_DP, function () { return root.docx && root.docx.renderAsync; }), betik(CDN_H2C, function () { return root.html2canvas; })]); }
+  async function docxTemizle(bytes) {
+    var T = F.evrakDocx && F.evrakDocx.sayfaSonuTemizle, Z = root.JSZip; if (!T || !Z) return bytes;
+    try { var z = await Z.loadAsync(bytes), f = z.file('word/document.xml'); if (!f) return bytes; var x = await f.async('string'), y = T(x); if (y === x) return bytes; z.file('word/document.xml', y); return await z.generateAsync({ type: 'uint8array' }); } catch (e) { return bytes; }
+  }
+  function sayfaBos(sec) { var b = sec.querySelector('article') || sec; return !b.textContent.replace(/[\s​ ]/g, '') && !b.querySelector('img, svg, canvas, table'); }
+  function ptPx(v, yedek) { var m = /([\d.]+)\s*(pt|px)?/.exec(v || ''); if (!m) return yedek; return m[2] === 'px' ? +m[1] : +m[1] * 96 / 72; }
+  // sayfadan taşan bölümün kesim yerleri: satır, paragraf, tablo, resim altları (bölüm üstüne göre px)
+  function kesimler(sec) {
+    var r0 = sec.getBoundingClientRect().top, out = [];
+    Array.prototype.forEach.call(sec.querySelectorAll('article p, article tr, article > table, article img, article > div, article li, article h1, article h2, article h3'), function (e) {
+      if (e.closest('tr') && e.tagName !== 'TR') return; // hücre içindeki paragraf satırı bölmesin
+      var b = e.getBoundingClientRect(); if (b.height > 0) out.push(Math.round(b.bottom - r0));
+    });
+    return out.sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return !i || v !== a[i - 1]; });
+  }
+  // html2canvas her çağrıda belgeyi kopyalar: hedef sayfa dışındaki her şey (site, diğer Word sayfaları) kopyaya alınmaz → hızlı
+  // bölümdeki son görünür içeriğin altı (sondaki boş paragraflar ayrı boş sayfa açmasın)
+  function icerikSon(sec) {
+    var r0 = sec.getBoundingClientRect().top, m = 0;
+    Array.prototype.forEach.call(sec.querySelectorAll('article p, article tr, article img, article table, article li, article h1, article h2, article h3'), function (e) {
+      if (!e.textContent.replace(/[\s​ ]/g, '') && !e.querySelector('img, svg') && e.tagName !== 'IMG') return;
+      var b = e.getBoundingClientRect(); if (b.height > 0) m = Math.max(m, b.bottom - r0);
+    });
+    return Math.round(m);
+  }
+  // html2canvas yazı yönünü (writing-mode) desteklemez: dikey hücre yazısı döndürülmüş yatay yazıya çevrilir (btLr: -90°, tbRl: 90°)
+  function dikeyDuzelt(sec) {
+    Array.prototype.forEach.call(sec.querySelectorAll('td, th, p, div'), function (el) {
+      var cs = gcs(el); if (!/^(vertical|sideways)/.test(cs.writingMode)) return;
+      if (el.parentElement && /^(vertical|sideways)/.test(gcs(el.parentElement).writingMode)) return;
+      var ters = /^matrix\(-1/.test(cs.transform) || cs.writingMode === 'sideways-lr', hucre = /^T[DH]$/.test(el.tagName);
+      var pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, ptp = parseFloat(cs.paddingTop) || 0, pbt = parseFloat(cs.paddingBottom) || 0;
+      var w = Math.max(8, el.clientWidth - pl - pr), h = Math.max(8, el.clientHeight - ptp - pbt);
+      var kut = document.createElement('div'), ic2 = document.createElement('div');
+      while (el.firstChild) ic2.appendChild(el.firstChild);
+      el.style.writingMode = 'horizontal-tb'; el.style.transform = 'none'; if (hucre) el.style.height = el.clientHeight + 'px';
+      kut.style.cssText = 'position:relative;width:' + w + 'px;height:' + h + 'px;overflow:visible;';
+      ic2.style.cssText = 'position:absolute;left:50%;top:50%;width:' + h + 'px;text-align:center;transform:translate(-50%,-50%) rotate(' + (ters ? -90 : 90) + 'deg);';
+      kut.appendChild(ic2); el.appendChild(kut);
+    });
+  }
+  // alt bilgi Word'de alt kenar boşluğundadır; docx-preview akışa koyar → bölüm altına sabitlenir (sayfa boyu hesabını şişirmez)
+  function altBilgiSabitle(sec) {
+    var fo = sec.querySelector(':scope > footer'); if (!fo || !fo.textContent.replace(/[\s​ ]/g, '') && !fo.querySelector('img')) { if (fo) fo.style.display = 'none'; return null; }
+    var cs = gcs(sec); sec.style.position = 'relative';
+    fo.style.cssText += ';position:absolute;left:' + cs.paddingLeft + ';right:' + cs.paddingRight + ';bottom:' + Math.max(4, ((parseFloat(cs.paddingBottom) || 48) - fo.offsetHeight) / 2) + 'px;margin:0;';
+    return fo;
+  }
+  function gcs(e) { return (e.ownerDocument.defaultView || root).getComputedStyle(e); }
+  async function cizH2c(el, olcek, w, h) {
+    var ic = el.ownerDocument.getElementById('pdfIc');
+    return root.html2canvas(el, { scale: olcek, backgroundColor: '#ffffff', logging: false, useCORS: true, width: w, height: h, windowWidth: Math.max(w + 40, 1200), scrollX: 0, scrollY: 0, imageTimeout: 8000,
+      ignoreElements: function (n) {
+        if (n === el || n.contains(el) || el.contains(n)) return false;
+        return !!(ic && ic.contains(n) && (n.matches('section.docx') || (n.parentNode === ic && n.tagName === 'DIV'))); // diğer sayfalar
+      } });
+  }
   async function docxPdfBayt(bytes) {
+    try { await pdfAraclari(); } catch (e) { console.warn(e.message + ' → yedek PDF motoru'); return docxPdfBaytEski(bytes); }
+    bytes = await docxTemizle(bytes);
+    // FAZ 19: Word sayfaları ayrı, gizli bir çerçevede (iframe) dizilir: sitenin CSS'i (mobil kuralları dahil) ve ekran genişliği belgeyi etkilemez → masaüstü ve telefonda aynı sayfalar
+    var host = document.createElement('iframe'); host.setAttribute('aria-hidden', 'true'); host.tabIndex = -1;
+    host.style.cssText = 'position:fixed;left:-30000px;top:0;width:2400px;height:1600px;border:0;visibility:visible;pointer-events:none;'; document.body.appendChild(host);
+    var fd = host.contentDocument; fd.open(); fd.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff;color:#000;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style></head><body><div id="pdfIc"></div></body></html>'); fd.close();
+    var ic = fd.getElementById('pdfIc');
+    var olcek = (root.innerWidth || 1200) < 700 ? 1.6 : 2, tum = [];
+    try {
+      await root.docx.renderAsync(new Blob([bytes]), ic, ic, { className: 'docx', inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: true, ignoreWidth: false, ignoreHeight: false, ignoreFonts: false, experimental: true, trimXmlDeclaration: true, useBase64URL: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true });
+      if (fd.fonts && fd.fonts.ready) { try { await fd.fonts.ready; } catch (e) {} }
+      await bekle(60);
+      var secs = Array.prototype.slice.call(ic.querySelectorAll('section.docx'));
+      if (!secs.length) throw new Error('Word sayfaları okunamadı');
+      for (var i = 0; i < secs.length; i++) {
+        var sec = secs[i]; if (sayfaBos(sec)) continue;
+        dikeyDuzelt(sec); var alt = altBilgiSabitle(sec);
+        var cs = gcs(sec), W = Math.round(sec.offsetWidth), H0 = Math.round(ptPx(sec.style.minHeight || cs.minHeight, W > 1000 ? 794 : 1123));
+        // sayfadan geniş tablo/içerik: sayfa genişliğine sığacak kadar küçültülür (sağdan kesilmez); f = küçültme oranı
+        var Wc = Math.max(W, Math.ceil(sec.scrollWidth)), f = Wc / W, H = Math.round(H0 * f); if (f > 1) sec.style.width = Wc + 'px';
+        var pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0, top = Math.min(Math.round(sec.offsetHeight), icerikSon(sec) + pb + 2);
+        var sayfaPt = { ptW: W * 0.75, ptH: H0 * 0.75 };
+        if (top <= H + 2) { // tek sayfa: tam sayfa boyunda çiz
+          sec.style.height = H + 'px'; sec.style.overflow = 'hidden';
+          var c = await cizH2c(sec, olcek / f, Wc, H); tum.push(Object.assign({ jpeg: jpeg(c), pxW: c.width, pxH: c.height }, sayfaPt)); continue;
+        }
+        if (top <= H * 1.15) { // az taşan sayfa (Word'ün sıkı satır aralığı tek sayfaya sığdırır): eski sitedeki gibi küçültülerek tek sayfa
+          sec.style.height = top + 'px'; sec.style.overflow = 'hidden'; if (alt) alt.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px';
+          var cc = await cizH2c(sec, olcek / f, Wc, top), sc = H / top, pc = document.createElement('canvas'); pc.width = Math.round(W * olcek); pc.height = Math.round(H0 * olcek);
+          var gx = pc.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, pc.width, pc.height); gx.drawImage(cc, Math.round(pc.width * (1 - sc) / 2), 0, Math.round(pc.width * sc), pc.height);
+          tum.push(Object.assign({ jpeg: jpeg(pc), pxW: pc.width, pxH: pc.height }, sayfaPt)); continue;
+        }
+        // taşan bölüm: kesim yerlerinden sayfalara (ilk sayfa üst boşluğuyla, sonrakiler üst kenar boşluğu bırakılarak); alt bilgi her sayfanın altında
+        var K = kesimler(sec), son = top - pb, bas = 0, k = 0;
+        while (bas < son - 2 && k < 200) {
+          var ust = k ? pt : 0, sinir = bas + (H - pb - ust), e = 0;
+          K.forEach(function (v) { if (v > bas + 4 && v <= sinir) e = v; });
+          if (!e) e = Math.min(sinir, son); if (sinir >= son) e = son;
+          var sayfa = document.createElement('div'), kes = document.createElement('div'), kop = sec.cloneNode(true);
+          sayfa.style.cssText = 'position:relative;width:' + Wc + 'px;height:' + H + 'px;overflow:hidden;background:#fff;';
+          kes.style.cssText = 'position:absolute;left:0;top:' + ust + 'px;width:' + Wc + 'px;height:' + (e - bas) + 'px;overflow:hidden;';
+          kop.style.cssText += ';position:absolute;left:0;top:' + (-bas) + 'px;margin:0;height:auto;overflow:visible;';
+          var kf = kop.querySelector('footer'); if (kf && alt) kf.style.display = 'none';
+          kes.appendChild(kop); sayfa.appendChild(kes);
+          if (alt) { var af = alt.cloneNode(true); af.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px'; sayfa.appendChild(af); }
+          ic.appendChild(sayfa);
+          try { var c2 = await cizH2c(sayfa, olcek / f, Wc, H); tum.push(Object.assign({ jpeg: jpeg(c2), pxW: c2.width, pxH: c2.height }, sayfaPt)); } finally { sayfa.remove(); }
+          bas = e; k++;
+        }
+      }    } catch (e) {
+      console.warn('docx-preview PDF: ' + e.message + ' → yedek PDF motoru');
+      host.remove(); return docxPdfBaytEski(bytes);
+    }
+    host.remove();
+    if (!tum.length) throw new Error('PDF\'e yazılacak sayfa bulunamadı.');
+    return pdfYap(tum);
+  }
+  async function docxPdfBaytEski(bytes) {
     var d = await docxHtml(bytes), tum = [];
     for (var i = 0; i < d.bolumler.length; i++) {
       var b = d.bolumler[i], s = b.sayfa, icW = s.w - s.m.l - s.m.r;
@@ -681,6 +822,6 @@
     var app = document.getElementById('app') || document.body; ikizle(app);
     new MutationObserver(function () { if (bekl) return; bekl = 1; setTimeout(function () { bekl = 0; ikizle(app); }, 0); }).observe(app, { childList: true, subtree: true });
   }
-  F.indir = { dosya: dosya, alanPdf: alanPdf, alanWord: alanWord, docxPdf: docxPdf, docxHtml: docxHtml, excelHtml: excelHtml, excelCevir: excelCevir, dugmeler: dugmeler, adYap: adYap, pdfYap: pdfYap, ikizle: ikizle, _pdfIste: function () { pdfIstek = Date.now(); } };
+  F.indir = { _pdfEski: function (b) { return docxPdfBaytEski(b); }, _pdfYeni: function (b) { return docxPdfBayt(b); }, blob: blobIndir, dosya: dosya, alanPdf: alanPdf, alanWord: alanWord, docxPdf: docxPdf, docxHtml: docxHtml, excelHtml: excelHtml, excelCevir: excelCevir, dugmeler: dugmeler, adYap: adYap, pdfYap: pdfYap, ikizle: ikizle, _pdfIste: function () { pdfIstek = Date.now(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else basla();
 })(window);

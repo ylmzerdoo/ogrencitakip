@@ -34,13 +34,15 @@
       (yon && F.evrakUI && F.evrakUI.kartlarHtml ? '<h2>Evrak</h2><div class="tiles ana-kart" style="margin-bottom:18px">' + F.evrakUI.kartlarHtml() + '</div><h2>Diğer</h2>' : '') +
       '<div class="tiles ana-kart">' +
       // FAZ 12: öğretmende yalnız 4 kart (Evrak, İdari İşlemler, Öğretmen Dosyası, Bilgilerim); Günlük Plan ve Ders İçi Katılım Evrak sayfasında
+      // FAZ 19: sıra Bilgilerim, Evrak, İdari İşlemler, Öğretmen Dosyası
+      (BEN && !yon ? '<a class="tile bilgi" href="#/bilgilerim">Bilgilerim<small>Ad soyad, okul, müdür, branş' + (F.programTur && F.programTur.ingilizceMi(BEN.ders) ? ', İngilizce programı' : '') + ', şifre</small></a>' : '') +
       (yon ? '' : '<a class="tile ic" href="#/evrak">Evrak<small>Yıllık Plan, Günlük Plan, Ders İçi Katılım ve Proje Ölçekleri, Rehberlik, ŞÖK, Zümre, Kulüp, BEP, DYK</small></a>') +
       (yon ? '<a class="tile dinleme" href="#/gunluk">Günlük Plan<small>Haftayı seç, Word olarak indir</small></a>' : '') +
       // FAZ 10: yönetici ana sayfasında İdari İşlemler ve Bilgilerim kartı yok (rotalar duruyor); öğretmende ve "öğretmen gibi" girişte var
       (yon ? '' : '<a class="tile proje" href="#/evrak/idari">İdari İşlemler<small>Dönemlere göre hazırladığın belgeler ve EBA sınav raporları</small></a>') +
       '<a class="tile dersici" href="#/evrak/dosya">Öğretmen Dosyası<small>Dosya yükle, idari evrak, sınıf rehberlik, kulüp, mevzuat</small></a>' +
       (yon ? '<a class="tile konusma" href="#/notlar">Ders İçi Katılım ve Proje Ölçekleri<small>E-okul notlarını yapıştır, ölçekleri indir</small></a>' : '') +
-      (BEN && !yon ? '<a class="tile bilgi" href="#/bilgilerim">Bilgilerim<small>Ad soyad, okul, müdür, branş' + (F.programTur && F.programTur.ingilizceMi(BEN.ders) ? ', İngilizce programı' : '') + ', şifre</small></a>' : '') + '</div>' +
+      '</div>' +
       (yon ? '' : '<h2>Sınıflar</h2><div class="tiles">' + ['5', '6', '7', '8'].map(function (g) {
         var n = subeSay(g);
         return '<a class="tile sinif-kart" href="#/panel/sinif/' + g + '">' + g + '. Sınıf<small class="etiket">' + (n ? n + ' şube' : 'Şube ekle') + '</small></a>';

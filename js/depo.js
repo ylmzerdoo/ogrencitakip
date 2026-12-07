@@ -29,6 +29,22 @@
   }
   function onbSil(p) { delete ONB[p]; Object.keys(ONB).forEach(function (k) { if (k.indexOf('liste:') === 0) delete ONB[k]; }); }
   function bayt(v) { return (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) ? new Blob([v]) :new Blob([typeof v === 'string' ? v : JSON.stringify(v)]); }
+  /* FAZ 19: mobilde indirme/arka plan sırasında yarım kalan yükleme: sekme görünür olunca 3 kez dener, oturum süresi dolduysa yeniler.
+     Dönen: '' (tamam) ya da gerçek hata metni */
+  function gorunurBekle() { if (typeof document === 'undefined' || !document.hidden) return Promise.resolve(); return new Promise(function (r) { var t = setTimeout(r, 15000); document.addEventListener('visibilitychange', function f() { if (!document.hidden) { clearTimeout(t); document.removeEventListener('visibilitychange', f); r(); } }); }); }
+  async function bulutYaz(p, deger) {
+    var son = '';
+    for (var i = 0; i < 3; i++) {
+      if (i) {
+        await gorunurBekle(); await new Promise(function (r) { setTimeout(r, 600 * i); });
+        if (/jwt|token|auth|401|403|unauthor|expired/i.test(son) && bulut.client.auth && bulut.client.auth.refreshSession) { try { await bulut.client.auth.refreshSession(); } catch (e) {} }
+      }
+      try { var r = await bulut.client.storage.from('office-files').upload(p, bayt(deger), { upsert: true, contentType: 'application/octet-stream', cacheControl: '0' }); if (!r.error) return ''; son = r.error.message || String(r.error); }
+      catch (e) { son = (e && e.message) || String(e); }
+      if (/row-level|policy|Invalid key|too large|exceeded|mime/i.test(son)) break; // tekrar denemekle düzelmez
+    }
+    return son || 'bilinmeyen hata';
+  }
   var api = {
     _ad: { kodla: adKodla, coz: adCoz }, // test için
     baglan: function (b) { bulut = b; ONB = {}; },
@@ -36,8 +52,8 @@
     async kaydet(key, deger) { // deger: ArrayBuffer ya da JSON nesne
       await yerel.put(key, deger); this.uyari = ''; if (bulut) { onbSil(yol(bulut.ben, key)); if (bulut.sahip) onbSil(yol(bulut.sahip, key)); }
       if (bulut && bulut.yonetici && bulut.client) {
-        try { var r = await bulut.client.storage.from('office-files').upload(yol(bulut.ben, key), bayt(deger), { upsert: true, contentType: 'application/octet-stream', cacheControl: '0' }); if (r.error) this.uyari = 'Buluta yazılamadı: ' + r.error.message + ' (yalnızca bu tarayıcıda kayıtlı)'; }
-        catch (e) { this.uyari = 'Buluta yazılamadı: ' + e.message; }
+        var h = await bulutYaz(yol(bulut.ben, key), deger); if (h) this.uyari = 'Buluta kaydedilmedi: ' + h + ' (yalnızca bu tarayıcıda kayıtlı)';
+
       }
       return !this.uyari;
     },
@@ -70,14 +86,15 @@
   // Kişisel depo: her öğretmen (yönetici dahil) KENDİ klasörüne yazar ve okur (Öğretmen Dosyası, ürettiği belgeler, EBA raporları).
   // Yerel anahtar 'kisi/' önekli (yönetici şablonlarıyla karışmaz). Girişsiz kullanımda yalnız bu tarayıcıda.
   function yk(key) { return 'kisi/' + ((bulut && bulut.ben) || 'misafir') + '/' + key; } // aynı tarayıcıda başka kişi girerse onun listesi görünmez
+  api._bulutYaz = bulutYaz; // test kancası
   api.kisi = {
     uyari: '',
     bulutta: function () { return !!(bulut && bulut.client && bulut.ben); },
     async kaydet(key, deger) {
       await yerel.put(yk(key), deger); this.uyari = ''; if (bulut && bulut.ben) onbSil(yol(bulut.ben, key));
       if (this.bulutta()) {
-        try { var r = await bulut.client.storage.from('office-files').upload(yol(bulut.ben, key), bayt(deger), { upsert: true, contentType: 'application/octet-stream', cacheControl: '0' }); if (r.error) this.uyari = 'Buluta yazılamadı: ' + r.error.message + ' (yalnızca bu tarayıcıda kayıtlı)'; }
-        catch (e) { this.uyari = 'Buluta yazılamadı: ' + e.message + ' (yalnızca bu tarayıcıda kayıtlı)'; }
+        var h = await bulutYaz(yol(bulut.ben, key), deger); if (h) this.uyari = 'Buluta kaydedilmedi: ' + h + ' (yalnızca bu tarayıcıda kayıtlı)';
+
       }
       return !this.uyari;
     },

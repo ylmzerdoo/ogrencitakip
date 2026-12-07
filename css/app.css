@@ -206,3 +206,14 @@ body.giris-ekran main{position:relative;z-index:1}
 .giris-kart form .btn.o:hover,.giris-kart form button.btn:hover{filter:brightness(1.06);box-shadow:0 14px 28px -10px rgba(234,88,12,.95)}
 .giris-kart form .btn.o:active{filter:brightness(.95)}
 .giris-kart a{color:#1e4e8c}
+
+/* FAZ 19: bütün Sil düğmeleri dokunmatikte rahat ve anında (300 ms gecikme yok; tablo kaydırma/üst katman yutmasın).
+   Bazı düğmelerde satır içi küçük padding var → !important */
+.btn.r, button[data-sil], button[data-psil], button[data-us], .tile.sb .sil {
+  min-height: 40px !important; min-width: 56px !important; padding: 8px 14px !important;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; position: relative; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1.2;
+}
+td .btn.r, td button[data-sil], td button[data-psil], td button[data-us] { margin: 4px 0 4px 8px; }
+td > .btn:first-child, td > button:first-child { margin-left: 0; }
+.tile.sb .sil { font-size: 13px; }

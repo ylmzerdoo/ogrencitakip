@@ -59,7 +59,40 @@
     d.adlar.forEach(function (n) { d.xml[n] = I.doldurIsaretli(d.xml[n], dm).xml; });
     var kalan = []; d.adlar.forEach(function (n) { (D.paragraflar(d.xml[n]).map(function (p) { return D.metin(p.xml); }).join(' ').match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).forEach(function (k) { if (kalan.indexOf(k) < 0) kalan.push(k); }); });
     if (kalan.length) return { hata: 'Doldurulamayan yerler kaldı: ' + kalan.join(', '), eksik: [] };
+    d.xml['word/document.xml'] = sayfaSonuTemizle(d.xml['word/document.xml']); // FAZ 19: boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
+  }
+  /* FAZ 19: gövdenin üst düzey öğelerinde art arda zorunlu sayfa sonu ve aralarındaki boş paragraf yığınları boş sayfa bırakır.
+     İçeriksiz (yazısız, resimsiz) paragraf + sayfa sonu = "kesme". İki içerik arasında birden çok kesme varsa yalnız ilki kalır
+     (aradaki boş paragraflar da gider); kesmeden sonra bölüm sonu (sectPr, yeni sayfa) geliyorsa kesme silinir; belge sonundaki kesme silinir. */
+  function ustOgeler(g) {
+    var out = [], i = 0;
+    while (i < g.length) {
+      var j = g.indexOf('<', i); if (j < 0) { out.push(g.slice(i)); break; }
+      if (j > i) out.push(g.slice(i, j));
+      var m = /^<([\w:]+)/.exec(g.slice(j, j + 40)); if (!m) { out.push(g.slice(j)); break; }
+      var ad = m[1], re = new RegExp('<(/?)' + ad.replace(':', '\\:') + '(?=[\\s>/])[^>]*?(/?)>', 'g'), dd = 0, son = g.length, x; re.lastIndex = j;
+      while ((x = re.exec(g))) { if (x[1]) { dd--; if (!dd) { son = re.lastIndex; break; } } else if (x[2]) { if (!dd) { son = re.lastIndex; break; } } else dd++; }
+      out.push(g.slice(j, son)); i = son;
+    }
+    return out;
+  }
+  function sayfaSonuTemizle(xml) {
+    var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), sil = {}, kesme = -1, bos = [];
+    function icerikli(s) { return /<w:t(?:\s[^>]*)?>[^<]*\S/.test(s) || /<(w:drawing|w:pict|w:object|mc:AlternateContent|w:fldSimple|m:oMath)\b/.test(s); }
+    function kesmeMi(s) { return /<w:br\b[^>]*w:type="page"/.test(s) || /<w:pageBreakBefore(?![^>]*w:val="(?:0|false)")[^>]*\/>/.test(s); }
+    for (var i = 0; i < L.length; i++) {
+      var s = L[i]; if (!/^<w:(p|tbl|sdt)\b/.test(s)) continue;
+      var p = /^<w:p\b/.test(s), bolum = p && /<w:sectPr\b/.test(s), dolu = !p || icerikli(s);
+      if (dolu) { kesme = -1; bos = []; continue; }
+      if (bolum) { var surekli = /<w:type w:val="continuous"\/>/.test(s); if (kesme >= 0 && !surekli) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); } kesme = -1; bos = []; continue; }
+      if (kesmeMi(s)) { if (kesme >= 0) { sil[i] = 1; bos.forEach(function (k) { sil[k] = 1; }); bos = []; } else { kesme = i; bos = []; } continue; }
+      if (kesme >= 0) bos.push(i);
+    }
+    if (kesme >= 0) { sil[kesme] = 1; bos.forEach(function (k) { sil[k] = 1; }); } // belge sonu: son sayfa boş kalmasın
+    if (!Object.keys(sil).length) return xml;
+    return xml.slice(0, b0 + 8) + L.filter(function (s, i) { return !sil[i]; }).join('') + xml.slice(b1);
   }
   // İçinde verilen işaretlerden biri ({{ANAHTAR}} ya da {{ANAHTAR_...}}) geçen tablo satırlarını siler (iç içe tablo içermeyen satırlar)
   function satirSil(xml, anahtarlar) {
@@ -114,6 +147,6 @@
     z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>');
     return z.generateAsync({ type: 'uint8array' });
   }
-  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil };
+  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { evrakDocx: API });
 })(typeof window !== 'undefined' ? window : globalThis);
