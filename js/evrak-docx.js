@@ -1,0 +1,119 @@
+/* Evrak Word işlemleri: işaretli taslağı okur/doldurur (biçime dokunmaz), ((...)) işaretlerini çevirir, nöbet listesi kurar.
+   Gövde, üst bilgi ve alt bilgi parçalarının hepsine bakar. Boş işaret kalırsa dosya üretmez. */
+(function (root) {
+  var nodeda = typeof require !== 'undefined' && typeof module !== 'undefined';
+  var D = nodeda ? require('./docx-doldur.js') : root.FEN.docx, I = nodeda ? require('./isaretle.js') : root.FEN.isaret,
+    K = nodeda ? require('./konusma.js') : root.FEN.konusma, E = nodeda ? require('./evrak.js') : root.FEN.evrak, T = nodeda ? require('./tablo.js') : root.FEN.tablo,
+    KU = nodeda ? require('./kulup.js') : root.FEN.kulup, DN = nodeda ? require('./donustur.js') : root.FEN.donustur;
+  var PARCA = /^word\/(document|header\d*|footer\d*)\.xml$/;
+  function Z(J) { return J || root.JSZip; }
+  async function ac(buffer, JSZip) {
+    var zip = await Z(JSZip).loadAsync(buffer), adlar = Object.keys(zip.files).filter(function (n) { return PARCA.test(n); }).sort(function (a, b) { return a === 'word/document.xml' ? -1 : b === 'word/document.xml' ? 1 : a < b ? -1 : 1; });
+    if (adlar.indexOf('word/document.xml') < 0) throw new Error('Bu dosya Word (.docx) değil ya da bozuk.');
+    var xml = {}; for (var i = 0; i < adlar.length; i++) xml[adlar[i]] = await zip.file(adlar[i]).async('string');
+    return { zip: zip, adlar: adlar, xml: xml };
+  }
+  function tumXml(d) { return d.adlar.map(function (n) { return d.xml[n]; }); }
+  // aile: zümre/ŞÖK/kulüp taslaklarında tarih ve toplantı yeri işaretleri yerine göre adlandırılır (evrak.uyarla)
+  function uyarla(d, aile) { if (aile) d.adlar.forEach(function (n) { d.xml[n] = E.uyarla(d.xml[n], aile); }); return d; }
+  async function incele(buffer, JSZip, aile) {
+    var d = uyarla(await ac(buffer, JSZip), aile), x = tumXml(d), metin = x.map(function (s) { return D.paragraflar(s).map(function (p) { return D.metin(p.xml); }).join('\n'); }).join('\n');
+    var is = E.isaretler(x);
+    var bozuk = (metin.match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).filter(function (k) { return !/^\{\{[A-Z0-9_]+\}\}$/.test(k); }).filter(function (k, i, a) { return a.indexOf(k) === i; });
+    return { bozuk: bozuk, isaretler: is, alanlar: E.alanlar(is), tablolar: T.turler(d.xml['word/document.xml']), elle: (metin.match(/\(\([^)]*\)\)/g) || []).length, konusmaci: is.filter(function (k) { return /^KONUSMACI_(?!SINIF_REHBER)/.test(k.anahtar); }).reduce(function (t, k) { return t + k.adet; }, 0) }; // konuşma yeri sayısı
+  }
+  async function paketle(d) {
+    d.adlar.forEach(function (n) { d.zip.file(n, d.xml[n], { createFolders: false }); });
+    return d.zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  }
+  // form: taban anahtar -> değer; opt: {katilimcilar:[{ad,brans}], yazman, ogrenciler:[{no,ad}] (şube), tablo: tablo.doldur verisi (çerçeve haftaları, BEP, kulüp)}
+  async function doldur(buffer, form, opt, JSZip) {
+    opt = opt || {}; var d = uyarla(await ac(buffer, JSZip), opt.aile), atama = [], sayilar = null, tablo = null;
+    var satirli = /\{\{SATIR_/.test(d.xml['word/document.xml']); // katılımcı / öğrenci satırları her zaman doldurulur (taslaktaki işaret kalmasın)
+    if ((opt.tablo || satirli) && T.turler(d.xml['word/document.xml']).length) {
+      var tv = Object.assign({}, opt.tablo || {}, { katilimcilar: opt.katilimcilar || [], ogrenciler: opt.ogrenciler || [], haric: [form.OGRETMEN, form.MUDUR_YRD, form.REHBER, form.MUDUR] });
+      tablo = T.doldur(d.xml['word/document.xml'], tv); d.xml['word/document.xml'] = tablo.xml;
+    }
+    // kulüp: plan tabloları, aylık rapor, çalışma alanları kulübün kaydından (js/kulup.js)
+    if (opt.kulup && KU) {
+      var kr = KU.doldur(d.xml['word/document.xml'], opt.kulup); d.xml['word/document.xml'] = kr.xml;
+      if (kr.rapor.length || kr.uyari.length) { tablo = tablo || { rapor: [], uyari: [] }; tablo.rapor = tablo.rapor.concat(kr.rapor); tablo.uyari = tablo.uyari.concat(kr.uyari); }
+      // FAZ 6: yönetmelikte her bölüm/ek yeni sayfada; Yönetim Kurulu imzalarında görevlilerin adları
+      if (/SOSYAL KULÜPLER YÖNETMELİĞİ/.test(D.paragraflar(d.xml['word/document.xml']).map(function (p) { return D.metin(p.xml); }).join('\n'))) {
+        var sb = KU.sayfaBol(d.xml['word/document.xml']), im = KU.imza(sb.xml, (opt.tablo && opt.tablo.kulup && opt.tablo.kulup.gorevler) || {});
+        d.xml['word/document.xml'] = im.xml; tablo = tablo || { rapor: [], uyari: [] };
+        if (sb.adet) tablo.rapor.push({ tur: 'kulupSayfa', satir: sb.adet + 1 });
+        if (im.eksik.length) tablo.uyari.push('Yönetim Kurulu imzasında ad yok (görev seçilmedi): ' + im.eksik.filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + '.');
+      }
+    }
+    var konusmaVar = /\{\{KONUSMACI_(?!SINIF_REHBER)/.test(D.paragraflar(d.xml['word/document.xml']).map(function (p) { return D.metin(p.xml); }).join(''));
+    if (konusmaVar) {
+      if (!(opt.katilimcilar || []).length) return { hata: 'Bu taslakta konuşmacı yerleri var: katılımcı listesini gir.', eksik: [] };
+      var r = K.dagit(d.xml['word/document.xml'], opt.katilimcilar, { yazman: opt.yazman || '' });
+      d.xml['word/document.xml'] = r.xml; atama = r.atama; sayilar = r.sayilar;
+    }
+    // FAZ 6: kullanılmayan not satırları (2 performanslı derste {{PERFORMANS_3}} satırı) tablodan çıkarılır
+    if (opt.satirSil && opt.satirSil.length) d.xml['word/document.xml'] = satirSil(d.xml['word/document.xml'], opt.satirSil);
+    var is = E.isaretler(tumXml(d)), dm = E.degerler(form, is), eksik = E.eksikler(is, dm);
+    if (eksik.length) return { hata: 'Eksik bilgi var.', eksik: eksik };
+    d.adlar.forEach(function (n) { d.xml[n] = I.doldurIsaretli(d.xml[n], dm).xml; });
+    var kalan = []; d.adlar.forEach(function (n) { (D.paragraflar(d.xml[n]).map(function (p) { return D.metin(p.xml); }).join(' ').match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).forEach(function (k) { if (kalan.indexOf(k) < 0) kalan.push(k); }); });
+    if (kalan.length) return { hata: 'Doldurulamayan yerler kaldı: ' + kalan.join(', '), eksik: [] };
+    return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
+  }
+  // İçinde verilen işaretlerden biri ({{ANAHTAR}} ya da {{ANAHTAR_...}}) geçen tablo satırlarını siler (iç içe tablo içermeyen satırlar)
+  function satirSil(xml, anahtarlar) {
+    return xml.replace(/<w:tr[ >](?:(?!<w:tr[ >])[\s\S])*?<\/w:tr>/g, function (tr) {
+      var m = tr.replace(/<[^>]+>/g, '');
+      return anahtarlar.some(function (k) { return m.indexOf('{{' + k + '}}') >= 0 || m.indexOf('{{' + k + '_') >= 0; }) ? '' : tr;
+    });
+  }
+  // Yönetici yüklemesi: ((...)) işaretlerini {{ANAHTAR}}'a çevirir (biçim aynı kalır)
+  async function elleCevir(buffer, JSZip) {
+    var d = await ac(buffer, JSZip), sayac = {}, coz = [], bicim = true, degisti = false;
+    d.adlar.forEach(function (n) {
+      if (!D.paragraflar(d.xml[n]).some(function (p) { return D.metin(p.xml).indexOf('((') >= 0; })) return; // Word "((" işaretini parçalara bölse de metinde görünür
+      var r = E.elleIsaretle(d.xml[n]); d.xml[n] = r.xml; degisti = true; bicim = bicim && r.bicimAyni; coz = coz.concat(r.cozulmeyen);
+      Object.keys(r.sayac).forEach(function (k) { sayac[k] = (sayac[k] || 0) + r.sayac[k]; });
+    });
+    return { bytes: degisti ? await paketle(d) : null, sayac: sayac, cozulmeyen: coz, bicimAyni: bicim };
+  }
+  // Başka okulun/branşın/kulübün Word'ünü işaretli taslağa çevirir (js/donustur.js). opt: {aile, kulupAd}
+  // Dönen: {bytes, sayac, roller:{ad: anahtar}, brans, kulupAd}
+  async function donustur(buffer, opt, JSZip) {
+    opt = opt || {}; var d = await ac(buffer, JSZip), doc = d.xml['word/document.xml'];
+    var metinler = D.paragraflar(doc).map(function (p) { return D.metin(p.xml); });
+    var ortak = { aile: opt.aile, roller: DN.rolleriBul(metinler, opt.aile), tarihler: [] };
+    if (opt.aile === 'zumre') ortak.brans = DN.bransBul(metinler.join('\n'));
+    if (opt.aile === 'kulup') ortak.kulupAd = opt.kulupAd || (KU ? KU.coz(doc).ad : '');
+    var sayac = {};
+    d.adlar.forEach(function (n) {
+      var r = DN.isaretle(d.xml[n], ortak); d.xml[n] = r.xml;
+      Object.keys(r.sayac).forEach(function (k) { sayac[k] = (sayac[k] || 0) + r.sayac[k]; });
+    });
+    return { bytes: Object.keys(sayac).length ? await paketle(d) : null, sayac: sayac, roller: ortak.roller, brans: ortak.brans || '', kulupAd: ortak.kulupAd || '' };
+  }
+  // Dış kulüp dosyasından kulüp bilgisi (ad, çalışma alanları, aylık plan)
+  async function kulupCoz(buffer, JSZip) { var d = await ac(buffer, JSZip); return KU.coz(d.xml['word/document.xml']); }
+
+  /* ---------- nöbet listesi (şablonsuz, eski sitedeki düzen) ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function par(t, o) { o = o || {}; return '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (o.after == null ? 80 : o.after) + '"/>' + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '') + '</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>' + (o.b ? '<w:b/>' : '') + '<w:sz w:val="' + (o.sz || 22) + '"/></w:rPr><w:t xml:space="preserve">' + esc(t) + '</w:t></w:r></w:p>'; }
+  function hucre(t, w, o) { o = o || {}; return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.fill ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.fill + '"/>' : '') + '</w:tcPr>' + par(t, { jc: o.jc || 'center', b: o.b, sz: 20, after: 0 }) + '</w:tc>'; }
+  async function nobetDocx(ust, gunler, JSZip) {
+    var B = '<w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/>';
+    var satir = function (a, b, c, o) { return '<w:tr>' + hucre(a, 2200, o) + hucre(b, 2200, o) + hucre(c, 4800, Object.assign({}, o, { jc: o && o.bas ? 'center' : 'left' })) + '</w:tr>'; };
+    var tablo = '<w:tbl><w:tblPr><w:tblW w:w="9200" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>' + B + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>' +
+      satir('Tarih', 'Gün', 'Nöbetçi öğrenci', { b: 1, fill: 'FFEDD5', bas: 1 }) + gunler.map(function (g) { return satir(g.etiket, g.gun, g.kim, g.tatil ? { fill: 'FEE2E2', b: 1 } : {}); }).join('') + '</w:tbl>';
+    var govde = par((ust.yil ? ust.yil + ' ' : '') + 'EĞİTİM-ÖĞRETİM YILI', { jc: 'center', b: 1, sz: 26 }) + par(String(ust.okul || '').toLocaleUpperCase('tr'), { jc: 'center', b: 1, sz: 24 }) +
+      par(ust.sinif + ' SINIFI ' + String(ust.ay || '').toLocaleUpperCase('tr') + ' AYI NÖBET LİSTESİ', { jc: 'center', b: 1, sz: 26, after: 200 }) + tablo + par(' ', { after: 280 }) +
+      par(ust.ogretmen || '', { jc: 'right', b: 1, after: 0 }) + par('Sınıf Rehber Öğretmeni', { jc: 'right', b: 1 });
+    var z = new (Z(JSZip))();
+    z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+    z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>');
+    return z.generateAsync({ type: 'uint8array' });
+  }
+  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil };
+  if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { evrakDocx: API });
+})(typeof window !== 'undefined' ? window : globalThis);

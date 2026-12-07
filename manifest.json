@@ -1,0 +1,19 @@
+{
+  "name": "FENOMENAL",
+  "short_name": "FENOMENAL",
+  "description": "FENOMENAL Eğitim Portalı: evrak, planlar, ölçekler, ders içerikleri",
+  "lang": "tr",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./#/ana",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1e4e8c",
+  "background_color": "#f1f5f9",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
