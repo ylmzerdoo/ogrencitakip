@@ -108,6 +108,13 @@
   function buyuk(s) { return String(s).toLocaleUpperCase('tr'); }
   function bas(w) { return w.charAt(0).toLocaleUpperCase('tr') + w.slice(1).toLocaleLowerCase('tr'); }
   function title(s) { return String(s).replace(/\s+/g, ' ').trim().split(' ').map(bas).join(' '); }
+  /* Kulüp adı cümle içinde yazılır ("… GEZİ Kulübünün" değil "Gezi Kulübünün"): sonundaki "Kulübü" atılır; tümü BÜYÜK girilmişse
+     her kelime (tireli parçalar da) baş harfi büyük, bağlaçlar küçük olur. Karışık yazılmış ad olduğu gibi kalır. */
+  function kulupAdi(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').trim().replace(/\s+kul[üu]b[üu]\s*$/i, '');
+    if (!/[A-ZÇĞİÖŞÜa-zçğıöşü]/.test(t) || t !== buyuk(t)) return t;
+    return t.split(' ').map(function (w, i) { var k = w.toLocaleLowerCase('tr'); return i && /^(ve|ile|ya|veya|de|da)$/.test(k) ? k : w.split('-').map(function (p) { return p ? bas(p) : p; }).join('-'); }).join(' ');
+  }
   function karma(s) { var tk = String(s).replace(/\s+/g, ' ').trim().split(' '); return tk.length > 1 ? tk.slice(0, -1).map(bas).join(' ') + ' ' + buyuk(tk[tk.length - 1]) : bas(tk[0]); }
   var BIR = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'], ON = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
   function sayiYazi(n) {
@@ -127,7 +134,7 @@
       if (tb === 'KONUSMACI_SINIF_REHBER') return f.OGRETMEN;
       if (/^TARIH_\d+$/.test(tb) || tb === 'TOPLANTI_TARIHI' || tb === 'DILEKCE_TARIHI') return tarihTR(f[tb]);
       if (tb === 'RAPOR_NO') return f.RAPOR_NO || raporNo(f.AY);
-      if (tb === 'KULUP_ADI') return String(f.KULUP_ADI || '').replace(/\s+kul[üu]b[üu]\s*$/i, ''); // taslaklarda ardından "Kulübü" yazılı: "Bilim Kulübü" girilse de iki kez yazılmaz
+      if (tb === 'KULUP_ADI') return kulupAdi(f.KULUP_ADI); // taslaklarda ardından "Kulübü" yazılı: "Bilim Kulübü" girilse de iki kez yazılmaz
       if (tb === 'SAAT' || tb === 'SAAT_BITIS') return saatTR(f[tb]);
       if (tb === 'SINIF' || tb === 'SINIF_NO' || tb === 'SINIF_KISA') {
         var s = String(f.SINIF || '').replace(/\s+/g, ''), m = /^(\d+)\/?([A-ZÇĞİÖŞÜa-zçğıöşü]+)?$/.exec(s);

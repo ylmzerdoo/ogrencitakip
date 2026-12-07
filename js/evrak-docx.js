@@ -59,7 +59,7 @@
     d.adlar.forEach(function (n) { d.xml[n] = I.doldurIsaretli(d.xml[n], dm).xml; });
     var kalan = []; d.adlar.forEach(function (n) { (D.paragraflar(d.xml[n]).map(function (p) { return D.metin(p.xml); }).join(' ').match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).forEach(function (k) { if (kalan.indexOf(k) < 0) kalan.push(k); }); });
     if (kalan.length) return { hata: 'Doldurulamayan yerler kaldı: ' + kalan.join(', '), eksik: [] };
-    d.xml['word/document.xml'] = imzaBirlikte(imzaSekme(sayfaSonuTemizle(d.xml['word/document.xml']))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
+    d.xml['word/document.xml'] = imzaBirlikte(imzaSekme(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml'])))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
   }
   /* FAZ 19: gövdenin üst düzey öğelerinde art arda zorunlu sayfa sonu ve aralarındaki boş paragraf yığınları boş sayfa bırakır.
@@ -161,6 +161,33 @@
     });
     return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
   }
+  /* Kesme işaretinden sonraki ek doldurulan ada uymaz: taslakta "{{OGRETMEN_KARMA}}’ dır" → "Deneme FEN’ dır". Ek ünlü ve ünsüz
+     uyumuyla yeniden yazılır, araya giren boşluk atılır ("Deneme FEN’dir", "Ayşe KAYA’dır", "Ahmet ÖZTÜRK’tür"). Yazı birden çok
+     parçaya bölünmüş olabilir: paragrafın yazısı birleştirilip değişen aralık parçalara geri dağıtılır. */
+  function ekUyumu(xml) {
+    var TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, EK = /([A-Za-zÇĞİÖŞÜçğıöşü]+)([’']) ?(d[ıiuü]r|t[ıiuü]r)(?![a-zçğıöşü])/g;
+    return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, function (p) {
+      if (p.indexOf('’') < 0 && p.indexOf("'") < 0) return p;
+      var T = '', m; TRE.lastIndex = 0; while ((m = TRE.exec(p))) T += m[1];
+      var deg = []; EK.lastIndex = 0;
+      while ((m = EK.exec(T))) {
+        var w = m[1].toLocaleLowerCase('tr'), u = (w.match(/[aeıioöuü](?=[^aeıioöuü]*$)/) || [''])[0]; if (!u) continue;
+        var ek = (/[çfhkpsşt]$/.test(w) ? 't' : 'd') + { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }[u] + 'r', a = m.index + m[1].length + 1;
+        if (T.slice(a, m.index + m[0].length) !== ek) deg.push([a, m.index + m[0].length, ek]);
+      }
+      for (var d = deg.length - 1; d >= 0; d--) {
+        var g0 = deg[d][0], g1 = deg[d][1], s = deg[d][2], o = 0, kondu = false;
+        p = p.replace(TRE, function (all, ic) {
+          var a = o, b = o + ic.length; o = b;
+          if (b <= g0 || a >= g1 || (a === b)) return all;
+          var on = ic.slice(0, Math.max(0, g0 - a)), son = ic.slice(Math.max(0, g1 - a));
+          if (!kondu) { kondu = true; return '<w:t xml:space="preserve">' + on + s + son + '</w:t>'; }
+          return '<w:t xml:space="preserve">' + on + son + '</w:t>';
+        });
+      }
+      return p;
+    });
+  }
   function imzaBirlikte(xml) {
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
     var L = ustOgeler(xml.slice(b0 + 8, b1)), P = [], degisti = false;
@@ -238,6 +265,6 @@
     z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>');
     return z.generateAsync({ type: 'uint8array' });
   }
-  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle, imzaBirlikte: imzaBirlikte, imzaSekme: imzaSekme, pdfKirilma: pdfKirilma };
+  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle, imzaBirlikte: imzaBirlikte, imzaSekme: imzaSekme, ekUyumu: ekUyumu, pdfKirilma: pdfKirilma };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { evrakDocx: API });
 })(typeof window !== 'undefined' ? window : globalThis);

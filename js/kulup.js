@@ -143,14 +143,26 @@
       else if (/[aeoö]n[ıiuü]n$/.test(a)) a = a.slice(0, -2); else if (/[^aeıioöuü][ıiuü]n$/.test(a) && a.length > 4 && !/^(bugün|düğün|dün)$/i.test(a)) a = a.slice(0, -2).replace(/b$/, 'p').replace(/d$/, 't').replace(/c$/, 'ç').replace(/ğ$/, 'k');
       return a + b;
     });
-    KURAL.forEach(function (k) { y = y.replace(k[0], k[1]); });
+    var tamlayanYok = y === t;
+    // fiil yalnız cümle/yan cümle sonunda çekimlenir: "gezilecek yerlere" (sıfat-fiil) "gezildi yerlere" olmaz
+    var SON = '(?=[.,;:!]|\\s*$|\\s+(?:ve|veya|ile|ya da)\\s)';
+    KURAL.forEach(function (k) { y = y.replace(new RegExp(k[0].source + SON, 'gi'), k[1]); });
+    // "…çalışmaların öğrencilere aktarılması" → "…çalışmalar öğrencilere aktarıldı": sondaki -ması'nın tamlayanı uzaktaysa da yalın olur
+    if (/m[ae]s[ıi]\s*$/.test(t) && tamlayanYok) {
+      var ks = y.split(' '); // son çoğul tamlayan: "isimlerinin" → "isimleri", "yazıların" → "yazılar"
+      for (var q = ks.length - 2; q >= 0; q--) {
+        if (/l[ae]r[ıi]n[ıi]n$/.test(ks[q])) { ks[q] = ks[q].slice(0, -3); break; }
+        if (/l[ae]r[ıi]n$/.test(ks[q])) { ks[q] = ks[q].slice(0, -2); break; }
+      }
+      y = ks.join(' ');
+    }
     // kalan gelecek zaman: "çalışılacaktır" -> "çalışıldı" (ses uyumuyla)
     // "-ması/-mesi" yalnız cümle sonundaysa fiildir ("panonun hazırlanması"); ortada isimdir ("değerlendirmesi yapılacak" → "değerlendirmesi yapıldı")
     var gecmisYap = function (m, kok) {
       var u = (kok.match(/[aeıioöuü](?=[^aeıioöuü]*$)/) || ['a'])[0], v = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }[u];
       return kok + (/[çfhkpsşt]$/.test(kok) ? 't' : 'd') + v;
     };
-    y = y.replace(/([A-Za-zÇĞİÖŞÜçğıöşü]+?)(?:acak|ecek)(?:t[ıi]r)?(?=[\s.,;]|$)/g, gecmisYap);
+    y = y.replace(/([A-Za-zÇĞİÖŞÜçğıöşü]+?)(?:acak|ecek)(?:t[ıi]r)?(?=[.,;:!]|\s*$|\s+(?:ve|veya|ile|ya da)\s)/g, gecmisYap);
     y = y.replace(/([A-Za-zÇĞİÖŞÜçğıöşü]+?)(?:mas[ıi]|mes[ıi])(?:t[ıi]r)?(?=[.,;]?\s*$)/, gecmisYap);
     if (y === t) y = t + ' yapıldı';
     return bosluk(y).replace(/\.$/, '') + '.';
@@ -232,9 +244,37 @@
     }
     void ara; return { xml: out, adet: ls.length };
   }
+  /* "İŞ BİRLİĞİ YAPACAĞI … KULÜPLER" listesinde kulübün kendisi olmaz: kendi adı ({{KULUP_ADI}} işareti ya da adın yazılı hâli) ve
+     aynı kulübün ikinci kez yazılışı (büyük/küçük harf farkı) paragrafıyla silinir. */
+  function kendiniAt(xml, ad) {
+    var ps = T.ust(xml, 'w:p'), h = -1, kul = function (s) { return bosluk(s).toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9]+/g, ' ').replace(/\s*kul[üu]b[üu]\s*$/, '').trim(); };
+    ps.forEach(function (p, i) { if (h < 0 && /İŞ\s*BİRLİĞİ\s+YAPACAĞI|İş\s*[Bb]irliği\s+[Yy]apacağı/.test(bosluk(T.metin(p.xml)))) h = i; });
+    if (h < 0) return xml;
+    var kendi = kul(String(ad || '')), gor = {}, sil = [];
+    for (var i = h + 1; i < ps.length; i++) {
+      var t = bosluk(T.metin(ps[i].xml)); if (IB_DUR.test(t)) break;
+      if (!t) { if (Object.keys(gor).length) break; continue; }
+      if (/:\s*$/.test(t)) continue;
+      var k = kul(t.replace(/^\s*(\d+|[a-zçğıöşü])\s*[.)]\s*/i, ''));
+      if (/\{\{\s*KULUP_ADI/.test(t) || (kendi && k === kendi) || gor[k]) sil.push(ps[i]); else gor[k] = 1;
+    }
+    for (var j = sil.length - 1; j >= 0; j--) xml = xml.slice(0, sil[j].start) + xml.slice(sil[j].end);
+    return xml;
+  }
+  /* Plan dosyasında kulüp adı BÜYÜK yazılmışsa ("GEZİ Kulübü internet sayfası") cümle içinde başlık biçimine çevrilir ("Gezi Kulübü"). */
+  function adDuzelt(plan, ad) {
+    var a = String(ad || '').replace(/\s+kul[üu]b[üu]\s*$/i, '').trim(), U = a.toLocaleUpperCase('tr');
+    if (!a || a !== U || !/[A-ZÇĞİÖŞÜ]/.test(a)) return plan;
+    var bas = function (w) { return w.charAt(0) + w.slice(1).toLocaleLowerCase('tr'); };
+    var yeni = a.split(' ').map(function (w, i) { var k = w.toLocaleLowerCase('tr'); return i && /^(ve|ile|veya)$/.test(k) ? k : w.split('-').map(bas).join('-'); }).join(' ');
+    var re = new RegExp(U.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s+[Kk]ul[üu]b)', 'g'), o = {};
+    Object.keys(plan).forEach(function (k) { o[k] = Array.isArray(plan[k]) ? plan[k].map(function (l) { return String(l).replace(re, yeni); }) : plan[k]; });
+    return o;
+  }
   // kulup: {ad, alanlar, plan, ay ('Ekim')}. Dönen: {xml, rapor:[{tur, satir}], uyari:[]}
   function doldur(xml, kulup) {
-    kulup = kulup || {}; var plan = kulup.plan || {}, var_ = Object.keys(plan).length > 0, rapor = [], uyari = [], sira = 0;
+    kulup = kulup || {};
+    var plan = adDuzelt(kulup.plan || {}, kulup.ad), var_ = Object.keys(plan).length > 0, rapor = [], uyari = [], sira = 0;
     var tl = T.ust(xml, 'w:tbl'), yeni = {};
     tl.forEach(function (t, i) {
       var rs = T.satirlar(t.xml), bas = UP(rs.slice(0, 2).map(function (r) { return duz(r.xml); }).join(' '));
@@ -253,13 +293,14 @@
       out = s.xml; if (s.adet) rapor.push({ tur: 'kulupSonuc', satir: s.adet });
     }
     if ((kulup.alanlar || []).length) {
-      var a = paragrafBlok(out, /ÇALIŞMA ALANI/i, ALAN_DUR, kulup.alanlar);
+      var a = paragrafBlok(out, /ÇALIŞMA ALANI/i, ALAN_DUR, adDuzelt({ l: kulup.alanlar }, kulup.ad).l);
       out = a.xml; if (a.adet) rapor.push({ tur: 'kulupAlan', satir: a.adet });
     }
     if ((kulup.isbirligi || []).length) { // FAZ 21
       var ib = paragrafBlok(out, /İŞ\s*BİRLİĞİ\s+YAPACAĞI|İş\s*[Bb]irliği\s+[Yy]apacağı/, IB_DUR, kulup.isbirligi);
       out = ib.xml; if (ib.adet) rapor.push({ tur: 'kulupIsbirligi', satir: ib.adet });
     }
+    out = kendiniAt(out, kulup.ad);
     if (!var_ && /\bAYLAR\b|FAALİYET TARİHİ/.test(UP(tl.map(function (t) { return duz(t.xml); }).join(' '))) && !/bilim/i.test(kulup.ad || ''))
       uyari.push((kulup.ad ? kulup.ad.replace(/\s*Kulübü\s*$/i, '') + ' Kulübü' : 'Bu kulüp') + ' için çalışma planı sistemde yok: etkinlik tabloları taslaktaki örnek yazılarla kaldı. Yönetici, Evrak > Kulüp > Kulüpler bölümünden kulübün plan dosyasını yükleyebilir.');
     return { xml: out, rapor: rapor, uyari: uyari };
