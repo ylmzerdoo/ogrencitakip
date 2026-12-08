@@ -135,7 +135,12 @@
     [/incelenir/gi, 'incelendi'], [/paylaşılır/gi, 'paylaşıldı'], [/eklenir/gi, 'eklendi'], [/düzenlenir/gi, 'düzenlendi'], [/gerçekleştirilir/gi, 'gerçekleştirildi'],
     [/yapılır/gi, 'yapıldı'], [/edilir/gi, 'edildi']];
   function yapildi(l) {
-    var t = sade(l).replace(/\.$/, ''); if (!t) return '';
+    var t = sade(l).replace(/[\s.,;:]+$/, ''); if (!t) return '';
+    /* kazanım maddesi "…alışkanlığı edinebilme" → "…alışkanlığı edinmeye yönelik çalışmalar yapıldı." */
+    var yb = /^(.*\S)\s+([A-Za-zÇĞİÖŞÜçğıöşü]+?)y?(abilme|ebilme)$/.exec(t);
+    if (yb) return yb[1] + ' ' + yb[2] + (yb[3] === 'abilme' ? 'maya' : 'meye') + ' yönelik çalışmalar yapıldı.';
+    /* belirli gün/hafta adı: "Dünya AIDS Günü (1 Aralık)" → "… ile ilgili etkinlikler yapıldı." */
+    if (/(Günü|Haftası|Günleri|Bayramı|Yılı)\s*(\([^)]*\))?$/.test(t) && !/m[ae]s[ıi]\b/.test(t)) return t + ' ile ilgili etkinlikler yapıldı.';
     if (/(yapıldı|edildi|alındı|olundu|landı|lendi|uldu|üldü|ndı|ndi|ıldı|ildi|tı|ti|dı|di)\s*$/i.test(t)) return t + '.';
     // "üyelerinin belirlenmesi" -> "üyeleri belirlendi", "planın hazırlanması" -> "plan hazırlandı"
     var y = t.replace(/(\S+)(\s+\S+m[ae]s[ıi])(?=[\s.,;]|$)/g, function (m, a, b) {
@@ -151,6 +156,8 @@
     if (/m[ae]s[ıi]\s*$/.test(t) && tamlayanYok) {
       var ks = y.split(' '); // son çoğul tamlayan: "isimlerinin" → "isimleri", "yazıların" → "yazılar"
       for (var q = ks.length - 2; q >= 0; q--) {
+        /* "alanların görev ve sorumlulukları hakkında": tamlayanın kendi tamlananı (iyelikli) varsa yalın olmaz */
+        if (/n$/.test(ks[q]) && ks.slice(q + 1, Math.min(ks.length - 1, q + 4)).some(function (w) { return /(l[ae]r[ıi]|[aeıioöuü]s[ıiuü])$/.test(w); })) break;
         if (/l[ae]r[ıi]n[ıi]n$/.test(ks[q])) { ks[q] = ks[q].slice(0, -3); break; }
         if (/l[ae]r[ıi]n$/.test(ks[q])) { ks[q] = ks[q].slice(0, -2); break; }
       }
@@ -218,14 +225,24 @@
   // Aylık rapor: "FAALİYET TARİHİ | YAPILAN ÇALIŞMALAR" — veri satırları seçilen ayın etkinlikleri olur (ilk veri satırı örnek)
   /* haftalar (çerçeveden, tatil dahil): etkinlikler tatil olmayan haftalara sırayla dağıtılır, FAALİYET TARİHİ o haftanın tarihi */
   var AYS = ['eylül', 'ekim', 'kasım', 'aralık', 'ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos'];
-  function gunSira(g, ay) { var i = AYS.indexOf(String(ay || '').toLocaleLowerCase('tr')); return i < 0 ? -1 : i * 40 + (+g); }
+  var AY_GUN = [30, 31, 30, 31, 31, 28, 31, 30, 31, 30, 31, 31];
+  /* okul yılı içindeki gün sırası (Eylül 1 = 1); ay sınırında uzaklık doğru ölçülsün diye gerçek gün sayılarıyla */
+  function gunSira(g, ay) { var i = AYS.indexOf(String(ay || '').toLocaleLowerCase('tr')); if (i < 0) return -1; var t = +g; for (var k = 0; k < i; k++) t += AY_GUN[k]; return t; }
   /* "2-6 Kasım", "29 Eylül-3 Ekim" → [baş, son] okul yılı sırası */
   function haftaAraligi(t) {
     var m = /(\d{1,2})\s*([A-Za-zÇĞİÖŞÜçğıöşü]+)?\s*[-–]\s*(\d{1,2})\s*([A-Za-zÇĞİÖŞÜçğıöşü]+)/.exec(String(t || '')); if (!m) return null;
     var b = gunSira(m[1], m[2] || m[4]), s = gunSira(m[3], m[4]); return b < 0 || s < 0 ? null : [b, s];
   }
   /* etkinlik yazısındaki ilk tarih: "Atatürk Haftası (10-16 Kasım)" → 10 Kasım */
-  function etkinlikGunu(t) { var m = /(\d{1,2})(?:\s*[-–]\s*\d{1,2})?\s+(Eylül|Ekim|Kasım|Aralık|Ocak|Şubat|Mart|Nisan|Mayıs|Haziran)/i.exec(String(t || '')); return m ? gunSira(m[1], m[2]) : -1; }
+  /* etkinlik yazısındaki tarih aralığı: "(12-18 Aralık)" → [12 Ara, 18 Ara], "(29 Ekim-4 Kasım)", "(24 Kasım)" → tek gün */
+  var AYA = '(Eylül|Ekim|Kasım|Aralık|Ocak|Şubat|Mart|Nisan|Mayıs|Haziran)';
+  function etkinlikAraligi(t) {
+    t = String(t || '');
+    var m = new RegExp('(\\d{1,2})(?:\\s*' + AYA + ')?\\s*[-–]\\s*(\\d{1,2})\\s*' + AYA, 'i').exec(t);
+    if (m) { var b = gunSira(m[1], m[2] || m[4]), s = gunSira(m[3], m[4]); if (b >= 0 && s >= b) return [b, s]; }
+    m = new RegExp('(\\d{1,2})\\s*' + AYA, 'i').exec(t); if (!m) return null;
+    var g = gunSira(m[1], m[2]); return g < 0 ? null : [g, g];
+  }
   /* ls: etkinlik yazıları. Dönen: [{i: yazının sırası, tarih}] hafta sırasıyla; tarihi yazan etkinlik o haftaya (tatil değilse), diğerleri tatil olmayan haftalara eşit */
   function haftaTarihleri(ls, haftalar) {
     var n = ls.length; if (!haftalar || !haftalar.length) return [];
@@ -233,8 +250,12 @@
     if (!acik.length) return [];
     var ar = haftalar.map(function (h) { return haftaAraligi(h.tarih); }), yer = [];
     for (var i = 0; i < n; i++) {
-      var k = acik[Math.min(acik.length - 1, Math.floor(i * acik.length / n))], g = etkinlikGunu(ls[i]);
-      if (g >= 0) acik.forEach(function (j) { if (ar[j] && g >= ar[j][0] && g <= ar[j][1]) k = j; });
+      var k = acik[Math.min(acik.length - 1, Math.floor(i * acik.length / n))], e = etkinlikAraligi(ls[i]);
+      /* en çok örtüşen açık hafta; hiçbiriyle örtüşmüyorsa (hafta sonu / tatil / ay kenarı) en yakın açık hafta (en çok 6 gün) */
+      if (e) {
+        var puan = -7;
+        acik.forEach(function (j) { if (!ar[j]) return; var o = Math.min(e[1], ar[j][1]) - Math.max(e[0], ar[j][0]); if (o > puan) { puan = o; k = j; } });
+      }
       yer.push({ i: i, k: k });
     }
     yer.sort(function (a, b) { return a.k - b.k || a.i - b.i; });
@@ -294,6 +315,18 @@
     for (var j = sil.length - 1; j >= 0; j--) xml = xml.slice(0, sil[j].start) + xml.slice(sil[j].end);
     return xml;
   }
+  /* Plan yazısında kapanmamış parantez: "Öğretmenler Günü (24 Kasım Mahallî Kurtuluş Günleri" → "(24 Kasım) Mahallî…";
+     tarih yoksa satır sonunda kapatılır (sondaki noktadan önce). */
+  var AY_RE = '(?:Eylül|Ekim|Kasım|Aralık|Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos)';
+  var PAR_TARIH = new RegExp('\\((\\s*\\d{1,2}(?:\\s+' + AY_RE + ')?(?:\\s*[-–]\\s*\\d{1,2})?\\s+' + AY_RE + ')(?=[^)]*$)', 'i');
+  function parantezKapat(l) {
+    l = String(l); var ac = (l.match(/\(/g) || []).length, ka = (l.match(/\)/g) || []).length;
+    if (ac <= ka) return l;
+    var m = PAR_TARIH.exec(l);
+    if (m && l.slice(m.index + m[0].length).trim()) return l.slice(0, m.index + m[0].length) + ')' + l.slice(m.index + m[0].length);
+    return l.replace(/\s*([.!]?)\s*$/, ')$1');
+  }
+  function parantez(plan) { var o = {}; Object.keys(plan).forEach(function (k) { o[k] = Array.isArray(plan[k]) ? plan[k].map(parantezKapat) : plan[k]; }); return o; }
   /* Plan dosyasında kulüp adı BÜYÜK yazılmışsa ("GEZİ Kulübü internet sayfası") cümle içinde başlık biçimine çevrilir ("Gezi Kulübü"). */
   function adDuzelt(plan, ad) {
     // kulüp adı kayıtta "Gezi" de olsa plan dosyasında "GEZİ kulübü" yazılmış olabilir: BÜYÜK yazılışı aranır
@@ -318,7 +351,7 @@
   // kulup: {ad, alanlar, plan, ay ('Ekim')}. Dönen: {xml, rapor:[{tur, satir}], uyari:[]}
   function doldur(xml, kulup) {
     kulup = kulup || {};
-    var plan = adDuzelt(kulup.plan || {}, kulup.ad), var_ = Object.keys(plan).length > 0, rapor = [], uyari = [], sira = 0;
+    var plan = parantez(adDuzelt(kulup.plan || {}, kulup.ad)), var_ = Object.keys(plan).length > 0, rapor = [], uyari = [], sira = 0;
     var tl = T.ust(xml, 'w:tbl'), yeni = {};
     tl.forEach(function (t, i) {
       var rs = T.satirlar(t.xml), bas = UP(rs.slice(0, 2).map(function (r) { return duz(r.xml); }).join(' '));
@@ -327,7 +360,11 @@
         if (r.adet) rapor.push({ tur: 'kulupPlan', satir: r.adet });
       } else if (/FAALİYET TARİHİ/.test(bas) && /YAPILAN ÇALIŞMA/.test(bas)) {
         var ay = UP(kulup.ay || ''), ls = plan[ay] || [];
-        if (var_ && !ls.length && ay) uyari.push('Kulübün planında ' + kulup.ay + ' ayı için etkinlik yok; aylık rapor tablosu taslaktaki gibi kaldı.');
+        if (var_ && !ls.length && ay) {
+          /* planda bu ay yok: taslağın örnek satırları (kulüp seçimi, tanıtım toplantısı…) geçmiş zaman + hafta tarihiyle yazılır */
+          ls = T.satirlar(t.xml).slice(1).map(function (r) { var c = T.hucreler(r.xml); return c.length ? paragrafYazilari(c[c.length - 1].xml).join(' ').trim() : ''; }).filter(function (s) { return s && !/YAPILAN ÇALIŞMA/i.test(s); });
+          uyari.push('Kulübün planında ' + kulup.ay + ' ayı için etkinlik yok; aylık rapor tablosuna taslağın örnek çalışmaları yazıldı.');
+        }
         var r2 = aylikTablo(t.xml, ls.map(yapildi), kulup.haftalar); /* "YAPILAN ÇALIŞMALAR": geçmiş zaman */ yeni[i] = r2.xml; if (r2.adet) rapor.push({ tur: 'kulupAylik', satir: r2.adet });
       }
     });
@@ -408,6 +445,6 @@
     return { xml: xml, adet: isler.length, eksik: eksik };
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR, haftaTarihleri: haftaTarihleri, aylikTablo: aylikTablo };
+  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR, haftaTarihleri: haftaTarihleri, aylikTablo: aylikTablo, parantezKapat: parantezKapat };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { kulup: API });
 })(typeof window !== 'undefined' ? window : globalThis);
