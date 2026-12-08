@@ -45,7 +45,7 @@ workflows:
   android-deneme:
     name: FENOMENAL Android deneme (APK)
     max_build_duration: 45
-    instance_type: linux_x2
+    instance_type: mac_mini_m2   # ücretsiz planda yalnız macOS M2 var (Linux ücretli)
     working_directory: mobil
     environment:
       node: 20
