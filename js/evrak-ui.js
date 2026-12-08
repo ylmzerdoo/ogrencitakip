@@ -683,14 +683,17 @@
   }
   async function doldurEkrani(aid, id) {
     var A = E.aile(aid); app.innerHTML = '<p class="mut">Şablon hazırlanıyor...</p>';
+    var h0 = location.hash, gitti = function () { return location.hash !== h0; }; /* yavaş yüklenen şablon başka sayfaya geçildiyse yeni sayfanın üstüne çizilmez */
     var s, buf, inc, pre = secOku(id), SL = [];
     try {
       SL = await F.sablonlar.liste(); s = SL.filter(function (x) { return x.id === id; })[0];
       if (!s || !E.gorunur(s, ben(), F.dersBul)) throw new Error('Şablon bulunamadı ya da senin branşına ait değil.');
       buf = await F.sablonlar.dosya(s); inc = await F.evrakDocx.incele(buf, null, aid);
     } catch (e) { app.innerHTML = '<div class="btns"><a class="btn x" href="#/evrak/' + aid + '">← ' + esc(A.ad) + '</a></div><p class="bad">' + esc(e.message) + '</p>'; return; }
+    if (gitti()) return;
     var H = hafiza(); H.ortak = H.ortak || {}; H.sablon = H.sablon || {}; var onceki = H.sablon[id] || {};
     var AYR = {}; try { if (F.ayar && BEN) AYR = await F.ayar.oku(BEN.id); } catch (e) {}
+    if (gitti()) return;
     var seviye = pre.seviye || E.evrakSinif(s) || '';
     // rehberlik/ŞÖK: aynı türün her sınıf seviyesi için ayrı şablonu var; Sınıf / şube seçimi seviyeyi de belirler (başka seviye seçilince o şablon açılır)
     var SLg = SL.filter(function (x) { return x.aile === aid && E.gorunur(x, ben(), F.dersBul) && E.evrakTur(x, aid) === E.evrakTur(s, aid); });
@@ -699,7 +702,7 @@
     var oto = aid === 'yillik' || aid === 'bep' || (aid === 'dyk' && !!E.kapsamTahmin(s)); // yalnız sınıf seviyesi seçilir, çerçeve öğretmenin branşından
     // kulüp: seçilen kayıtlı kulüp (sihirbazdan ya da son seçilen); evrak türü yönetmelikse öğrenci/görev formu açılır
     var kTur = aid === 'kulup' ? E.evrakTur(s, 'kulup') : '', KL = [], klp = null;
-    if (aid === 'kulup') { try { KL = await F.kulupler.liste(); } catch (e) {} klp = KL.filter(function (k) { return k.id === (pre.kulup || H.ortak.kulupId); })[0] || (KL.length === 1 ? KL[0] : null); }
+    if (aid === 'kulup') { try { KL = await F.kulupler.liste(); } catch (e) {} klp = KL.filter(function (k) { return k.id === (pre.kulup || H.ortak.kulupId); })[0] || (KL.length === 1 ? KL[0] : null); if (gitti()) return; }
     var kUyeSay = klp && H.ortak.kulupUye && H.ortak.kulupUye[klp.id] ? H.ortak.kulupUye[klp.id].length : 0;
     var bTur = aid === 'bep' ? E.evrakTur(s, 'bep') : '';
     var yerDa = inc.isaretler.some(function (x) { return x.anahtar === 'TOPLANTI_YERI_DA'; });
@@ -756,7 +759,7 @@
       .forEach(function (a, i, L) { if (!i) UYE_ILK = a.anahtar; a.ad = L.length === 1 ? 'Zümre üyesi (diğer öğretmen)' : 'Zümre üyesi ' + (i + 1); });
     // 4: zümrede sınav tarihi girilmez: ortak sınav tarihleri Öğretmen Dosyası'ndaki "Çalışma Takvimi" PDF'inden (sarı işaretli günler)
     var TKV = null;
-    if (aid === 'zumre' && F.takvim && AL.some(function (a) { return /^SINAV_\d_\d$/.test(a.anahtar); })) { try { TKV = await F.takvim.sinavTarihleri(); } catch (e) { TKV = { hata: e.message }; } }
+    if (aid === 'zumre' && F.takvim && AL.some(function (a) { return /^SINAV_\d_\d$/.test(a.anahtar); })) { try { TKV = await F.takvim.sinavTarihleri(); } catch (e) { TKV = { hata: e.message }; } if (gitti()) return; }
     var TP = aid !== 'zumre' && inc.tablolar && inc.tablolar.length ? tabloPaneli(inc.tablolar, s, H, onceki, { seviye: seviye, oto: oto, kapsam: E.kapsamTahmin(s), haftaGeldi: haftaGeldi,
       kulupForm: aid !== 'kulup' || kTur === 'yonetmelik' || !kTur, kulupId: klp ? klp.id : '', donem: bTur === '1' || bTur === '2' ? bTur : '',
       formOg: aid === 'bep' && AL.some(function (a) { return a.anahtar === 'OGRENCI_AD'; }) && AL.some(function (a) { return a.anahtar === 'SINIF'; }) ? function () {
