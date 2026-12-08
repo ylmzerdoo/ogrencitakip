@@ -246,7 +246,7 @@
         if (st[k]) { yol += '<a href="#" data-geri="' + k + '" title="Değiştir">' + esc(etiket(k)) + '</a>'; continue; }
         if (k === 'tur' && turlar().length === 1) { st.tur = turlar()[0][0]; yol += '<a href="#" data-geri="' + k + '" title="Değiştir">' + esc(etiket(k)) + '</a>'; continue; }
         var sec = k === 'sinif' ? ['5', '6', '7', '8'].map(function (n) { return [n, n + '. Sınıf']; }) : k === 'kulup' ? KL.map(function (x) { return [x.id, x.ad + ' Kulübü']; }) : k === 'kat' ? Z.katlar : turlar();
-        var kartli = k === 'kat' || (k === 'tur' && i === Z.adimlar.length - 1); // 3: kategori / tür kartları kendi belgelerini listeler (PDF, Word, Sil)
+        var kartli = false; /* kural 3: belgeler kartın dışında listelenmez; yalnız kartın içindeki "Bu karttaki belgeler" alanında */
         h += '<h3 style="margin:6px 0 8px">' + ADI[k] + ' seç</h3>' + (sec.length ? '<div class="' + (kartli ? 'bkartlar' : 'tiles') + '">' + sec.map(function (x, j) {
           var bas = x[3] ? '<a class="tile buyuk k' + (j % 6 + 1) + '" href="' + x[3] + '">' + esc(x[1]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</a>'
             : kart('data-' + k + '="' + esc(x[0]) + '"', j, esc(x[1]) + (x[2] && k === 'kat' ? '<small>' + esc(x[2]) + '</small>' : ''));
@@ -941,7 +941,14 @@
       b.disabled = true; d.className = 'mut'; d.textContent = 'Hazırlanıyor...'; await (F.ciz ? F.ciz() : 0); // FAZ 21: önce ekran çizilsin
       try {
         if (inc.tablolar.indexOf('ogrenciListe') >= 0 && form.SINIF) { try { app._og = await ogrenciler(form.SINIF); } catch (e) { app._og = []; } }
-        var r = await F.evrakDocx.doldur(buf, form, { katilimcilar: katOku(), yazman: $('evYaz') ? $('evYaz').value : '', ogrenciler: inc.tablolar.indexOf('ogrenciListe') >= 0 ? (app._og || []) : [], tablo: tv ? tv.veri : null, aile: aid, kulup: kulupVeri, satirSil: perf2 ? ['PERFORMANS_3'] : [] });
+        var dBuf = buf, ekUyari = [];
+        if (aid === 'rehberlik' && E.evrakTur(s, 'rehberlik') === 'aylik') {
+          var ra = await rehberAylikBuf(buf, SL, gD, form.AY || form.AY_ADI || '');
+          if (ra.hata) { d.className = 'bad'; d.textContent = ra.hata + ' (dosya indirilmedi)'; return; }
+          dBuf = ra.buf; ekUyari = ra.uyari || [];
+        }
+        if (kulupVeri && kulupVeri.ay) kulupVeri.haftalar = await ayHaftalari(gD, kulupVeri.ay);
+        var r = await F.evrakDocx.doldur(dBuf, form, { katilimcilar: katOku(), yazman: $('evYaz') ? $('evYaz').value : '', ogrenciler: inc.tablolar.indexOf('ogrenciListe') >= 0 ? (app._og || []) : [], tablo: tv ? tv.veri : null, aile: aid, kulup: kulupVeri, satirSil: perf2 ? ['PERFORMANS_3'] : [] });
         if (r.hata) {
           var adlar = r.eksik.map(function (k) { var t = E.taban(k).taban; if (/^SINIF_/.test(t)) t = 'SINIF'; if (t === 'DERS_OGRETMENI') t = 'DERS_ADI'; var i = app.querySelector('[data-k="' + t + '"]'); if (i) { i.style.outline = '2px solid #dc2626'; var dt = i.closest('details'); if (dt) dt.open = true; var sg = i.closest('#evSis'); if (sg) sg.hidden = false; } var a = AL.filter(function (x) { return x.anahtar === t; })[0]; return a ? a.ad : (E.alan ? (E.alan(t) || {}).ad || t : t); });
           d.className = 'bad'; d.textContent = r.hata + (adlar.length ? ' Doldur: ' + adlar.filter(function (x, i) { return adlar.indexOf(x) === i; }).join(', ') : '') + ' (dosya indirilmedi)'; return;
@@ -955,7 +962,7 @@
         if (aid === 'bep' && tv && tv.veri && tv.veri.bep && tv.veri.bep.ogrenciler) { var bo2 = tv.veri.bep.ogrenciler[0]; onEk = bo2.sinif.replace('/', '-') + ' ' + bo2.ad + ' '; }
         var dosAd = onEk + bAd + '.docx';
         indir(r.bytes, dosAd);
-        var ozet = ''; // yalnız uyarılar gösterilir
+        var ozet = ekUyari.length ? '<br><span class="bad">' + ekUyari.map(esc).join('<br>') + '</span>' : ''; /* yalnız uyarılar gösterilir */
         if (r.tablo) { var tr = {}; r.tablo.rapor.forEach(function (x) { tr[x.tur] = tr[x.tur] || { satir: x.satir, adet: 0 }; tr[x.tur].adet++; });
           void tr; if (r.tablo.uyari.length) ozet += '<br><span class="bad">' + r.tablo.uyari.filter(function (x, i, a) { return a.indexOf(x) === i; }).map(esc).join('<br>') + '</span>'; }
         d.className = 'ok'; d.innerHTML = 'İndirildi.' + ozet;
@@ -977,6 +984,27 @@
   function seviyeVars(g) { if (/^[5-8]$/.test(g || '')) return g; var s = subeler()[0]; return s && /^[5-8]/.test(s) ? s.charAt(0) : '5'; }
   // öğretmenin sınıftaki çerçevesi (Sosyal 8 → İnkılap; İngilizce ÇYDEM → ingilizce_cydem)
   function cerId(g) { var d = BEN ? BEN.ders : (S.bilgi.ders || S.dersId); return F.programTur ? F.programTur.cerceveId(d, g) : (F.dersBul(d) || ''); }
+  /* Ayın çerçeve haftaları (tatil satırları dahil); çerçeve yoksa null */
+  async function ayHaftalari(g, ay) {
+    if (!ay) return null; g = /^[5-8]$/.test(g || '') ? g : seviyeVars(g);
+    try { var h = F.tablo.sec(await cerceveHaftalar(cerId(g), g), { tur: 'ay', ay: ay }); return h.length ? h : null; } catch (e) { return null; }
+  }
+  /* Rehberlik aylık raporu: kazanımlar sınıfın kendi yıllık çalışma planından hafta hafta (başka sınıfın planı kullanılmaz) */
+  async function rehberAylikBuf(buf, SL, g, ay) {
+    var RA = F.rehberAylik; if (!RA) return { buf: buf };
+    if (!/^[5-8]$/.test(g || '')) return { hata: 'Sınıf / şube seç.' };
+    if (!ay) return { hata: 'Ay seç.' };
+    var pl = (SL || []).filter(function (x) { return x.aile === 'rehberlik' && E.evrakTur(x, 'rehberlik') === 'senebasi' && E.evrakSinif(x) === g && E.gorunur(x, ben(), F.dersBul); })[0];
+    if (!pl) return { hata: g + '. sınıf rehberlik yıllık çalışma planı şablonu yok; başka sınıfın kazanımı kullanılmaz.' };
+    var pz = await JSZip.loadAsync(await F.sablonlar.dosya(pl)), ls = RA.maddeler(await pz.file('word/document.xml').async('string'), ay);
+    var hs = await ayHaftalari(g, ay), uyari = [];
+    if (!hs) { hs = RA.takvimHaftalari(ay, (BEN && BEN.yil) || (S.bilgi && S.bilgi.yil) || ''); uyari.push('Çerçeve okunamadı; haftalar takvimden, tatil haftası işaretlenmedi.'); }
+    if (!ls.length) uyari.push(g + '. sınıf planında ' + ay + ' ayı için kazanım bulunamadı.');
+    var z = await JSZip.loadAsync(buf), r = RA.doldur(await z.file('word/document.xml').async('string'), hs, ls);
+    if (!r.adet) return { buf: buf, uyari: ['Rapor tablosunda hafta bölümü bulunamadı; kazanımlar yazılmadı.'] };
+    z.file('word/document.xml', r.xml);
+    return { buf: await z.generateAsync({ type: 'arraybuffer' }), uyari: uyari };
+  }
   function dersAdi(id) {
     var k = F.programTur ? F.programTur.coz(id)[0] : id, d = F.DERSLER.filter(function (x) { return x.id === k; })[0], a = d ? d.ad : ((BEN && BEN.ders) || '');
     return a.toLocaleLowerCase('tr').replace(/(^|\s)(\S)/g, function (m, a1, b1) { return a1 + b1.toLocaleUpperCase('tr'); }).replace(/\sVe\s/g, ' ve ').replace(/^T\.c\./, 'T.C.');

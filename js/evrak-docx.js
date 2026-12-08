@@ -74,7 +74,7 @@
     var kalan = []; d.adlar.forEach(function (n) { (D.paragraflar(d.xml[n]).map(function (p) { return D.metin(p.xml); }).join(' ').match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).forEach(function (k) { if (kalan.indexOf(k) < 0) kalan.push(k); }); });
     if (kalan.length) return { hata: 'Doldurulamayan yerler kaldı: ' + kalan.join(', '), eksik: [] };
     d.adlar.forEach(function (n) { d.xml[n] = d.xml[n].replace(/<w:highlight\b[^>]*\/>/g, ''); }); // taslaktan kalma sarı vurgu (ör. "2026-2027")
-    d.xml['word/document.xml'] = imzaBirlikte(imzaSekme(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml'])))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
+    d.xml['word/document.xml'] = dizgi(imzaBirlikte(imzaSekme(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml']))))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
   }
   /* FAZ 19: gövdenin üst düzey öğelerinde art arda zorunlu sayfa sonu ve aralarındaki boş paragraf yığınları boş sayfa bırakır.
@@ -282,6 +282,48 @@
     });
     return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
   }
+  /* Kural 4 + 6 (bütün üretilen Word belgeleri):
+     - tablo satırı sayfa arasında bölünmez (her satıra cantSplit; satır sayfaya hiç sığmıyorsa Word yine böler);
+     - paragraflarda dul/yetim satır denetimi (widowControl): sayfa sonunda ya da başında paragrafın tek satırı yalnız kalmaz;
+     - madde başlığı sayfa sonunda yalnız kalmaz (keepNext): BÜYÜK ya da kalın kısa başlık altındaki ilk öğeyle, numaralı kısa madde
+       başlığı altındaki yazı/tabloyla birlikte geçer (art arda kısa madde listeleri zincirlenmez). */
+  function pprEkle(p, ad) {
+    if (new RegExp('<w:' + ad + '\\b').test(p)) return p;
+    var m = /^<w:p\b[^>]*>/.exec(p); if (!m || /\/>$/.test(m[0])) return p;
+    var bas = m[0], geri = p.slice(bas.length);
+    if (/^<w:pPr\/>/.test(geri)) geri = '<w:pPr></w:pPr>' + geri.slice(8);
+    var o = /^<w:pPr(?:\s[^>]*)?>/.exec(geri);
+    if (!o) return bas + '<w:pPr><w:' + ad + '/></w:pPr>' + geri;
+    var ic = geri.slice(o[0].length), kapa = ic.indexOf('</w:pPr>'); if (kapa < 0 || ic.slice(0, kapa).indexOf('<w:pPr') >= 0) return p;
+    var on = ad === 'keepNext' ? (/^<w:pStyle\b[^>]*\/>/.exec(ic) || [''])[0] : /^(?:<w:(?:pStyle|keepNext|keepLines|pageBreakBefore|framePr)\b[^>]*\/>)*/.exec(ic)[0];
+    return bas + o[0] + ic.slice(0, on.length) + '<w:' + ad + '/>' + ic.slice(on.length);
+  }
+  function dizgi(xml) {
+    var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
+    var g = xml.slice(b0 + 8, b1).replace(/<w:cantSplit\b[^>]*\/>/g, '');
+    g = g.replace(/<w:tr\b([^>]*)>(\s*<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?(\s*<w:trPr\/>|\s*<w:trPr>)?/g, function (a, at, ex, tp) {
+      if (/\/$/.test(at)) return a;
+      return '<w:tr' + at + '>' + (ex || '') + (tp && !/\/>/.test(tp) ? '<w:trPr><w:cantSplit/>' : '<w:trPr><w:cantSplit/></w:trPr>');
+    });
+    var L = ustOgeler(g), P = [];
+    L.forEach(function (s, i) { if (/^<w:p\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:(tbl|sdt)\b/.test(s)) P.push({ i: i, tablo: true }); });
+    var KES = /<w:br\b[^>]*w:type="page"|<w:sectPr\b|<w:pageBreakBefore(?![^>]*w:val="(?:0|false)")/;
+    function maddeMi(t, s) { return /<w:numPr>/.test(s) || /^(\d{1,2}|[IVX]{1,4})\s*[.)-]\s*\S/.test(t) || /^[a-zçğıöşü]\)\s/.test(t); }
+    function guclu(t, s) { return t.length >= 3 && ((t === t.toLocaleUpperCase('tr') && /[A-ZÇĞİÖŞÜ]{3}/.test(t)) || /<w:b\/>|<w:b w:val="(?:1|true|on)"\/>/.test(s)); }
+    function govdeMi(t) { return t.length > 100 || /[.!?;]$/.test(t); }
+    P.forEach(function (x, j) {
+      if (x.tablo) return;
+      var s = pprEkle(L[x.i], 'widowControl'), t = x.t;
+      if (t && t.length <= 100 && !/[.,;]$/.test(t) && !KES.test(s)) {
+        var k = j + 1; while (k < P.length && !P[k].tablo && !P[k].t && !KES.test(L[P[k].i])) k++;
+        var sonraki = k < P.length ? P[k] : null, kesik = sonraki && !sonraki.tablo && KES.test(L[sonraki.i]);
+        var birlikte = sonraki && !kesik && (k - j <= 3) && (maddeMi(t, s) ? (sonraki.tablo || govdeMi(sonraki.t)) : guclu(t, s));
+        if (birlikte) { s = pprEkle(s, 'keepNext'); for (var b = j + 1; b < k; b++) L[P[b].i] = pprEkle(L[P[b].i], 'keepNext'); }
+      }
+      L[x.i] = s;
+    });
+    return xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1);
+  }
   // İçinde verilen işaretlerden biri ({{ANAHTAR}} ya da {{ANAHTAR_...}}) geçen tablo satırlarını siler (iç içe tablo içermeyen satırlar)
   function satirSil(xml, anahtarlar) {
     return xml.replace(/<w:tr[ >](?:(?!<w:tr[ >])[\s\S])*?<\/w:tr>/g, function (tr) {
@@ -337,9 +379,9 @@
     var z = new (Z(JSZip))();
     z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
     z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-    z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>');
+    z.file('word/document.xml', dizgi('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>'));
     return z.generateAsync({ type: 'uint8array' });
   }
-  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle, imzaBirlikte: imzaBirlikte, imzaSekme: imzaSekme, ekUyumu: ekUyumu, pdfKirilma: pdfKirilma };
+  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle, imzaBirlikte: imzaBirlikte, dizgi: dizgi, imzaSekme: imzaSekme, ekUyumu: ekUyumu, pdfKirilma: pdfKirilma };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { evrakDocx: API });
 })(typeof window !== 'undefined' ? window : globalThis);

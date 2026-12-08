@@ -216,12 +216,21 @@
     return { xml: tbl, adet: adet, sira: sira };
   }
   // Aylık rapor: "FAALİYET TARİHİ | YAPILAN ÇALIŞMALAR" — veri satırları seçilen ayın etkinlikleri olur (ilk veri satırı örnek)
-  function aylikTablo(tbl, ls) {
+  /* haftalar (çerçeveden, tatil dahil): etkinlikler tatil olmayan haftalara sırayla dağıtılır, FAALİYET TARİHİ o haftanın tarihi */
+  function haftaTarihleri(n, haftalar) {
+    if (!haftalar || !haftalar.length) return [];
+    var acik = []; haftalar.forEach(function (h, i) { if (!h.tatil) acik.push(i); });
+    if (!acik.length) return [];
+    var out = [];
+    for (var i = 0; i < n; i++) { var k = acik[Math.min(acik.length - 1, Math.floor(i * acik.length / n))], h = haftalar[k]; out.push(h.tarih ? String(h.tarih).replace(/\s+/g, ' ').trim() : (k + 1) + '. Hafta'); }
+    return out;
+  }
+  function aylikTablo(tbl, ls, haftalar) {
     var rs = T.satirlar(tbl); if (rs.length < 2 || !ls.length) return { xml: tbl, adet: 0 };
     var cs = T.hucreler(rs[1].xml); if (cs.length < 2) return { xml: tbl, adet: 0 };
     var hk = cs.length - 1, num = numarali(paragrafYazilari(cs[hk].xml)[0] || '');
-    var yaz = num ? numarala(ls) : ls.map(sade);
-    var yeni = yaz.map(function (l) { var d = {}; d[hk] = l; for (var k = 0; k < hk; k++) d[k] = ''; return T.satirYaz(rs[1].xml, d); }).join('');
+    var yaz = num ? numarala(ls) : ls.map(sade), tar = haftaTarihleri(ls.length, haftalar);
+    var yeni = yaz.map(function (l, i) { var d = {}; d[hk] = l; for (var k = 0; k < hk; k++) d[k] = k === 0 && tar[i] ? tar[i] : ''; return T.satirYaz(rs[1].xml, d); }).join('');
     return { xml: tbl.slice(0, rs[1].start) + yeni + tbl.slice(rs[rs.length - 1].end), adet: ls.length };
   }
   // Başlıktan sonraki madde paragraflarını yeni maddelerle değiştirir (biçim ilk maddeden; fazlası kopyalanır, artan silinir)
@@ -302,7 +311,7 @@
       } else if (/FAALİYET TARİHİ/.test(bas) && /YAPILAN ÇALIŞMA/.test(bas)) {
         var ay = UP(kulup.ay || ''), ls = plan[ay] || [];
         if (var_ && !ls.length && ay) uyari.push('Kulübün planında ' + kulup.ay + ' ayı için etkinlik yok; aylık rapor tablosu taslaktaki gibi kaldı.');
-        var r2 = aylikTablo(t.xml, ls.map(yapildi)); /* "YAPILAN ÇALIŞMALAR": geçmiş zaman */ yeni[i] = r2.xml; if (r2.adet) rapor.push({ tur: 'kulupAylik', satir: r2.adet });
+        var r2 = aylikTablo(t.xml, ls.map(yapildi), kulup.haftalar); /* "YAPILAN ÇALIŞMALAR": geçmiş zaman */ yeni[i] = r2.xml; if (r2.adet) rapor.push({ tur: 'kulupAylik', satir: r2.adet });
       }
     });
     var out = xml; Object.keys(yeni).map(Number).sort(function (a, b) { return b - a; }).forEach(function (i) { out = out.slice(0, tl[i].start) + yeni[i] + out.slice(tl[i].end); });

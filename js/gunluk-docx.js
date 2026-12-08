@@ -28,7 +28,7 @@
     z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
     var br = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
     var body = planlar.map(function (p) { return govde(p, ust); }).join(br);
-    z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="850" w:bottom="720" w:left="850" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>');
+    z.file('word/document.xml', (typeof window !== 'undefined' && window.FEN && window.FEN.evrakDocx && window.FEN.evrakDocx.dizgi ? window.FEN.evrakDocx.dizgi : function (x) { return x; })('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="850" w:bottom="720" w:left="850" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>')); /* kural 4+6: satır bölünmez, yalnız satır kalmaz */
     return z.generateAsync({ type: 'uint8array' });
   }
   var api = { docx: docx }; if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FEN = Object.assign(root.FEN || {}, { gunlukDocx: api });

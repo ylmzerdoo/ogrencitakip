@@ -98,10 +98,10 @@
   function tablo(L, ops) {
     ops = ops || {}; var kirli = (F.depo.kisi.kirli && F.depo.kisi.kirli()) || [];
     return '<ul class="belge-liste">' + L.map(function (k) {
-      var r = ROZET[turu(k)] || ['DOSYA', 'bl-d'], alt = [k.zaman ? tarih(k.zaman) : '', ekleyen(k)].filter(Boolean).join(' · ');
+      var r = ROZET[turu(k)] || ['DOSYA', 'bl-d'], alt = ''; /* kural: belge listelerinde tarih, saat, yükleyen gösterilmez */
       var bekl = !k.paylasilan && (kirli.indexOf('belge/' + k.id) >= 0);
       return '<li class="belge-satir"><span class="bl-ik ' + r[1] + '">' + r[0] + '</span><div class="bl-ad"><span class="bl-baslik" title="' + esc(k.ad) + '">' + esc(k.ad) + '</span>' +
-        '<small>' + esc(alt) + (k.guncelDegil ? ' · <span class="bl-eski">' + esc(k.guncelDegil) + '</span>' : '') + '</small>' +
+        (alt || k.guncelDegil ? '<small>' + esc(alt) + (k.guncelDegil ? '<span class="bl-eski">' + esc(k.guncelDegil) + '</span>' : '') + '</small>' : '') +
         (bekl ? '<small class="bl-bulut">Buluta kaydedilemedi, yalnızca bu tarayıcıda duruyor. ' + TEKRAR + '</small>' : '') + '</div>' +
         '<div class="bl-is">' + acDugme(k) + (ops.sil && !k.paylasilan ? '<button class="bl-b bl-sil" type="button" data-sil="' + esc(k.id) + '" title="Sil" aria-label="' + esc(k.ad) + ' sil">' + SVG_SIL + '<span>Sil</span></button>' : '') + '</div></li>';
     }).join('') + '</ul>';
@@ -272,9 +272,9 @@
     async function listele() {
       var L = (await belgeler.liste()).filter(function (k) { return k.tur === 'yukleme'; });
       L.forEach(function (k) { var y = D.yeriBul(k), b = D.bolum(y.bolum), d = D.dilim(y.bolum, y.dilim); k._yer = (b ? b.ad : '') + (d ? ' / ' + d.ad : ''); });
-      $('dL').innerHTML = L.length ? '<table class="t2"><thead><tr><th style="text-align:left">Dosya</th><th>Yer</th><th>Dönem</th><th>Boyut</th><th>Tarih</th><th></th></tr></thead><tbody>' + L.map(function (k) {
+      $('dL').innerHTML = L.length ? '<table class="t2"><thead><tr><th style="text-align:left">Dosya</th><th>Yer</th><th>Dönem</th><th>Boyut</th><th></th></tr></thead><tbody>' + L.map(function (k) {
         var dn = D.donem(k.donem);
-        return '<tr><td style="text-align:left">' + esc(k.ad) + (!k.gizli ? ' <small class="mut">(herkese açık)</small>' : ' <small class="mut">(yalnız sen)</small>') + '</td><td>' + esc(k._yer) + '</td><td>' + (dn ? dn.ad : '—') + '</td><td>' + D.boyutYaz(k.boyut) + '</td><td>' + esc(tarih(k.zaman)) + '</td>' +
+        return '<tr><td style="text-align:left">' + esc(k.ad) + (!k.gizli ? ' <small class="mut">(herkese açık)</small>' : ' <small class="mut">(yalnız sen)</small>') + '</td><td>' + esc(k._yer) + '</td><td>' + (dn ? dn.ad : '—') + '</td><td>' + D.boyutYaz(k.boyut) + '</td>' +
           '<td style="white-space:nowrap">' + acDugme(k) + ' <button class="btn r" data-sil="' + k.id + '">Sil</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="mut">Henüz dosya yüklemedin.</p>';
       baglaTablo($('dL'), L, listele);

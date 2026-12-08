@@ -115,7 +115,7 @@
     var z = new Z();
     z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
     z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-    z.file('word/document.xml', belgeXml(govde));
+    z.file('word/document.xml', (typeof window !== 'undefined' && window.FEN && window.FEN.evrakDocx && window.FEN.evrakDocx.dizgi ? window.FEN.evrakDocx.dizgi : function (x) { return x; })(belgeXml(govde)));
     return await z.generateAsync({ type: 'uint8array' });
   }
 
