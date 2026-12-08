@@ -217,19 +217,36 @@
   }
   // Aylık rapor: "FAALİYET TARİHİ | YAPILAN ÇALIŞMALAR" — veri satırları seçilen ayın etkinlikleri olur (ilk veri satırı örnek)
   /* haftalar (çerçeveden, tatil dahil): etkinlikler tatil olmayan haftalara sırayla dağıtılır, FAALİYET TARİHİ o haftanın tarihi */
-  function haftaTarihleri(n, haftalar) {
-    if (!haftalar || !haftalar.length) return [];
+  var AYS = ['eylül', 'ekim', 'kasım', 'aralık', 'ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos'];
+  function gunSira(g, ay) { var i = AYS.indexOf(String(ay || '').toLocaleLowerCase('tr')); return i < 0 ? -1 : i * 40 + (+g); }
+  /* "2-6 Kasım", "29 Eylül-3 Ekim" → [baş, son] okul yılı sırası */
+  function haftaAraligi(t) {
+    var m = /(\d{1,2})\s*([A-Za-zÇĞİÖŞÜçğıöşü]+)?\s*[-–]\s*(\d{1,2})\s*([A-Za-zÇĞİÖŞÜçğıöşü]+)/.exec(String(t || '')); if (!m) return null;
+    var b = gunSira(m[1], m[2] || m[4]), s = gunSira(m[3], m[4]); return b < 0 || s < 0 ? null : [b, s];
+  }
+  /* etkinlik yazısındaki ilk tarih: "Atatürk Haftası (10-16 Kasım)" → 10 Kasım */
+  function etkinlikGunu(t) { var m = /(\d{1,2})(?:\s*[-–]\s*\d{1,2})?\s+(Eylül|Ekim|Kasım|Aralık|Ocak|Şubat|Mart|Nisan|Mayıs|Haziran)/i.exec(String(t || '')); return m ? gunSira(m[1], m[2]) : -1; }
+  /* ls: etkinlik yazıları. Dönen: [{i: yazının sırası, tarih}] hafta sırasıyla; tarihi yazan etkinlik o haftaya (tatil değilse), diğerleri tatil olmayan haftalara eşit */
+  function haftaTarihleri(ls, haftalar) {
+    var n = ls.length; if (!haftalar || !haftalar.length) return [];
     var acik = []; haftalar.forEach(function (h, i) { if (!h.tatil) acik.push(i); });
     if (!acik.length) return [];
-    var out = [];
-    for (var i = 0; i < n; i++) { var k = acik[Math.min(acik.length - 1, Math.floor(i * acik.length / n))], h = haftalar[k]; out.push(h.tarih ? String(h.tarih).replace(/\s+/g, ' ').trim() : (k + 1) + '. Hafta'); }
-    return out;
+    var ar = haftalar.map(function (h) { return haftaAraligi(h.tarih); }), yer = [];
+    for (var i = 0; i < n; i++) {
+      var k = acik[Math.min(acik.length - 1, Math.floor(i * acik.length / n))], g = etkinlikGunu(ls[i]);
+      if (g >= 0) acik.forEach(function (j) { if (ar[j] && g >= ar[j][0] && g <= ar[j][1]) k = j; });
+      yer.push({ i: i, k: k });
+    }
+    yer.sort(function (a, b) { return a.k - b.k || a.i - b.i; });
+    return yer.map(function (y) { var h = haftalar[y.k]; return { i: y.i, tarih: h.tarih ? String(h.tarih).replace(/\s+/g, ' ').trim() : (y.k + 1) + '. Hafta' }; });
   }
   function aylikTablo(tbl, ls, haftalar) {
     var rs = T.satirlar(tbl); if (rs.length < 2 || !ls.length) return { xml: tbl, adet: 0 };
     var cs = T.hucreler(rs[1].xml); if (cs.length < 2) return { xml: tbl, adet: 0 };
     var hk = cs.length - 1, num = numarali(paragrafYazilari(cs[hk].xml)[0] || '');
-    var yaz = num ? numarala(ls) : ls.map(sade), tar = haftaTarihleri(ls.length, haftalar);
+    var sira = haftaTarihleri(ls, haftalar), tar = [];
+    if (sira.length) { ls = sira.map(function (y) { return ls[y.i]; }); tar = sira.map(function (y) { return y.tarih; }); }
+    var yaz = num ? numarala(ls) : ls.map(sade);
     var yeni = yaz.map(function (l, i) { var d = {}; d[hk] = l; for (var k = 0; k < hk; k++) d[k] = k === 0 && tar[i] ? tar[i] : ''; return T.satirYaz(rs[1].xml, d); }).join('');
     return { xml: tbl.slice(0, rs[1].start) + yeni + tbl.slice(rs[rs.length - 1].end), adet: ls.length };
   }
@@ -391,6 +408,6 @@
     return { xml: xml, adet: isler.length, eksik: eksik };
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR };
+  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR, haftaTarihleri: haftaTarihleri, aylikTablo: aylikTablo };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { kulup: API });
 })(typeof window !== 'undefined' ? window : globalThis);
