@@ -43,12 +43,14 @@
     var okullar = [], okul = {};
     try { var r = await cl.from('schools').select('id, name, principal, deputies'); okullar = (r.data || []).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'tr'); }); okul = okullar.filter(function (o) { return o.id === BEN.okulId; })[0] || {}; } catch (e) {}
     var P = F.programTur, ing = P && P.ingilizceMi(BEN.ders), sec = bransSecili(BEN.ders), liste = BRANSLAR.indexOf(sec) >= 0 ? BRANSLAR : BRANSLAR.concat([sec]);
-    var gibi = !!BEN.gibi, ayar = await F.ayar.oku(BEN.id);
+    var gibi = !!BEN.gibi, ayar = await F.ayar.oku(BEN.id), kilit = !gibi && !BEN.admin;
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/ana">← Ana Sayfa</a></div><h1>Bilgilerim</h1>' +
       (gibi ? '<div class="note">' + esc(BEN.ogretmen) + ' öğretmeninin bilgilerini düzenliyorsun (yönetici). Şifre buradan değişmez.</div>' : '') +
       '<div class="panel"><h2 style="margin-top:0">Kişisel ve okul bilgileri</h2>' +
       '<form id="bF"><div class="grid2"><label>Ad soyad<input id="bAd" value="' + esc(BEN.ogretmen) + '" required></label>' +
-      '<label>Branş<select id="bBr">' + liste.map(function (b) { return '<option' + (b === sec ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>' +
+      // 5: öğretmen branşını değiştiremez (yalnız ekran; yönetici "öğretmen gibi" girdiğinde ve Yönetim ekranlarında eskisi gibi)
+      (kilit ? '<label>Branş<input id="bBrG" value="' + esc(sec) + '" readonly disabled aria-readonly="true" class="kilitli"><small class="mut">Branş yönetici tarafından değiştirilir.</small></label>'
+        : '<label>Branş<select id="bBr">' + liste.map(function (b) { return '<option' + (b === sec ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>') +
       '<label id="bPrL"' + (ing ? '' : ' style="display:none"') + '>İngilizce Müfredat / Program Türü<select id="bPr">' + ['normal', 'cydem'].map(function (t) { return '<option value="' + t + '"' + (P && P.tur(BEN.ders) === t ? ' selected' : '') + '>' + esc(P ? P.ad(t) : t) + '</option>'; }).join('') + '</select></label>' +
       '<label>Okul adı<input id="bOk" list="bOkL" value="' + esc(okul.name || BEN.okul || '') + '" required></label><datalist id="bOkL">' + okullar.map(function (o) { return '<option value="' + esc(o.name) + '">'; }).join('') + '</datalist>' +
       '<label>Okul müdürü<input id="bMu" value="' + esc(okul.principal != null ? okul.principal : BEN.mudur || '') + '"></label>' +
@@ -60,10 +62,11 @@
     var $ = function (id) { return document.getElementById(id); };
     $('bReSil').onclick = async function () { $('bRe').value = ''; ayar.rehber = ''; await F.ayar.yaz(BEN.id, ayar); this.hidden = true; var h = $('bH'); h.className = 'ok'; h.textContent = 'Rehber öğretmen silindi.'; };
     $('bRe').oninput = function () { $('bReSil').hidden = !this.value.trim(); };
-    $('bBr').onchange = function () { $('bPrL').style.display = P && P.ingilizceMi(this.value) ? '' : 'none'; };
+    if ($('bBr')) $('bBr').onchange = function () { $('bPrL').style.display = P && P.ingilizceMi(this.value) ? '' : 'none'; };
     $('bF').onsubmit = async function (e) {
       e.preventDefault(); var h = $('bH'), b = this.querySelector('button'); h.className = ''; h.textContent = '';
-      var k; try { k = hazirla({ ad: $('bAd').value, brans: $('bBr').value, program: $('bPr').value, okul: $('bOk').value, mudur: $('bMu').value, yardimcilar: $('bMy').value }, okullar, BEN); }
+      var kayitli = P ? P.subjectYaz(BEN.ders, 'normal') : BEN.ders; // kilitliyken kayıttaki branş yazısı aynen kalır (İngilizce program türü yine seçilebilir)
+      var k; try { k = hazirla({ ad: $('bAd').value, brans: kilit ? kayitli : $('bBr').value, program: $('bPr').value, okul: $('bOk').value, mudur: $('bMu').value, yardimcilar: $('bMy').value }, okullar, BEN); }
       catch (x) { h.className = 'bad'; h.textContent = x.message; return; }
       b.disabled = true; b.textContent = 'Kaydediliyor...';
       try {

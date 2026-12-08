@@ -17,12 +17,14 @@
   function yaz() { if (S) sessionStorage.setItem(KEY, JSON.stringify(S)); else sessionStorage.removeItem(KEY); }
   function ust(baslik, geri) {
     document.body.classList.remove('giris-ekran'); // FAZ 17: giriş zemini yalnız giriş ekranında
-    return '<div class="og-ust no-print">' + (geri ? '<a class="btn x" href="' + geri + '">← Geri</a>' : '') + '<h1>' + baslik + '</h1>' +
-      '<span class="mut" style="margin-left:auto">' + esc(S.ad) + ' · ' + esc(S.sinif) + '/' + esc(S.sube) + ' · <a href="#" id="ogCik">Çıkış</a></span></div>';
+    // 4c: ad, sınıf/şube ve Çıkış mavi üst çubukta (sağda); Geri ve sayfa başlığı çubuğun altında
+    var kim = document.getElementById('kim');
+    if (kim) { kim.innerHTML = '<span class="kim-ad og-kim" title="' + esc(S.ad + ' · ' + S.sinif + '/' + S.sube) + '"><b>' + esc(S.ad) + '</b><small>' + esc(S.sinif) + '/' + esc(S.sube) + '</small></span><a href="#" id="ogCik" class="cik">Çıkış</a>'; kim.classList.add('og-ust-kim'); }
+    return '<div class="og-ust no-print">' + (geri ? '<a class="btn x" href="' + geri + '">← Geri</a>' : '') + '<h1>' + baslik + '</h1></div>';
   }
   // adres zaten #/ogrenci ise hashchange olmaz: elle çiz
   function anaya() { if (location.hash === '#/ogrenci') render(app, []); else location.hash = '#/ogrenci'; }
-  function cikisBagla() { var c = document.getElementById('ogCik'); if (c) c.onclick = function (e) { e.preventDefault(); S = null; D = {}; yaz(); anaya(); }; }
+  function cikisBagla() { var c = document.getElementById('ogCik'); if (c) c.onclick = function (e) { e.preventDefault(); S = null; D = {}; yaz(); var k = document.getElementById('kim'); if (k) { k.textContent = ''; k.classList.remove('og-ust-kim'); } anaya(); }; }
 
   async function render(el, args) {
     if (temizle) { try { temizle(); } catch (e) {} temizle = null; }
@@ -147,6 +149,8 @@
     var x = D[i];
     app.innerHTML = ust(esc(dersAdi(i)) + ' · Üniteler', '#/ogrenci/' + i) + (x.uniteler.length ? '<div class="tiles">' + x.uniteler.map(function (u, ui) {
       var L = x.icerikler.filter(function (l) { return l.unit === u.ad; }), y = OG.bolumYuzde(L, x.ilerleme);
+      // 4b: hiçbir bölümünde içerik olmayan ünite pasif (sayılar dersYukle'nin tek içerik sorgusundan; ek sorgu yok)
+      if (!L.length) return '<div class="tile ic pasif" aria-disabled="true">' + esc(OG.uniteAdi(u.ad, ui)) + '<small class="etiket kalici">Henüz içerik yok</small></div>';
       return '<a class="tile ic" href="#/ogrenci/' + i + '/icerik/' + ui + '">' + esc(OG.uniteAdi(u.ad, ui)) + '<small class="etiket">' + u.bolumler.length + ' bölüm · ' + L.length + ' içerik' + (L.length ? ' · %' + y : '') + '</small>' +
         (L.length ? '<span class="cubuk acik"><i style="width:' + y + '%"></i></span>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="mut">Henüz ünite yok.</p>');
@@ -156,6 +160,7 @@
     var x = D[i], u = x.uniteler[ui]; if (!u) { location.replace('#/ogrenci/' + i + '/icerik'); return; }
     app.innerHTML = ust(esc(OG.uniteAdi(u.ad, ui)), '#/ogrenci/' + i + '/icerik') + (u.bolumler.length ? '<div class="tiles">' + u.bolumler.map(function (b, bi) {
       var L = x.icerikler.filter(function (l) { return l.unit === u.ad && l.section === b; }), y = OG.bolumYuzde(L, x.ilerleme);
+      if (!L.length) return '<div class="tile ic pasif" aria-disabled="true">' + esc(b) + '<small class="etiket kalici">Henüz içerik yok</small></div>'; // 4b
       return '<a class="tile ic" href="#/ogrenci/' + i + '/icerik/' + ui + '/' + bi + '">' + esc(b) + '<small class="etiket">' + L.length + ' içerik' + (L.length ? ' · %' + y : '') + '</small>' +
         (L.length ? '<span class="cubuk acik"><i style="width:' + y + '%"></i></span>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="mut">Bu ünitede henüz bölüm yok.</p>');
@@ -489,8 +494,9 @@
   }
   function puanlarim(i) {
     var o = S.dersler[i].ogrenci;
-    app.innerHTML = ust('Puanlarım', '#/ogrenci/' + i) + '<div class="tiles"><div class="tile dersici sayi" style="text-align:center;font-size:30px">' + o.plus + '<small class="etiket">Artı</small></div>' +
-      '<div class="tile konusma sayi" style="text-align:center;font-size:30px">' + o.minus + '<small class="etiket">Eksi</small></div><div class="tile ic sayi" style="text-align:center;font-size:30px">' + (o.plus - o.minus) + '<small class="etiket">Net</small></div></div>';
+    // 4a: Artı ve Eksi yan yana, Net altta aynı genişlikte ve ortada
+    app.innerHTML = ust('Puanlarım', '#/ogrenci/' + i) + '<div class="puan-kartlar"><div class="tile dersici sayi" style="text-align:center;font-size:30px">' + o.plus + '<small class="etiket">Artı</small></div>' +
+      '<div class="tile konusma sayi" style="text-align:center;font-size:30px">' + o.minus + '<small class="etiket">Eksi</small></div><div class="tile ic sayi puan-net" style="text-align:center;font-size:30px">' + (o.plus - o.minus) + '<small class="etiket">Net</small></div></div>';
     cikisBagla();
   }
   function karne(i) {

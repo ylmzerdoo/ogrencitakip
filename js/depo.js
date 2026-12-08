@@ -48,12 +48,12 @@
   var api = {
     _ad: { kodla: adKodla, coz: adCoz }, // test için
     baglan: function (b) { bulut = b; ONB = {}; },
+    yoneticiMi: function () { return !bulut || !!bulut.yonetici; }, // girişsiz (yalnız yerel) kullanımda ortak depo yazılabilir
     uyari: '',
     async kaydet(key, deger) { // deger: ArrayBuffer ya da JSON nesne
       await yerel.put(key, deger); this.uyari = ''; if (bulut) { onbSil(yol(bulut.ben, key)); if (bulut.sahip) onbSil(yol(bulut.sahip, key)); }
       if (bulut && bulut.yonetici && bulut.client) {
-        var h = await bulutYaz(yol(bulut.ben, key), deger); if (h) this.uyari = 'Buluta kaydedilmedi: ' + h + ' (yalnızca bu tarayıcıda kayıtlı)';
-
+        var h = await bulutYaz(yol(bulut.ben, key), deger); if (h) this.uyari = 'Buluta kaydedilemedi, yalnızca bu tarayıcıda duruyor (' + h + ')';
       }
       return !this.uyari;
     },
@@ -87,24 +87,48 @@
   // Yerel anahtar 'kisi/' önekli (yönetici şablonlarıyla karışmaz). Girişsiz kullanımda yalnız bu tarayıcıda.
   function yk(key) { return 'kisi/' + ((bulut && bulut.ben) || 'misafir') + '/' + key; } // aynı tarayıcıda başka kişi girerse onun listesi görünmez
   api._bulutYaz = bulutYaz; // test kancası
+  /* Buluta yazılamayan kişisel anahtarlar ("kirli"): bu tarayıcıda kalır, okuma önce yereli kullanır (buluttaki eski kopya üstüne binmesin),
+     tekrar() hepsini yeniden yükler. Sessiz yedek yok: ekranlar kirli() doluysa uyarı + "Tekrar dene" gösterir. */
+  function kirliAnahtar() { return (root.FEN_TEST ? 'test_' : '') + 'fen_kirli_' + ((bulut && bulut.ben) || 'misafir'); }
+  function kirliOku() { try { var v = JSON.parse(localStorage.getItem(kirliAnahtar()) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function kirliYaz(L) { try { if (L.length) localStorage.setItem(kirliAnahtar(), JSON.stringify(L)); else localStorage.removeItem(kirliAnahtar()); } catch (e) {} }
+  function kirliIsaret(key, var_) { var L = kirliOku().filter(function (k) { return k !== key; }); if (var_) L.push(key); kirliYaz(L); }
+  var BULUT_YOK = 'Buluta kaydedilemedi, yalnızca bu tarayıcıda duruyor';
   api.kisi = {
     uyari: '',
+    hata: '', // son bulut hatasının ham metni
     bulutta: function () { return !!(bulut && bulut.client && bulut.ben); },
+    kirli: function () { return this.bulutta() ? kirliOku() : []; },
     async kaydet(key, deger) {
-      await yerel.put(yk(key), deger); this.uyari = ''; if (bulut && bulut.ben) onbSil(yol(bulut.ben, key));
+      await yerel.put(yk(key), deger); this.uyari = ''; this.hata = ''; if (bulut && bulut.ben) onbSil(yol(bulut.ben, key));
       if (this.bulutta()) {
-        var h = await bulutYaz(yol(bulut.ben, key), deger); if (h) this.uyari = 'Buluta kaydedilmedi: ' + h + ' (yalnızca bu tarayıcıda kayıtlı)';
-
+        var h = await bulutYaz(yol(bulut.ben, key), deger);
+        if (h) { this.hata = h; this.uyari = BULUT_YOK + ' (' + h + ')'; }
+        kirliIsaret(key, !!h);
       }
       return !this.uyari;
     },
-    async oku(key) { // önce bulut (başka bilgisayarda eklenmiş olabilir), yoksa yerel
+    // Buluta yazılamamış anahtarları yereldeki kopyadan yeniden yükler. Dönen: '' (hepsi tamam) ya da hata metni
+    async tekrar() {
+      if (!this.bulutta()) return 'Giriş yapılmadı.';
+      var L = kirliOku(), son = '';
+      for (var i = 0; i < L.length; i++) {
+        var key = L[i], v = await yerel.get(yk(key));
+        if (v === undefined) { kirliIsaret(key, false); continue; } // yerelde de yok (silinmiş)
+        var h = await bulutYaz(yol(bulut.ben, key), v); onbSil(yol(bulut.ben, key));
+        if (h) son = h; else kirliIsaret(key, false);
+      }
+      this.hata = son; this.uyari = son ? BULUT_YOK + ' (' + son + ')' : '';
+      return this.uyari;
+    },
+    async oku(key) { // önce bulut (başka bilgisayarda eklenmiş olabilir), yoksa yerel; buluta yazılamamışsa yerel
+      if (this.bulutta() && kirliOku().indexOf(key) >= 0) { var yk0 = await yerel.get(yk(key)); if (yk0 !== undefined) return yk0; }
       if (this.bulutta()) {
         try { var ab = await onbIndir(yol(bulut.ben, key)); if (ab) { var v = /\.json$/.test(key) ? JSON.parse(new TextDecoder().decode(ab)) : ab; await yerel.put(yk(key), v); return v; } } catch (e) {}
       }
       var y = await yerel.get(yk(key)); return y === undefined ? null : y;
     },
-    async sil(key) { await yerel.del(yk(key)); if (bulut && bulut.ben) onbSil(yol(bulut.ben, key)); if (this.bulutta()) { try { await bulut.client.storage.from('office-files').remove([yol(bulut.ben, key)]); } catch (e) {} } }
+    async sil(key) { await yerel.del(yk(key)); kirliIsaret(key, false); if (bulut && bulut.ben) onbSil(yol(bulut.ben, key)); if (this.bulutta()) { try { await bulut.client.storage.from('office-files').remove([yol(bulut.ben, key)]); } catch (e) {} } }
   };
   root.FEN = Object.assign(root.FEN || {}, { depo: api });
 })(typeof window !== 'undefined' ? window : globalThis);

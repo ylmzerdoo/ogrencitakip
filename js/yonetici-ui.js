@@ -64,17 +64,32 @@
       '<p class="mut">' + K.okullar.length + ' okul, ' + K.ogretmenler.length + ' öğretmen. Öğretmenin adına tıklayınca onun paneline girersin; üstte çıkan şeritten yönetime dönersin.</p>' +
       gruplar.map(function (g) {
         var s = g.okul, mine = s.id && s.id === ctx.BEN.okulId, dep = String(s.deputies || '').split('\n').filter(Boolean);
-        return '<div class="panel"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><div><h2 style="margin:0">' + esc(s.name) + (mine ? ' <small class="mut">· senin okulun</small>' : '') + '</h2>' +
-          (s.id ? '<div class="mut" style="margin-top:4px">Müdür: ' + (s.principal ? esc(s.principal) : '—') + (dep.length ? ' · Müdür yrd.: ' + dep.map(esc).join(', ') : '') + (s.academic_year ? ' · ' + esc(s.academic_year) : '') + '</div>' : '') + '</div>' +
-          (s.id ? '<div class="btns" style="margin:0">' + (mine ? '' : '<button class="btn r" data-okulsil="' + s.id + '">Okulu sil</button>') + '</div>' : '') + '</div>' +
+        // 6a-c: okul adı kalın + tek gri bilgi satırı, "senin okulun" rozet, Okulu sil küçük ikincil düğme (sağ üst; silme mantığı aynı)
+        var bilgi = s.id ? ['Müdür: ' + (s.principal || '—')].concat(dep.length ? ['Müdür yrd.: ' + dep.join(', ')] : []).concat(s.academic_year ? [s.academic_year] : []) : [];
+        function adHtml(t, ben) { return (ben ? '<b>' + esc(t.full_name) + '</b> <span class="mut">(sen)</span>' : '<a href="#" data-gir="' + t.id + '"><b>' + esc(t.full_name) + '</b></a>') + (t.is_admin ? ' <span class="rozet-k">yönetici</span>' : ''); }
+        function isHtml(t, ben) { return ben ? '' : '<button class="btn-ince" type="button" data-gir="' + t.id + '">Panele gir</button><button class="btn-ince sil" type="button" data-ogrsil="' + t.id + '">Sil</button>'; }
+        return '<div class="panel okul-kart"><div class="okul-bas"><div class="okul-ad"><h2>' + esc(s.name) + (mine ? ' <span class="rozet-k">senin okulun</span>' : '') + '</h2>' +
+          (bilgi.length ? '<div class="okul-bilgi">' + bilgi.map(esc).join(' · ') + '</div>' : '') + '</div>' +
+          (s.id && !mine ? '<button class="btn-ince sil" type="button" data-okulsil="' + s.id + '">Okulu sil</button>' : '') + '</div>' +
           '<div id="idare-' + (s.id || 'yok') + '"></div>' +
-          '<div style="overflow-x:auto;margin-top:10px"><table class="t2"><thead><tr><th style="text-align:left">Öğretmen</th><th>Branş</th><th>Şube</th><th>Öğrenci</th><th>İçerik</th><th>E-posta</th><th></th></tr></thead><tbody>' +
-          (g.ogretmenler.map(function (t) {
-            var ben = t.id === ctx.BEN.id;
-            return '<tr><td style="text-align:left">' + (ben ? '<b>' + esc(t.full_name) + '</b> <span class="mut">(sen)</span>' : '<a href="#" data-gir="' + t.id + '"><b>' + esc(t.full_name) + '</b></a>') + (t.is_admin ? ' <span class="mut">· yönetici</span>' : '') + '</td>' +
-              '<td>' + esc(t.subject || '—') + '</td><td>' + t.sube + '</td><td id="so-' + t.id + '">…</td><td id="si-' + t.id + '">…</td><td style="font-size:12px">' + esc(t.email || '') + '</td>' +
-              '<td style="white-space:nowrap">' + (ben ? '' : '<button class="btn o" style="padding:3px 10px" data-gir="' + t.id + '">Panele gir</button> <button class="btn r" style="padding:3px 10px" data-ogrsil="' + t.id + '">Sil</button>') + '</td></tr>';
-          }).join('') || '<tr><td colspan="7" class="mut">Bu okulda öğretmen yok.</td></tr>') + '</tbody></table></div></div>';
+          (g.ogretmenler.length ?
+            // ≥768 px: tablo (kartın içine sığar, yatay kaydırma yok)
+            '<table class="t2 ogr-tablo"><colgroup><col class="c-ad"><col class="c-br"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-ep"><col class="c-is"></colgroup>' +
+            '<thead><tr><th class="sol">Öğretmen</th><th class="sol">Branş</th><th>Şube</th><th>Öğrenci</th><th>İçerik</th><th class="sol">E-posta</th><th></th></tr></thead><tbody>' +
+            g.ogretmenler.map(function (t) {
+              var ben = t.id === ctx.BEN.id;
+              return '<tr><td class="sol">' + adHtml(t, ben) + '</td><td class="sol">' + esc(t.subject || '—') + '</td><td>' + t.sube + '</td><td data-so="' + t.id + '">…</td><td data-si="' + t.id + '">…</td>' +
+                '<td class="sol eposta" title="' + esc(t.email || '') + '">' + esc(t.email || '') + '</td><td class="is">' + isHtml(t, ben) + '</td></tr>';
+            }).join('') + '</tbody></table>' +
+            // dar ekran: her öğretmen bir satır kartı (ad + branş, Şube/Öğrenci/İçerik rozetleri, e-posta ayrı satırda)
+            '<ul class="ogr-kartlar">' + g.ogretmenler.map(function (t) {
+              var ben = t.id === ctx.BEN.id;
+              return '<li><div class="ok-ad">' + adHtml(t, ben) + '</div><div class="ok-brans">' + esc(t.subject || '—') + '</div>' +
+                '<div class="ok-rozetler"><span class="rozet-s">Şube <b>' + t.sube + '</b></span><span class="rozet-s">Öğrenci <b data-so="' + t.id + '">…</b></span><span class="rozet-s">İçerik <b data-si="' + t.id + '">…</b></span></div>' +
+                (t.email ? '<div class="ok-eposta" title="' + esc(t.email) + '">' + esc(t.email) + '</div>' : '') +
+                (ben ? '' : '<div class="ok-is">' + isHtml(t, ben) + '</div>') + '</li>';
+            }).join('') + '</ul>'
+            : '<p class="mut">Bu okulda öğretmen yok.</p>') + '</div>';
       }).join('');
     $('yYilK').onclick = async function () {
       var y = Y.yilDuzelt($('yYil').value), d = $('yYilD');
@@ -93,7 +108,7 @@
       if (t.dataset.ogrsil) return ogretmenSil(K, t.dataset.ogrsil);
     };
     var S = await sayilar(K.ogretmenler.map(function (t) { return t.id; }));
-    Object.keys(S).forEach(function (id) { var a = $('so-' + id), b = $('si-' + id); if (a) a.innerHTML = sayi(S[id].ogrenci); if (b) b.innerHTML = sayi(S[id].icerik); });
+    Object.keys(S).forEach(function (id) { app.querySelectorAll('[data-so="' + id + '"]').forEach(function (a) { a.innerHTML = sayi(S[id].ogrenci); }); app.querySelectorAll('[data-si="' + id + '"]').forEach(function (b) { b.innerHTML = sayi(S[id].icerik); }); });
   }
   function idareFormu(s) {
     if (!s) return; var kutu = $('idare-' + s.id);
@@ -109,8 +124,8 @@
   async function okulSil(K, id) {
     var s = K.okullar.filter(function (x) { return x.id === id; })[0], n = K.ogretmenler.filter(function (t) { return t.school_id === id; }).length;
     if (!s) return;
-    if (n) { alert('Bu okulda ' + n + ' öğretmen var. Önce öğretmenleri sil (ya da başka okula geçsinler).'); return; }
-    if (!confirm('"' + s.name + '" okulu kalıcı silinsin mi? Bu geri alınamaz.')) return;
+    if (n) { alert('"' + s.name + '" okulunda ' + n + ' öğretmen var. Önce öğretmenleri sil (ya da başka okula geçsinler).'); return; }
+    if (!confirm('"' + s.name + '" okulu silinecek, geri alınamaz. Devam edilsin mi?')) return;
     try { hata(await c().from('schools').delete().eq('id', id)); okulEkrani(); } catch (e) { alert(e.message); }
   }
   // Eski deleteTeacherRecord: öğrencileri, şubeleri, içerikleri, quiz/ilerleme kayıtları ve giriş hesabı
@@ -371,7 +386,7 @@
       var f = ($(y.dosya).files || [])[0], d = $(y.durum), bt = this; if (!f) { d.innerHTML = '<p class="bad">Word dosyası seç.</p>'; return; }
       bt.disabled = true; d.textContent = 'Yükleniyor...';
       var mt = Object.assign({ aile: aile, brans: b.ad, sinif: '' }, y.meta());
-      if (aile === 'zumre' && mt.donustur) await F.evrakUI.sablonYukleOnizle(f, mt, d, function () { listele(); }); // FAZ 21: önce önizleme, Kaydet ile kayıt
+      if (aile === 'zumre') await F.evrakUI.sablonYukleOnizle(f, mt, d, function () { listele(); }); // FAZ 21: önce önizleme, Kaydet ile kayıt
       else d.innerHTML = await F.evrakUI.sablonYukle(f, mt);
       bt.disabled = false; $(y.dosya).value = ''; listele();
     };

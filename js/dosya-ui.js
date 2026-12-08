@@ -18,10 +18,12 @@
     // meta: {ad, tur, bolum, dilim, donem, aile, sinif, ders, sinav, mime, ortak}; bytes: ArrayBuffer. Aynı belge yeniden üretilirse üzerine yazılır.
     ekle: function (meta, bytes) {
       return kuyruk(async function () {
-        var L = await dizin(), eski = L.filter(function (k) { return D.ayniMi(k, meta); })[0];
+        var L = await dizin(), esler = L.filter(function (k) { return D.ayniMi(k, meta); }), eski = esler[0];
         var k = Object.assign({}, meta, { id: eski ? eski.id : yeniId(), zaman: new Date().toISOString(), boyut: bytes.byteLength });
         var ok = await F.depo.kisi.kaydet('belge/' + k.id, bytes), u1 = F.depo.kisi.uyari;
-        L = L.filter(function (x) { return x.id !== k.id; }); L.unshift(k);
+        var fazla = esler.slice(1).map(function (x) { return x.id; }); // aynı belgenin eski kopyaları (ör. önceki şube sayısıyla sınıf listesi)
+        for (var fi = 0; fi < fazla.length; fi++) { try { await F.depo.kisi.sil('belge/' + fazla[fi]); } catch (e) {} }
+        L = L.filter(function (x) { return x.id !== k.id && fazla.indexOf(x.id) < 0; }); L.unshift(k);
         await F.depo.kisi.kaydet(DIZIN, L);
         return { kayit: k, uyari: u1 || F.depo.kisi.uyari, ok: ok && !F.depo.kisi.uyari };
       });
@@ -77,39 +79,64 @@
   // FAZ 15: belge türüne göre indirme düğmeleri: Word → PDF + Word, Excel → PDF + Word + Excel, PDF → PDF, diğer → İndir
   function turu(k) { var a = (k.dosyaAdi || k.ad || '') + ' ' + (k.mime || ''); return /pdf/i.test(k.mime || '') || /\.pdf$/i.test(k.dosyaAdi || '') ? 'pdf' : /wordprocessingml|\.docx\b/i.test(a) ? 'docx' : /spreadsheetml|\.xlsx\b/i.test(a) ? 'xlsx' : ''; }
   function yillikMi(k) { return k.aile === 'yillik' || /y[ıi]ll[ıi]k[\s_-]*plan/i.test((k.ad || '') + ' ' + (k.dosyaAdi || '') + ' ' + (k.sablonAd || '')); }
+  /* ORTAK BELGE SATIRI (Evrak kartları, İdari İşlemler, Öğretmen Dosyası, EBA): solda tür rozeti, ortada ad (en çok 2 satır, tam ad
+     title'da ve dokununca), altında tarih · ekleyen; sağda küçük düğmeler. PDF birincil, Word/Excel ikincil, Sil yalnız ops.sil ile
+     (yalnız Evrak kartları ve EBA kartı verir; silinen belge her listeden gider, çünkü hepsi aynı dizini okur). */
+  var SVG_IN = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var SVG_SIL = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2m-7 0 1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function acDugme(k) {
-    var id = esc(k.id), b = function (mod, yazi, sinif) { return '<button class="btn bl-b ' + sinif + '" data-ac="' + id + '"' + (mod ? ' data-mod="' + mod + '"' : '') + '>' + yazi + '</button>'; }, t = turu(k);
-    if (t === 'docx') return b('pdf', 'PDF', 'g') + b('', 'Word', 'o');
-    if (t === 'xlsx' && yillikMi(k)) return b('', 'Excel', 'g'); // FAZ 18: yıllık plan yalnız Excel
-    if (t === 'xlsx') return b('pdf', 'PDF', 'g') + b('word', 'Word', 'o') + b('', 'Excel', 'x');
-    if (t === 'pdf') return b('', 'PDF', 'g');
-    return b('', 'İndir', 'x');
+    var id = esc(k.id), b = function (mod, yazi, sinif) { return '<button class="bl-b ' + sinif + '" type="button" data-ac="' + id + '"' + (mod ? ' data-mod="' + mod + '"' : '') + ' title="' + yazi + ' olarak indir">' + SVG_IN + '<span>' + yazi + '</span></button>'; }, t = turu(k);
+    if (t === 'docx') return b('pdf', 'PDF', 'bl-pdf') + b('', 'Word', 'bl-ik2');
+    if (t === 'xlsx' && yillikMi(k)) return b('', 'Excel', 'bl-ik2'); // FAZ 18: yıllık plan yalnız Excel
+    if (t === 'xlsx') return b('pdf', 'PDF', 'bl-pdf') + b('word', 'Word', 'bl-ik2') + b('', 'Excel', 'bl-ik2');
+    if (t === 'pdf') return b('', 'PDF', 'bl-pdf');
+    return b('', 'İndir', 'bl-ik2');
   }
-  // Belge listesi: dosya türü rozeti, ad + tarih, sağda işlemler (telefonda düğmeler alta, eşit genişlik)
-  var IKON = { docx: ['W', 'bl-w'], xlsx: ['X', 'bl-x'], pdf: ['PDF', 'bl-p'] };
+  var ROZET = { docx: ['WORD', 'bl-w'], xlsx: ['EXCEL', 'bl-x'], pdf: ['PDF', 'bl-p'] };
+  function ekleyen(k) { return k.paylasilan ? 'Yönetici' : k.tur === 'eba' ? 'EBA raporu' : k.tur === 'yukleme' ? 'Yüklendi' : 'Sistemde hazırlandı'; }
+  var TEKRAR = '<button class="bl-tekrar" type="button" data-bulut-tekrar>Tekrar dene</button>';
   function tablo(L, ops) {
-    ops = ops || {};
+    ops = ops || {}; var kirli = (F.depo.kisi.kirli && F.depo.kisi.kirli()) || [];
     return '<ul class="belge-liste">' + L.map(function (k) {
-      var ik = IKON[turu(k)] || ['•', 'bl-d'];
-      return '<li><span class="bl-ik ' + ik[1] + '">' + ik[0] + '</span><div class="bl-ad"><b>' + esc(k.ad) + '</b>' + (k.zaman ? '<small>' + esc(tarih(k.zaman)) + (k.paylasilan ? ' · Yönetici' : '') + '</small>' : '') + '</div>' +
-        '<div class="bl-is">' + acDugme(k) + (k.paylasilan ? '' : '<button class="btn bl-b bl-sil" data-sil="' + esc(k.id) + '" title="Sil" aria-label="Sil">Sil</button>') + '</div></li>';
+      var r = ROZET[turu(k)] || ['DOSYA', 'bl-d'], alt = [k.zaman ? tarih(k.zaman) : '', ekleyen(k)].filter(Boolean).join(' · ');
+      var bekl = !k.paylasilan && (kirli.indexOf('belge/' + k.id) >= 0);
+      return '<li class="belge-satir"><span class="bl-ik ' + r[1] + '">' + r[0] + '</span><div class="bl-ad"><span class="bl-baslik" title="' + esc(k.ad) + '">' + esc(k.ad) + '</span>' +
+        '<small>' + esc(alt) + (k.guncelDegil ? ' · <span class="bl-eski">' + esc(k.guncelDegil) + '</span>' : '') + '</small>' +
+        (bekl ? '<small class="bl-bulut">Buluta kaydedilemedi, yalnızca bu tarayıcıda duruyor. ' + TEKRAR + '</small>' : '') + '</div>' +
+        '<div class="bl-is">' + acDugme(k) + (ops.sil && !k.paylasilan ? '<button class="bl-b bl-sil" type="button" data-sil="' + esc(k.id) + '" title="Sil" aria-label="' + esc(k.ad) + ' sil">' + SVG_SIL + '<span>Sil</span></button>' : '') + '</div></li>';
     }).join('') + '</ul>';
-  }  // tablo düğmeleri (tek dinleyici)
+  }
+  belgeler.satirlar = tablo;
+  // Buluta yazılamamış kayıt varsa sayfanın üstünde tek uyarı + Tekrar dene
+  function bulutUyari() { var n = (F.depo.kisi.kirli && F.depo.kisi.kirli().length) || 0; return n ? '<div class="bad bulut-uyari" role="alert">Buluta kaydedilemedi, yalnızca bu tarayıcıda duruyor (' + n + ' kayıt). ' + TEKRAR + '</div>' : ''; }
+  belgeler.bulutUyari = bulutUyari;
+  belgeler.uyariHtml = function (u) { return u ? esc(u) + (/Buluta kaydedilemedi/.test(u) ? ' ' + TEKRAR : '') : ''; };
+  // tablo düğmeleri (tek dinleyici). Sil yalnız data-sil olan (Evrak kartı) düğmede.
   function baglaTablo(kutu, L, yenile) {
     kutu.onclick = async function (e) {
+      var bs = e.target.closest('.bl-baslik'); if (bs) { bs.classList.toggle('acik'); return; } // dokununca tam ad
       var t = e.target.closest('[data-ac],[data-sil]'); if (!t) return; // FAZ 19: Taşı yok
       var id = t.getAttribute('data-ac') || t.getAttribute('data-sil'), k = L.filter(function (x) { return x.id === id; })[0]; if (!k) return;
       if (t.hasAttribute('data-ac')) return ac(k, t, t.getAttribute('data-mod'));
-      if (t.hasAttribute('data-sil')) { if (!confirm('"' + k.ad + '" silinsin mi? Geri alınamaz.')) return; t.disabled = true; var u = await belgeler.sil(id); if (u) alert(u); return yenile(); }
+      if (t.hasAttribute('data-sil')) { if (!confirm('"' + k.ad + '" silinsin mi? Öğretmen Dosyası ve İdari İşlemler\'den de kalkar. Geri alınamaz.')) return; t.disabled = true; var u = await belgeler.sil(id); if (u) alert(u); return yenile(); }
     };
   }
-  /* FAZ 5: evrak kartının alt sayfasındaki "Oluşturulan Belgelerim" (İndir / Sil). filtre(k): hangi kayıtlar (ör. aile === 'zumre') */
-  belgeler.kutu = async function (el, filtre, bosYazi) {
-    if (!el) return;
-    el.innerHTML = '<p class="mut">Yükleniyor...</p>';
-    var L = []; try { L = (await belgeler.liste()).filter(function (k) { return k.tur === 'uretilen' && filtre(k); }); } catch (e) { el.innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
-    el.innerHTML = L.length ? tablo(L) : '<p class="mut">' + esc(bosYazi || 'Henüz bu bölümde belge oluşturmadın.') + '</p>';
-    baglaTablo(el, L, function () { belgeler.kutu(el, filtre, bosYazi); });
+  // "Tekrar dene": buluta yazılamayan kayıtları yeniden yükler, sonra sayfayı yeniden çizer
+  if (typeof document !== 'undefined') document.addEventListener('click', async function (e) {
+    var t = e.target.closest && e.target.closest('[data-bulut-tekrar]'); if (!t) return; e.preventDefault();
+    t.disabled = true; t.textContent = 'Deneniyor...';
+    var u = await F.depo.kisi.tekrar();
+    if (u) { t.disabled = false; t.textContent = 'Tekrar dene'; alert(u); return; }
+    root.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  /* Evrak kartındaki belge listesi (PDF / Word / Sil). filtre(k): hangi kayıtlar. ops.sil: true (varsayılan) */
+  belgeler.kutu = async function (el, filtre, bosYazi, ops) {
+    if (!el) return; ops = Object.assign({ sil: true }, ops || {});
+    if (!ops.sessiz) el.innerHTML = '<p class="mut">Yükleniyor...</p>';
+    var L = []; try { L = (await belgeler.liste()).filter(function (k) { return (ops.ebaDa ? (k.tur === 'uretilen' || k.tur === 'eba') : k.tur === 'uretilen') && filtre(k); }); } catch (e) { el.innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
+    el.innerHTML = L.length ? tablo(L, ops) : (bosYazi === '' ? '' : '<p class="mut bl-bos">' + esc(bosYazi || 'Henüz belge yok.') + '</p>');
+    baglaTablo(el, L, function () { belgeler.kutu(el, filtre, bosYazi, Object.assign({}, ops, { sessiz: true })); });
+    return L.length;
   };
   function kapakBilgi() { var bi = (S && S.bilgi) || {}; var B = BEN || {}; return { okul: B.okul || bi.okul || '', yil: B.yil || bi.yil || '', brans: B.ders || bi.ders || '', ogretmen: B.ogretmen || bi.ogretmen || '' }; }
   belgeler.kapakBilgi = kapakBilgi;
@@ -131,14 +158,14 @@
   function donemSecenekleri(sec, bosAd) { return '<option value="">' + esc(bosAd || 'Dönem yok') + '</option>' + D.DONEMLER.map(function (d) { return '<option value="' + d.id + '"' + (d.id === sec ? ' selected' : '') + '>' + d.ad + '</option>'; }).join(''); }
   /* İdari İşlemler */
   async function idari() {
-    app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>İdari İşlemler</h1>' + bulutNotu() + '<div class="tiles" id="dI"><p class="mut">Yükleniyor...</p></div>';
+    // yalnız 4 dönem kartı (2x2); EBA sınav raporu yüklemesi Evrak > Rehberlik > Raporlar kartında, kayıtları dönem listelerinde
+    app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>İdari İşlemler</h1>' + bulutNotu() + bulutUyari() + '<div class="tiles iki-iki" id="dI"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) {}
-    $('dI').innerHTML = D.DONEMLER.map(function (d) { var n = L.filter(function (k) { return k.donem === d.id && k.bolum !== 'mevzuat'; }).length; return '<a class="tile ic" href="#/evrak/idari/' + d.id + '">' + d.ad + '<small class="etiket">' + (n ? n + ' belge' : 'Belge yok') + '</small></a>'; }).join('') +
-      '<a class="tile ic" href="#/evrak/eba">EBA Sınav Raporu<small class="etiket">' + (L.filter(function (k) { return k.tur === 'eba'; }).length || 'Yükle') + '</small></a>'; // EBA sınav raporu yüklemesi burada
+    $('dI').innerHTML = D.DONEMLER.map(function (d) { var n = L.filter(function (k) { return k.donem === d.id && k.bolum !== 'mevzuat'; }).length; return '<a class="tile ic" href="#/evrak/idari/' + d.id + '">' + d.ad + '<small class="etiket">' + (n ? n + ' belge' : 'Belge yok') + '</small></a>'; }).join('');
   }
   async function idariDonem(did) {
     var d = D.donem(did); if (!d) { location.hash = '#/evrak/idari'; return; }
-    app.innerHTML = geri('#/evrak/idari', 'İdari İşlemler') + '<h1>' + d.ad + '</h1>' + bulutNotu() + '<div id="dL"><p class="mut">Yükleniyor...</p></div>';
+    app.innerHTML = geri('#/evrak/idari', 'İdari İşlemler') + '<h1>' + d.ad + '</h1>' + bulutNotu() + bulutUyari() + '<div id="dL"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) { $('dL').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
     var G = D.donemListesi(L, did);
     $('dL').innerHTML = G.length ? G.map(function (g) { return '<div class="panel"><h2 style="margin-top:0">' + esc(g.bant) + '</h2>' + tablo(g.kayitlar) + '</div>'; }).join('') : '<div class="panel"><p class="mut">Bu döneme ait belge yok.</p></div>';
@@ -147,7 +174,7 @@
 
   /* Öğretmen Dosyası */
   async function dosyaAna() {
-    app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>Öğretmen Dosyası</h1>' + bulutNotu() +
+    app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>Öğretmen Dosyası</h1>' + bulutNotu() + bulutUyari() +
       '<div class="tiles" id="dA"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) {}
     function say(f) { var n = L.filter(f).length; return n ? n + ' dosya' : 'Boş'; }
@@ -185,17 +212,34 @@
       if (bos.length === subeler.length) throw new Error('Bu ' + (subeler.length > 1 ? 'şubelerde' : 'şubede') + ' kayıtlı öğrenci yok (sınıf sayfasından öğrenci ekle).');
       var bytes = await F.planDocx.sinifListesiDocx({ okul: kb.okul, yil: kb.yil, ogretmen: kb.ogretmen, ders: F.kapak ? F.kapak.bransAd(kb.brans) : kb.brans },
         subeler.filter(function (s) { return R[s].length; }).map(function (s) { return { sube: s, ogrenciler: R[s] }; }), root.JSZip);
-      var ad = tur === 'tek' ? subeler[0] + ' Sınıf Listesi' : 'Dersine Girilen Sınıfların Listesi (' + (subeler.length - bos.length) + ' şube)', dosyaAdi = F.dosyaAdiUzanti(ad + '.docx');
+      // 7d: ad yazılan şube sayısıyla; öğrencisiz şube atlanırsa sayı düğmedekinden az olur → ekranda açıkça söylenir. tumSubeler: güncellik denetimi
+      var ad = tur === 'tek' ? subeler[0] + ' Sınıf Listesi' : 'Dersine Girilen Sınıfların Güncel Listesi (' + (subeler.length - bos.length) + ' şube)', dosyaAdi = F.dosyaAdiUzanti(ad + '.docx');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = dosyaAdi; document.body.appendChild(a); a.click(); a.remove();
-      var u = await belgeler.uretilen({ aile: tur === 'tek' ? 'sinifListe' : 'siniflar', ad: ad, sablonAd: ad, sinif: tur === 'tek' ? subeler[0] : '', dosyaAdi: dosyaAdi }, bytes.buffer ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes);
-      if (u) alert(u); if (bos.length) alert('Öğrencisi olmayan şube atlandı: ' + bos.join(', '));
+      var r = await belgeler.ekle({ tur: 'uretilen', ad: ad, sablonAd: ad, aile: tur === 'tek' ? 'sinifListe' : 'siniflar', bolum: tur === 'tek' ? 'rehber' : 'idari', dilim: tur === 'tek' ? 'liste' : 'siniflar', donem: D.donemTahmin(ad, '', new Date()),
+        sinif: tur === 'tek' ? subeler[0] : '', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dosyaAdi: dosyaAdi, tumSubeler: subeler.slice(), subeler: subeler.filter(function (s) { return R[s].length; }) },
+        bytes.buffer ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes);
+      sonMesaj = { tur: tur, html: (r.ok ? '<p class="ok">Oluşturuldu ve buluta kaydedildi.</p>' : '<p class="bad">' + belgeler.uyariHtml(r.uyari) + '</p>') +
+        (bos.length ? '<p class="note">Öğrencisi olmayan şube listeye alınmadı: ' + esc(bos.join(', ')) + '</p>' : '') };
       yenile();
     } catch (e) { alert(e.message); dugme.disabled = false; dugme.textContent = eski; }
   }
+  var sonMesaj = null; // sınıf listesi oluşturma sonucu (sayfa yeniden çizildikten sonra düğmenin altında gösterilir)
+  // 7d: listedeki sınıf listesi öğretmenin bugünkü şubeleriyle aynı mı? Değilse satırda "güncel değil, yeniden oluştur"
+  function guncellik(L) {
+    var simdi = subeListesi().join(',');
+    L.forEach(function (k) {
+      if (k.aile !== 'siniflar') return;
+      var eski = Array.isArray(k.tumSubeler) ? k.tumSubeler.join(',') : null, m = /\((\d+) şube\)/.exec(k.ad || '');
+      var degisti = eski !== null ? eski !== simdi : (m && +m[1] !== subeListesi().length);
+      k.guncelDegil = degisti ? 'Güncel değil (şubelerin değişti), yeniden oluştur' : '';
+    });
+  }
   async function bolumEkrani(bid) {
     var b = D.bolum(bid); if (!b) { location.hash = '#/evrak/dosya'; return; }
-    app.innerHTML = geri('#/evrak/dosya', 'Öğretmen Dosyası') + '<h1>' + esc(b.ad) + '</h1>' + bulutNotu() + '<div class="btns">' + (yonetici() ? '<a class="btn o" href="#/evrak/dosya/yukle">+ Dosya yükle</a>' : '') + '' + '</div><div id="dL"><p class="mut">Yükleniyor...</p></div>';
+    app.innerHTML = geri('#/evrak/dosya', 'Öğretmen Dosyası') + '<h1>' + esc(b.ad) + '</h1>' + bulutNotu() + bulutUyari() + '<div class="btns">' + (yonetici() ? '<a class="btn o" href="#/evrak/dosya/yukle">+ Dosya yükle</a>' : '') + '' + '</div><div id="dL"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) { $('dL').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
+    guncellik(L);
+    var mesaj = sonMesaj; sonMesaj = null;
     // FAZ 9: "İçindekiler" sırası: her madde numaralı başlık; belgesi olmayan madde de görünür ("Belge yok"), içindekiler dışı ekler sonda
     var G = D.bolumListesi(L, bid, true), dolu = G.filter(function (g) { return g.kayitlar.length; }).length, ana = G.filter(function (g) { return !g.dilim.ek; });
     $('dL').innerHTML = /* FAZ 17: İçindekiler kutusu ve açıklama satırı kaldırıldı */
@@ -204,7 +248,8 @@
       // belgesi olan (ya da sistemden oluşturulabilen) maddeler kart; boş maddeler altta tek kutuda kısa liste
       G.filter(function (g) { return g.kayitlar.length || olusturHtml(bid, g.dilim.id); }).map(function (g) {
         return '<div class="panel madde" id="dM_' + esc(g.dilim.id) + '"><h2 style="margin-top:0">' + (g.sira ? '<span class="madde-no">' + g.sira + '</span>' : '') + esc(g.dilim.ad) + '</h2>' +
-          (g.kayitlar.length ? tablo(g.kayitlar) : '') + olusturHtml(bid, g.dilim.id) + '</div>';
+          (g.kayitlar.length ? tablo(g.kayitlar) : '') + olusturHtml(bid, g.dilim.id) +
+          (mesaj && olusturHtml(bid, g.dilim.id) ? '<div class="olustur-sonuc">' + mesaj.html + '</div>' : '') + '</div>';
       }).join('') + (function () {
         var B = G.filter(function (g) { return !g.kayitlar.length && !olusturHtml(bid, g.dilim.id) && !g.dilim.ek; });
         return B.length ? '<div class="panel"><h2 style="margin-top:0">Henüz belgesi olmayanlar</h2><ul class="bos-madde">' + B.map(function (g) { return '<li>' + (g.sira ? '<span class="madde-no">' + g.sira + '</span>' : '') + esc(g.dilim.ad) + '</li>'; }).join('') + '</ul></div>' : '';
@@ -257,7 +302,8 @@
   /* EBA sınav raporu */
   async function eba() {
     var sb = (BEN && BEN.subeler) || [], ders = (BEN && BEN.ders) || (S && S.bilgi && S.bilgi.ders) || '';
-    app.innerHTML = geri('#/evrak/idari', 'İdari İşlemler') + '<h1>EBA Sınav Raporu</h1>' + bulutNotu() +
+    // 9: EBA kartı Evrak > Rehberlik > Raporlar'da; yükleme, liste ve Sil burada. İdari İşlemler / Öğretmen Dosyası yalnız listeler.
+    app.innerHTML = geri('#/evrak/rehberlik', 'Rehberlik') + '<h1>EBA Sınav Raporu</h1>' + bulutNotu() + bulutUyari() +
       '<div class="panel">' +
       '<div class="grid2"><label>Sınıf / şube' + (sb.length ? '<select id="eSb">' + sb.map(function (x) { return '<option' + (x === (S && (S.sinifSec || S.bilgi.sinif)) ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '<input id="eSb" placeholder="5/A">') + '</label>' +
       (ders ? '<input type="hidden" id="eDr" value="' + esc(ders) + '">' : '<label>Branş<input id="eDr"></label>') +
@@ -267,7 +313,7 @@
       '<div class="panel"><h2 style="margin-top:0">Yüklenen sınav raporları</h2><div id="dL"><p class="mut">Yükleniyor...</p></div></div>';
     async function listele() {
       var L = D.sirala((await belgeler.liste()).filter(function (k) { return k.tur === 'eba'; }));
-      $('dL').innerHTML = L.length ? tablo(L) : '<p class="mut">Henüz rapor yüklenmedi.</p>';
+      $('dL').innerHTML = L.length ? tablo(L, { sil: true }) : '<p class="mut">Henüz rapor yüklenmedi.</p>';
       baglaTablo($('dL'), L, listele);
     }
     $('eKay').onclick = async function () {
@@ -284,7 +330,7 @@
         var m = D.ebaKayit({ sinif: sinif, ders: $('eDr').value.trim(), donem: $('eDn').value, sinav: $('eSn').value });
         m.mime = 'application/pdf'; m.dosyaAdi = m.ad + '.pdf';
         var r = await belgeler.ekle(m, bytes);
-        d.className = r.uyari ? 'bad' : 'ok'; d.textContent = r.uyari || ('Kaydedildi: ' + m.ad); $('eDos').value = '';
+        d.className = r.uyari ? 'bad' : 'ok'; d.innerHTML = r.uyari ? belgeler.uyariHtml(r.uyari) : esc('Kaydedildi: ' + m.ad); $('eDos').value = '';
       } catch (e) { d.className = 'bad'; d.textContent = e.message; } finally { bt.disabled = false; }
       listele();
     };

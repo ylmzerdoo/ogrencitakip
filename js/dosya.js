@@ -168,6 +168,7 @@
   function ayniMi(a, b) {
     if (a.tur !== b.tur) return false;
     if (a.tur === 'eba') return a.sinif === b.sinif && a.ders === b.ders && a.sinav === b.sinav;
+    if (a.tur === 'uretilen' && a.aile === 'siniflar' && b.aile === 'siniflar') return true; // "dersine girilen sınıflar" tek güncel liste (şube sayısı adda değişse de)
     if (a.tur === 'uretilen') return a.ad === b.ad;
     return false;
   }

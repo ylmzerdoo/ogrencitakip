@@ -90,7 +90,7 @@
         var gad = st.sinif + '. Sınıf ' + bas(dA) + ' Günlük Plan ' + hf + '. Hafta', dosya = gad + '.docx';
         indir(r.bytes, dosya);
         var gu = F.belgeler ? await F.belgeler.uretilen({ aile: 'gunluk', ad: gad, sablonAd: 'günlük plan', sinif: st.sinif, ders: dA, dosyaAdi: dosya }, r.bytes) : '';
-        so.innerHTML = '<div class="ok">İndirildi' + (F.belgeler && !gu ? ' ve kaydedildi.' : '.') + (gu ? ' <span class="bad">' + esc(gu) + '</span>' : '') + '</div>' + (r.uyarilar.length ? '<div class="note">' + r.uyarilar.map(esc).join('<br>') + '</div>' : '');
+        so.innerHTML = '<div class="ok">İndirildi' + (F.belgeler && !gu ? ' ve kaydedildi.' : '.') + (gu ? ' <span class="bad">' + F.belgeler.uyariHtml(gu) + '</span>' : '') + '</div>' + (r.uyarilar.length ? '<div class="note">' + r.uyarilar.map(esc).join('<br>') + '</div>' : '');
         belgeListe();
       } catch (e) { so.innerHTML = '<div class="bad">' + esc(e.message) + '</div>'; }
     };    if (yonetici) {

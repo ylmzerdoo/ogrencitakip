@@ -68,7 +68,7 @@
     if (t.getAttribute('data-kart')) return; t.setAttribute('data-kart', '1'); // FAZ 18: data-k evrak formunun alan adı, çakışıyordu
     // açıklamalar: yalnız durum etiketi kalır
     // FAZ 17: sayı/durum rozetleri de atılır ("8 dosya", "Boş", "0 içerik", "3 şube", "%40"); yalnız ad gibi ayırt edici etiket kalır
-    Array.prototype.slice.call(t.querySelectorAll('small')).forEach(function (sm) { if (!sm.classList.contains('etiket') || DURUM.test(sm.textContent.trim())) sm.remove(); });
+    Array.prototype.slice.call(t.querySelectorAll('small')).forEach(function (sm) { if (!sm.classList.contains('etiket') || (DURUM.test(sm.textContent.trim()) && !sm.classList.contains('kalici'))) sm.remove(); /* kalici: istenen durum (pasif kartta "Henüz içerik yok") */ });
     if (t.classList.contains('sb') || t.classList.contains('ekle') || t.classList.contains('sayi')) return;
     // baştaki emoji (öğrenci ders kartları 📘 vb.) atılır, ikon eklenir
     var ilk = t.firstChild; if (ilk && ilk.nodeType === 3) { var y = ilk.textContent.replace(EMOJI, ''); if (y !== ilk.textContent) ilk.textContent = y; }

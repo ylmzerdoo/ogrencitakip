@@ -52,6 +52,13 @@
       var r = K.dagit(d.xml['word/document.xml'], opt.katilimcilar, { yazman: opt.yazman || '' });
       d.xml['word/document.xml'] = r.xml; atama = r.atama; sayilar = r.sayilar;
     }
+    // 2: zümre: görüşmesi olan maddelere zümre öğretmenleri eşit dağıtılır (gündem/görüşme/karar dosyanın kendi yapısından, js/zumre.js)
+    var ZU = nodeda ? null : root.FEN.zumre;
+    if (opt.aile === 'zumre' && ZU && !konusmaVar) {
+      var zk = [], gor = {}; ['ZUMRE_BASKANI'].concat(Object.keys(form).filter(function (k) { return /^ZUMRE_UYE_\d+$/.test(k); }).sort(function (a, b) { return +a.split('_').pop() - +b.split('_').pop(); }))
+        .forEach(function (k) { var ad = String(form[k] || '').trim(); if (ad && !gor[ad.toLocaleLowerCase('tr')]) { gor[ad.toLocaleLowerCase('tr')] = 1; zk.push({ ad: ad, rol: k }); } });
+      if (zk.length > 1) { var zr = ZU.dagit(d.xml['word/document.xml'], zk); d.xml['word/document.xml'] = zr.xml; atama = zr.atama; sayilar = zr.sayilar; }
+    }
     // FAZ 6: kullanılmayan not satırları (2 performanslı derste {{PERFORMANS_3}} satırı) tablodan çıkarılır
     if (opt.satirSil && opt.satirSil.length) d.xml['word/document.xml'] = satirSil(d.xml['word/document.xml'], opt.satirSil);
     var is = E.isaretler(tumXml(d)), dm = E.degerler(form, is), eksik = E.eksikler(is, dm);
