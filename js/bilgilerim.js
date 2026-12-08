@@ -58,7 +58,10 @@
       '<label>Okul rehber öğretmeni<span class="satir-dug"><input id="bRe" value="' + esc(ayar.rehber || '') + '" placeholder="Ad SOYAD"><button type="button" class="btn r" id="bReSil"' + (ayar.rehber ? '' : ' hidden') + '>Sil</button></span></label>' +
       '<p id="bH"></p><div class="btns"><button class="btn o">Kaydet</button></div></form></div>' +
       (gibi ? '' : '<div class="panel"><h2 style="margin-top:0">Şifre değiştir</h2><form id="bS"><div class="grid2"><label>Yeni şifre (en az 6 karakter)<input id="bS1" type="password" autocomplete="new-password" minlength="6" required></label>' +
-        '<label>Yeni şifre (tekrar)<input id="bS2" type="password" autocomplete="new-password" minlength="6" required></label></div><p id="bSH"></p><div class="btns"><button class="btn o">Şifreyi değiştir</button></div></form></div>');
+        '<label>Yeni şifre (tekrar)<input id="bS2" type="password" autocomplete="new-password" minlength="6" required></label></div><p id="bSH"></p><div class="btns"><button class="btn o">Şifreyi değiştir</button></div></form></div>') +
+      /* App Store 5.1.1(v): hesap uygulamanın içinden silinebilmeli (yönetici ve "öğretmen gibi" görünümde yok) */
+      (gibi || BEN.admin ? '' : '<div class="panel hesap-sil"><h2 style="margin-top:0">Hesabımı sil</h2><p>Giriş hesabın, şubelerin, öğrenci listelerin, notların, ders içeriklerin ve kaydettiğin belgeler kalıcı olarak silinir. Geri alınamaz.</p>' +
+        '<p id="bXH"></p><div class="btns"><button type="button" class="btn r" id="bX">Hesabımı kalıcı olarak sil</button></div></div>');
     var $ = function (id) { return document.getElementById(id); };
     $('bReSil').onclick = async function () { $('bRe').value = ''; ayar.rehber = ''; await F.ayar.yaz(BEN.id, ayar); this.hidden = true; var h = $('bH'); h.className = 'ok'; h.textContent = 'Rehber öğretmen silindi.'; };
     $('bRe').oninput = function () { $('bReSil').hidden = !this.value.trim(); };
@@ -98,6 +101,29 @@
       catch (x) { h.textContent = x.message; }
       b.disabled = false;
     };
+    if ($('bX')) $('bX').onclick = async function () {
+      var h = $('bXH'), b = this; h.className = 'bad'; h.textContent = '';
+      if (!confirm('Hesabın ve bütün verilerin kalıcı olarak silinecek. Geri alınamaz.\n\nDevam edilsin mi?')) return;
+      if ((prompt('Onay için büyük harflerle SİL yaz:', '') || '').trim().toLocaleUpperCase('tr-TR') !== 'SİL') { h.textContent = 'Onay yazısı eşleşmedi, hesap silinmedi.'; return; }
+      b.disabled = true; h.className = 'mut'; h.textContent = 'Siliniyor...';
+      try { await hesapSil(cl, BEN); }
+      catch (x) { h.className = 'bad'; h.textContent = /hesabimi_sil|function|schema cache/i.test(x.message) ? 'Hesap silme şu an kullanılamıyor (sunucu ayarı eksik). Lütfen yöneticiye bildir.' : 'Silinemedi: ' + x.message; b.disabled = false; return; }
+      try { await cl.auth.signOut(); } catch (e) {}
+      try { Object.keys(localStorage).filter(function (k) { return /^fen_/.test(k); }).forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.clear(); } catch (e) {}
+      alert('Hesabın silindi.'); location.hash = '#/ana'; location.reload();
+    };
   }
-  F.bilgilerimUI = { render: render, hazirla: hazirla, bransSecili: bransSecili, BRANSLAR: BRANSLAR };
+  /* depodaki kendi dosyaları (office-files düz klasör, lesson-files alt klasörlü) önce silinir, sonra veritabanı işlevi */
+  async function klasorSil(cl, kova, onek, derin) {
+    var r = await cl.storage.from(kova).list(onek, { limit: 1000 }); if (r.error || !r.data) return;
+    var dosyalar = [], i;
+    for (i = 0; i < r.data.length; i++) { var o = r.data[i], p = onek + '/' + o.name; if (o.id) dosyalar.push(p); else if (derin < 6) await klasorSil(cl, kova, p, derin + 1); }
+    for (i = 0; i < dosyalar.length; i += 100) await cl.storage.from(kova).remove(dosyalar.slice(i, i + 100));
+  }
+  async function hesapSil(cl, ben) {
+    if (!ben || !ben.id || ben.admin || ben.gibi) throw new Error('Bu hesap buradan silinemez.');
+    for (var k of ['office-files', 'lesson-files']) { try { await klasorSil(cl, k, ben.id, 0); } catch (e) { console.warn('depo silinemedi', k, e); } }
+    var r = await cl.rpc('hesabimi_sil'); if (r && r.error) throw new Error(r.error.message);
+  }
+  F.bilgilerimUI = { render: render, hazirla: hazirla, bransSecili: bransSecili, BRANSLAR: BRANSLAR, hesapSil: hesapSil };
 })(window);

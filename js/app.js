@@ -87,6 +87,7 @@
       '<form id="gf"><label>E-posta<input id="ge" type="email" autocomplete="username" required></label><label style="margin-top:10px">Parola<input id="gp" type="password" autocomplete="current-password" required></label>' +
       '<p class="bad" id="gh">' + esc(mesaj || '') + '</p><button class="btn o" style="width:100%">Giriş yap</button></form>' +
       '<p style="text-align:center;margin-top:12px">Hesabın yok mu? <a href="#" id="kaydol"><b>Öğretmen olarak kaydol</b></a></p>' +
+      '<p class="giris-alt" style="text-align:center;margin-top:8px;font-size:13px"><a href="gizlilik.html">Gizlilik</a> · <a href="destek.html">Destek</a></p>' +
       '</div>';
     document.getElementById('gf').onsubmit = async function (e) {
       e.preventDefault(); var h = document.getElementById('gh'), b = e.target.querySelector('button'); h.textContent = ''; b.disabled = true; b.textContent = 'Giriş yapılıyor...';

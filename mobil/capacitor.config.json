@@ -1,0 +1,18 @@
+{
+  "appId": "com.fenomenaltr.app",
+  "appName": "FENOMENAL",
+  "webDir": "www",
+  "server": {
+    "url": "https://fenomenaltr.com",
+    "cleartext": false
+  },
+  "backgroundColor": "#f1f5f9",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f1f5f9",
+    "scheme": "FENOMENAL"
+  },
+  "android": {
+    "backgroundColor": "#f1f5f9"
+  }
+}
