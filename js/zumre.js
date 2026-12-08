@@ -236,15 +236,15 @@
   function bosluk(xml) {
     var ps = D.paragraflar(xml), out = '', son = 0, uye = 0, say = { konusma: 0, uye: 0, rol: 0 }, yeni = {};
     ps.forEach(function (p, j) {
-      var t = D.metin(p.xml), ops = [], m, re = /_{4,}/g;
-      if (/_{4,}/.test(t)) {
-        var cizgi = (t.match(/_{4,}/g) || []).length, kisa = cizgi === 1 && t.replace(/\{\{[^}]*\}\}/g, 'X').replace(/_{4,}/g, '').replace(/\s+/g, ' ').trim().length <= 40;
+      var t = D.metin(p.xml), ops = [], m, re = /_{4,}|-{4,}/g; /* alt çizgi ya da tire boşluğu */
+      if (/_{4,}|-{4,}/.test(t)) {
+        var cizgi = (t.match(/_{4,}|-{4,}/g) || []).length, kisa = cizgi === 1 && t.replace(/\{\{[^}]*\}\}/g, 'X').replace(/_{4,}|-{4,}/g, '').replace(/\s+/g, ' ').trim().length <= 40;
         while ((m = re.exec(t))) {
           var on = t.slice(Math.max(0, m.index - 45), m.index), k = null;
           if (/müdür\s+yardımcısı\s*$/i.test(on)) k = 'MUDUR_YRD';
           else if (/müdürü?\s*$/i.test(on)) k = 'MUDUR';
           else if (/zümre\s+başkanı\s*$/i.test(on)) k = 'ZUMRE_BASKANI';
-          else if (/öğretmen(i|leri)\s*$/i.test(on) || (/yazman/i.test(t) && /_{4,}\s*ve\s*$/.test(on))) k = kisa ? 'ZUMRE_UYE_' + (++uye) : 'KONUSMACI_ZUMRE';
+          else if (/öğretmen(i|leri)\s*$/i.test(on) || (/yazman/i.test(t) && /(_{4,}|-{4,})\s*ve\s*$/.test(on))) k = kisa ? 'ZUMRE_UYE_' + (++uye) : 'KONUSMACI_ZUMRE';
           if (!k) continue;
           ops.push([m.index, m.index + m[0].length, '{{' + k + '}}']);
           if (k === 'KONUSMACI_ZUMRE') say.konusma++; else if (/^ZUMRE_UYE/.test(k)) say.uye++; else say.rol++;
