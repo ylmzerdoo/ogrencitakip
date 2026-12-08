@@ -152,6 +152,7 @@
   function bicim(ad, b) { return b === '_BUYUK' ? String(ad).toLocaleUpperCase('tr-TR') : b === '_KARMA' ? karma(ad) : ad; }
   // kisiler: [{ad, rol:'ZUMRE_BASKANI'|'ZUMRE_UYE_1'|...}] (en az 2 kişi). Eşit: her kişi ⌊n/k⌋ ya da ⌈n/k⌉ madde.
   function dagit(xml, kisiler) {
+    if (/\{\{KONUSMACI_ZUMRE\}\}/.test(xml)) return dagitYer(xml, kisiler);
     var y = coz(xml), I = y._ic, slot = I.gorusme.filter(function (g) { return g.govde.some(function (j) { return ADRE().test(I.P[j].t); }); });
     var n = kisiler.length, sayi = kisiler.map(function () { return 0; }), atama = [];
     if (n < 2 || !slot.length) return { xml: xml, atama: [], sayilar: null, slot: slot.length };
@@ -226,6 +227,78 @@
     P.forEach(function (x, j) { out += xml.slice(son, x.p.start) + (sil[j] ? '' : x.p.xml) + (ekle[j] || ''); son = x.p.end; }); out += xml.slice(son);
     return { xml: out, madde: M.length };
   }
-  var api = { coz: coz, ozet: ozet, dagit: dagit, yapistir: yapistir, bol: bol, benzer: benzer };
+  /* ---------- boş doldurma yerleri (başka okulun hazır tutanağı, ör. Türkçe zümresi) ----------
+     "Müdür Yardımcısı ____" → {{MUDUR_YRD}}, "Okul Müdürü ____" → {{MUDUR}}, "Zümre Başkanı ____" → {{ZUMRE_BASKANI}};
+     "Türkçe Öğretmeni ____": tek başına kısa satırsa (katılımcı listesi) sıradaki {{ZUMRE_UYE_n}}, cümle içindeyse konuşma yeri
+     {{KONUSMACI_ZUMRE}} (dagitYer eşit dağıtır). Kısa "Zümre Başkanı Ad SOYAD" satırındaki başka okulun adı da işaret olur.
+     Noktalı tarih yerlerine ("…../06/2026") ve etiketi tanınmayan çizgilere dokunulmaz. */
+  var AD_RE = /^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü]+)*\s+[A-ZÇĞİÖŞÜ]{2,}$/;
+  function bosluk(xml) {
+    var ps = D.paragraflar(xml), out = '', son = 0, uye = 0, say = { konusma: 0, uye: 0, rol: 0 }, yeni = {};
+    ps.forEach(function (p, j) {
+      var t = D.metin(p.xml), ops = [], m, re = /_{4,}/g;
+      if (/_{4,}/.test(t)) {
+        var cizgi = (t.match(/_{4,}/g) || []).length, kisa = cizgi === 1 && t.replace(/\{\{[^}]*\}\}/g, 'X').replace(/_{4,}/g, '').replace(/\s+/g, ' ').trim().length <= 40;
+        while ((m = re.exec(t))) {
+          var on = t.slice(Math.max(0, m.index - 45), m.index), k = null;
+          if (/müdür\s+yardımcısı\s*$/i.test(on)) k = 'MUDUR_YRD';
+          else if (/müdürü?\s*$/i.test(on)) k = 'MUDUR';
+          else if (/zümre\s+başkanı\s*$/i.test(on)) k = 'ZUMRE_BASKANI';
+          else if (/öğretmen(i|leri)\s*$/i.test(on) || (/yazman/i.test(t) && /_{4,}\s*ve\s*$/.test(on))) k = kisa ? 'ZUMRE_UYE_' + (++uye) : 'KONUSMACI_ZUMRE';
+          if (!k) continue;
+          ops.push([m.index, m.index + m[0].length, '{{' + k + '}}']);
+          if (k === 'KONUSMACI_ZUMRE') say.konusma++; else if (/^ZUMRE_UYE/.test(k)) say.uye++; else say.rol++;
+        }
+      } else if (t.length <= 60 && /^\s*zümre\s+başkanı\s+\S/i.test(t)) {
+        var ad = t.replace(/^\s*zümre\s+başkanı\s+/i, '').trim();
+        if (AD_RE.test(ad)) { var b = t.lastIndexOf(ad); ops.push([b, b + ad.length, '{{ZUMRE_BASKANI}}']); say.rol++; }
+      }
+      if (!ops.length) return;
+      var px = p.xml; ops.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (o) { px = D.degistir(px, o[0], o[1], o[2]); }); yeni[j] = px;
+    });
+    if (!Object.keys(yeni).length) return { xml: xml, sayi: say };
+    ps.forEach(function (p, j) { out += xml.slice(son, p.start) + (yeni[j] || p.xml); son = p.end; }); out += xml.slice(son);
+    return { xml: out, sayi: say };
+  }
+  // {{KONUSMACI_ZUMRE}} yerleri: her yer sıradaki en az konuşmuş kişiye (başkanın kendi "Zümre Başkanı {{ZUMRE_BASKANI}}, ..." cümleleri de sayılır);
+  // aynı paragrafta aynı kişi iki kez verilmez (kişi sayısı yetiyorsa). Tek kişi de olabilir.
+  function dagitYer(xml, kisiler) {
+    var n = kisiler.length, sayi = kisiler.map(function () { return 0; }), atama = [], ps = D.paragraflar(xml), yeni = {}, slot = 0, son = -1;
+    if (!n) return { xml: xml, atama: [], sayilar: null, slot: 0 };
+    var bi = -1; kisiler.forEach(function (k, i) { if (k.rol === 'ZUMRE_BASKANI' && bi < 0) bi = i; });
+    ps.forEach(function (p, j) {
+      var t = D.metin(p.xml);
+      if (bi >= 0 && t.length > 80) sayi[bi] += (t.match(/\{\{ZUMRE_BASKANI\}\}/g) || []).length;
+      if (t.indexOf('{{KONUSMACI_ZUMRE}}') < 0) return;
+      var re = /\{\{KONUSMACI_ZUMRE\}\}/g, m, ops = [], bu = [];
+      while ((m = re.exec(t))) {
+        var sec = -1;
+        for (var d = 1; d <= n; d++) { var i = (son + d) % n; if (bu.indexOf(i) >= 0 && bu.length < n) continue; if (sec < 0 || sayi[i] < sayi[sec]) sec = i; }
+        sayi[sec]++; son = sec; bu.push(sec); slot++;
+        atama.push({ madde: slot, kisi: kisiler[sec].ad });
+        ops.push([m.index, m.index + m[0].length, kisiler[sec].rol ? '{{' + kisiler[sec].rol + '}}' : kisiler[sec].ad]); /* rol işareti: ad, diğer yerlerdeki gibi biçimlenir */
+      }
+      var px = p.xml; ops.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (o) { px = D.degistir(px, o[0], o[1], o[2]); }); yeni[j] = px;
+    });
+    var out = '', s = 0; ps.forEach(function (p, j) { out += xml.slice(s, p.start) + (yeni[j] || p.xml); s = p.end; }); out += xml.slice(s);
+    return { xml: out, atama: atama, sayilar: sayi, slot: slot };
+  }
+  // Boş bırakılan zümre üyesi (ZUMRE_UYE_n, n≥2) yerleri: kısa satır (katılımcı/imza) silinir (tablo hücresindeyse yalnız yazısı boşalır),
+  // cümle içindeki işaret kaldırılır.
+  function uyeSil(xml, anahtarlar) {
+    if (!anahtarlar.length) return xml;
+    var re = new RegExp('\\{\\{(' + anahtarlar.join('|') + ')(_KARMA|_BUYUK)?\\}\\}', 'g'), ps = D.paragraflar(xml), yeni = {}, out = '', son = 0;
+    ps.forEach(function (p, j) {
+      var t = D.metin(p.xml); re.lastIndex = 0; if (!re.test(t)) return;
+      var kalan = t.replace(re, '').replace(/\{\{[^}]*\}\}/g, 'X').replace(/\s+/g, ' ').trim();
+      var once = xml.slice(0, p.start), hucre = once.lastIndexOf('<w:tc>') > once.lastIndexOf('</w:tc>') || once.lastIndexOf('<w:tc ') > once.lastIndexOf('</w:tc>');
+      if (kalan.length <= 40) { yeni[j] = hucre || /<w:sectPr/.test(p.xml) ? D.degistir(p.xml, 0, t.length, '') : ''; return; }
+      var ops = [], m; re.lastIndex = 0; while ((m = re.exec(t))) ops.push([m.index, m.index + m[0].length]);
+      var px = p.xml; ops.reverse().forEach(function (o) { px = D.degistir(px, o[0], o[1], ''); }); yeni[j] = px;
+    });
+    ps.forEach(function (p, j) { out += xml.slice(son, p.start) + (j in yeni ? yeni[j] : p.xml); son = p.end; }); out += xml.slice(son);
+    return out;
+  }
+  var api = { coz: coz, ozet: ozet, dagit: dagit, dagitYer: dagitYer, bosluk: bosluk, uyeSil: uyeSil, yapistir: yapistir, bol: bol, benzer: benzer };
   if (nodeda && module.exports) module.exports = api; else root.FEN = Object.assign(root.FEN || {}, { zumre: api });
 })(typeof window !== 'undefined' ? window : globalThis);

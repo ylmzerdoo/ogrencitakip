@@ -15,12 +15,17 @@
   }
   function tumXml(d) { return d.adlar.map(function (n) { return d.xml[n]; }); }
   // aile: zümre/ŞÖK/kulüp taslaklarında tarih ve toplantı yeri işaretleri yerine göre adlandırılır (evrak.uyarla)
-  function uyarla(d, aile) { if (aile) d.adlar.forEach(function (n) { d.xml[n] = E.uyarla(d.xml[n], aile); }); return d; }
+  function uyarla(d, aile) {
+    if (aile) d.adlar.forEach(function (n) { d.xml[n] = E.uyarla(d.xml[n], aile); });
+    var ZU = nodeda ? null : root.FEN.zumre;
+    if (aile === 'zumre' && ZU && ZU.bosluk) d.xml['word/document.xml'] = ZU.bosluk(d.xml['word/document.xml']).xml; /* başka okulun tutanağındaki ____ yerleri */
+    return d;
+  }
   async function incele(buffer, JSZip, aile) {
     var d = uyarla(await ac(buffer, JSZip), aile), x = tumXml(d), metin = x.map(function (s) { return D.paragraflar(s).map(function (p) { return D.metin(p.xml); }).join('\n'); }).join('\n');
     var is = E.isaretler(x);
     var bozuk = (metin.match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).filter(function (k) { return !/^\{\{[A-Z0-9_]+\}\}$/.test(k); }).filter(function (k, i, a) { return a.indexOf(k) === i; });
-    return { bozuk: bozuk, isaretler: is, alanlar: E.alanlar(is), tablolar: T.turler(d.xml['word/document.xml']), elle: (metin.match(/\(\([^)]*\)\)/g) || []).length, konusmaci: is.filter(function (k) { return /^KONUSMACI_(?!SINIF_REHBER)/.test(k.anahtar); }).reduce(function (t, k) { return t + k.adet; }, 0) }; // konuşma yeri sayısı
+    return { bozuk: bozuk, isaretler: is, alanlar: E.alanlar(is), tablolar: T.turler(d.xml['word/document.xml']), elle: (metin.match(/\(\([^)]*\)\)/g) || []).length, konusmaci: is.filter(function (k) { return /^KONUSMACI_(?!SINIF_REHBER|ZUMRE)/.test(k.anahtar); }).reduce(function (t, k) { return t + k.adet; }, 0) }; // konuşma yeri sayısı
   }
   async function paketle(d) {
     d.adlar.forEach(function (n) { d.zip.file(n, d.xml[n], { createFolders: false }); });
@@ -46,7 +51,7 @@
         if (im.eksik.length) tablo.uyari.push('Yönetim Kurulu imzasında ad yok (görev seçilmedi): ' + im.eksik.filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + '.');
       }
     }
-    var konusmaVar = /\{\{KONUSMACI_(?!SINIF_REHBER)/.test(D.paragraflar(d.xml['word/document.xml']).map(function (p) { return D.metin(p.xml); }).join(''));
+    var konusmaVar = /\{\{KONUSMACI_(?!SINIF_REHBER|ZUMRE)/.test(D.paragraflar(d.xml['word/document.xml']).map(function (p) { return D.metin(p.xml); }).join(''));
     if (konusmaVar) {
       if (!(opt.katilimcilar || []).length) return { hata: 'Bu taslakta konuşmacı yerleri var: katılımcı listesini gir.', eksik: [] };
       var r = K.dagit(d.xml['word/document.xml'], opt.katilimcilar, { yazman: opt.yazman || '' });
@@ -57,7 +62,9 @@
     if (opt.aile === 'zumre' && ZU && !konusmaVar) {
       var zk = [], gor = {}; ['ZUMRE_BASKANI'].concat(Object.keys(form).filter(function (k) { return /^ZUMRE_UYE_\d+$/.test(k); }).sort(function (a, b) { return +a.split('_').pop() - +b.split('_').pop(); }))
         .forEach(function (k) { var ad = String(form[k] || '').trim(); if (ad && !gor[ad.toLocaleLowerCase('tr')]) { gor[ad.toLocaleLowerCase('tr')] = 1; zk.push({ ad: ad, rol: k }); } });
-      if (zk.length > 1) { var zr = ZU.dagit(d.xml['word/document.xml'], zk); d.xml['word/document.xml'] = zr.xml; atama = zr.atama; sayilar = zr.sayilar; }
+      var bosUye = Object.keys(form).filter(function (k) { return /^ZUMRE_UYE_\d+$/.test(k) && +k.split('_').pop() > 1 && !String(form[k] || '').trim(); });
+      if (bosUye.length && ZU.uyeSil) d.xml['word/document.xml'] = ZU.uyeSil(d.xml['word/document.xml'], bosUye); /* boş bırakılan üye satırları */
+      if (zk.length > 1 || (zk.length && /\{\{KONUSMACI_ZUMRE\}\}/.test(d.xml['word/document.xml']))) { var zr = ZU.dagit(d.xml['word/document.xml'], zk); d.xml['word/document.xml'] = zr.xml; atama = zr.atama; sayilar = zr.sayilar; }
     }
     // FAZ 6: kullanılmayan not satırları (2 performanslı derste {{PERFORMANS_3}} satırı) tablodan çıkarılır
     if (opt.satirSil && opt.satirSil.length) d.xml['word/document.xml'] = satirSil(d.xml['word/document.xml'], opt.satirSil);

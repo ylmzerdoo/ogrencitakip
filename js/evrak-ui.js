@@ -255,6 +255,8 @@
         }).join('') + (k === 'kulup' && !yonetici() ? '<button class="tile buyuk k6" type="button" data-yenikulup="1">+ Kulüp oluştur<small>Adını yaz, yıllık çalışma planını ekle</small></button>' : '') + '</div>'
           : k === 'kulup' && !yonetici() ? '<div class="tiles"><button class="tile buyuk k6" type="button" data-yenikulup="1">+ Kulüp oluştur<small>Adını yaz, yıllık çalışma planını ekle</small></button></div>'
           : '<p class="bad">' + (k === 'kulup' ? 'Henüz kulüp yok: aşağıdaki "Kulüpler" bölümünden ekle.' : 'Seçenek yok.') + '</p>');
+        if (k === 'kulup' && !yonetici()) { var kendiK = KL.filter(function (x) { return x.kendi; }); /* öğretmenin kendi açtığı kulüpler silinebilir */
+          if (kendiK.length) h += '<p class="kendi-kulup" style="margin:10px 0 0">Açtığın kulüpler: ' + kendiK.map(function (x) { return esc(x.ad) + ' <button class="btn r btn-ince" type="button" data-kulsil="' + esc(x.id) + '">Sil</button>'; }).join(' · ') + '</p>'; }
         break;
       }
       if (i === Z.adimlar.length && OTO[aid] === st.tur) { // FAZ 7: BEP planı / DYK yıllık planı şablonsuz
@@ -306,8 +308,10 @@
       });
     }
     kutu.onclick = function (e) {
-      var t = e.target.closest && e.target.closest('[data-sinif],[data-tur],[data-geri],[data-sab],[data-kulup],[data-kat],[data-yenikulup]'); if (!t) return; e.preventDefault();
+      var t = e.target.closest && e.target.closest('[data-sinif],[data-tur],[data-geri],[data-sab],[data-kulup],[data-kat],[data-yenikulup],[data-kulsil]'); if (!t) return; e.preventDefault();
       if (t.dataset.yenikulup) return yeniKulupFormu();
+      if (t.dataset.kulsil) { var sk = KL.filter(function (x) { return x.id === t.dataset.kulsil; })[0]; if (!sk || !confirm(sk.ad + ' Kulübü silinsin mi? (Oluşturduğun belgeler silinmez.)')) return;
+        return F.kulupler.sil(sk.id).then(function (u) { KL = KL.filter(function (x) { return x.id !== sk.id; }); if (st.kulup === sk.id) delete st.kulup; var h3 = hafiza(); if (h3.ortak && h3.ortak.kulupId === sk.id) { delete h3.ortak.kulupId; hafizaYaz(h3); } ciz(); if (u) alert(u); }); }
       if (t.dataset.geri) { var gk = t.dataset.geri; if (gk === 'tur' && Z.katlar && turlar().length === 1) gk = 'kat'; var j = Z.adimlar.indexOf(gk); Z.adimlar.slice(j).forEach(function (k) { delete st[k]; }); }
       else if (t.dataset.sab) return git(L.filter(function (s) { return s.id === t.dataset.sab; })[0]);
       else if (t.dataset.kulup) st.kulup = t.dataset.kulup;
@@ -718,7 +722,7 @@
       if (al.anahtar === 'MUDUR_YRD' && yardimcilar().length > 1) return '<select ' + k + ' style="background:#f1f5f9">' + yardimcilar().map(function (y) { return '<option' + (y === onceki.__yrd ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>';
       if (al.anahtar === 'RAPOR_NO') return '<input inputmode="numeric" ' + k + ' value="' + esc(v) + '" style="background:#f1f5f9" title="Aydan otomatik: Eylül 1 … Haziran 10">';
       if (al.anahtar === 'TOPLANTI_YERI') return '<input ' + k + ' list="evYer" value="' + esc(v) + '" placeholder="Öğretmenler Odası"><datalist id="evYer">' + YERLER.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
-      if (/^ZUMRE_/.test(al.anahtar)) return '<input ' + k + ' list="evZum" value="' + esc(v) + '">';
+      if (/^ZUMRE_/.test(al.anahtar)) { var ist = /^ZUMRE_UYE_(\d+)$/.exec(al.anahtar), opt2 = ist && +ist[1] > 1; return '<input ' + k + ' list="evZum" value="' + esc(v) + '"' + (opt2 ? ' data-istege="1" placeholder="Yoksa boş bırak"' : '') + '>'; }
       // FAZ 6: kayıtlı şubeler varsa elle yazı yok, açılır liste (yarım "5/" yazılamaz)
       // Sınıf / şube her zaman açılır liste: öğretmenin şubeleri; kayıtlı şube yoksa seviye/A–N (yarım "5/" yazılamaz). Tek seçenek kendiliğinden seçili.
       if (al.tur === 'sinif') {
@@ -819,7 +823,7 @@
       var L = adimlar(), sec = L[adimNo], bos = [];
       if (!sec) return bos;
       if (sec.querySelector('#evKat') && !katOku().length) bos.push($('evKat'));
-      sec.querySelectorAll('input[data-k], select[data-k]').forEach(function (i) { if (i.closest('[hidden]') || i.offsetParent === null) return; i.style.outline = ''; if (!String(i.value || '').trim()) bos.push(i); });
+      sec.querySelectorAll('input[data-k], select[data-k]').forEach(function (i) { if (i.closest('[hidden]') || i.offsetParent === null) return; i.style.outline = ''; if (i.hasAttribute('data-istege')) return; if (!String(i.value || '').trim()) bos.push(i); });
       return bos;
     }
     $('evIleri').onclick = function () {
