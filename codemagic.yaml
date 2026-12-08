@@ -7,6 +7,67 @@
 #   Team settings > Integrations > Developer Portal: App Store Connect API anahtarı, adı "FENOMENAL"
 #   APP_STORE_APPLE_ID: App Store Connect > Uygulama > App Information > Apple ID (sayı)
 workflows:
+  # ÖDEMESİZ DENEME: Apple üyeliği gerekmez. Uygulamanın Mac'te hatasız derlendiğini gösterir
+  # (imzasız simülatör derlemesi; telefona kurulamaz). Çıktı: FENOMENAL-simulator.zip
+  ios-deneme:
+    name: FENOMENAL iOS deneme (imzasız)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    working_directory: mobil
+    environment:
+      node: 20
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Paketleri kur
+        script: npm install
+      - name: iOS projesini oluştur
+        script: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+      - name: İkon ve açılış ekranı
+        script: npx @capacitor/assets generate --ios
+      - name: Eşitle
+        script: npx cap sync ios
+      - name: Simülatör için derle (imzasız)
+        script: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO | tail -n 60
+          APP=$(find build/dd/Build/Products -name "App.app" -maxdepth 3 | head -n 1)
+          test -n "$APP" && (cd "$(dirname "$APP")" && zip -qr "$CM_BUILD_DIR/mobil/FENOMENAL-simulator.zip" App.app)
+    artifacts:
+      - FENOMENAL-simulator.zip
+
+  # ÖDEMESİZ DENEME: Android telefona doğrudan kurulabilen APK (Google Play hesabı gerekmez).
+  # Çıktı: app-debug.apk → telefona indirip "bilinmeyen kaynaklardan yükleme" izniyle kurulur.
+  android-deneme:
+    name: FENOMENAL Android deneme (APK)
+    max_build_duration: 45
+    instance_type: linux_x2
+    working_directory: mobil
+    environment:
+      node: 20
+      java: 21
+    scripts:
+      - name: Paketleri kur
+        script: npm install
+      - name: Android projesini oluştur
+        script: |
+          if [ ! -d android ]; then npx cap add android; fi
+      - name: İkon ve açılış ekranı
+        script: npx @capacitor/assets generate --android
+      - name: Eşitle
+        script: npx cap sync android
+      - name: APK derle
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk
+
   ios-appstore:
     name: FENOMENAL iOS (App Store / TestFlight)
     max_build_duration: 60
