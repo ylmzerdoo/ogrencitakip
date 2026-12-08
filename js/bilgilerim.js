@@ -43,7 +43,7 @@
     var okullar = [], okul = {};
     try { var r = await cl.from('schools').select('id, name, principal, deputies'); okullar = (r.data || []).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'tr'); }); okul = okullar.filter(function (o) { return o.id === BEN.okulId; })[0] || {}; } catch (e) {}
     var P = F.programTur, ing = P && P.ingilizceMi(BEN.ders), sec = bransSecili(BEN.ders), liste = BRANSLAR.indexOf(sec) >= 0 ? BRANSLAR : BRANSLAR.concat([sec]);
-    var gibi = !!BEN.gibi, ayar = await F.ayar.oku(BEN.id), kilit = !gibi && !BEN.admin;
+    var gibi = !!BEN.gibi, ayar = await F.ayar.oku(BEN.id), kilit = gibi || !BEN.admin; /* öğretmen paneli (yönetici "öğretmen gibi" girse de) branşı değiştiremez */
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/ana">← Ana Sayfa</a></div><h1>Bilgilerim</h1>' +
       (gibi ? '<div class="note">' + esc(BEN.ogretmen) + ' öğretmeninin bilgilerini düzenliyorsun (yönetici). Şifre buradan değişmez.</div>' : '') +
       '<div class="panel"><h2 style="margin-top:0">Kişisel ve okul bilgileri</h2>' +

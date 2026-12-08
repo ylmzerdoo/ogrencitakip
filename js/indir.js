@@ -720,7 +720,9 @@
       } else if (IMZA_UNVAN.test(t)) { // unvan + üstündeki en çok 2 kısa satır (ad, tarih/imza)
         son = i; bas = i; for (var u2 = i - 1, n2 = 0; u2 >= 0 && n2 < 2; u2--) { var tu2 = yazi(els[u2]); if (!tu2) continue; if (els[u2].tagName === 'TABLE' || tu2.length > 60) break; bas = u2; n2++; }
       }
-      if (bas < 0 && baslikMi(e, t)) { // başlık sonrakinin ilk satırıyla birlikte (Word'deki "sonrakiyle birlikte"): sayfa sonunda yalnız kalmasın
+      var sonTablo = false; for (var s1 = i + 1; s1 < els.length; s1++) { if (!yazi(els[s1])) continue; sonTablo = els[s1].tagName === 'TABLE'; break; }
+      var maddeBas = sonTablo && t.length <= 100 && !/[.,;]$/.test(t); /* KURAL 6: tablodan önceki madde/başlık satırı tabloyla birlikte */
+      if (bas < 0 && (baslikMi(e, t) || maddeBas)) { // başlık sonrakinin ilk satırıyla birlikte (Word'deki "sonrakiyle birlikte"): sayfa sonunda yalnız kalmasın
         for (var s2 = i + 1; s2 < els.length; s2++) { var n3 = els[s2]; if (!yazi(n3)) continue;
           var bk = kutu(e), nk = n3.tagName === 'TABLE' ? kutu(n3.querySelector('tr') || n3) : kutu(n3), alt2 = Math.min(nk[1], nk[0] + 48);
           if (alt2 - bk[0] > 0 && alt2 - bk[0] < H * 0.3) out.push([bk[0], alt2]); break; }
@@ -930,13 +932,19 @@
         // taşan bölüm: kesim yerlerinden sayfalara (ilk sayfa üst boşluğuyla, sonrakiler üst kenar boşluğu bırakılarak); alt bilgi her sayfanın altında
         var K = kesimler(sec), son = top - pb, bas = 0, k = 0;
         while (bas < son - 2 && k < 200) {
-          var ust = k ? pt : 0, sinir = bas + (H - pb - ust), e = 0;
+          var ust = k ? pt : 0, avail = H - pb - ust, sinir = bas + avail, e = 0, s = 1;
           K.forEach(function (v) { if (v > bas + 4 && v <= sinir) e = v; });
-          if (!e) e = Math.min(sinir, son); if (sinir >= son) e = son;
+          if (!e) e = Math.min(sinir, son);
+          if (sinir >= son) e = son;
+          else { /* KURAL 6: yalnız bir-iki satırlık kuyruk sonraki sayfaya taşacaksa bu sayfa en çok %8 küçültülerek sığdırılır */
+            var uz = bas + avail * 1.08, ext = 0;
+            if (son <= uz) ext = son; else K.forEach(function (v) { if (!ext && v > sinir && v <= uz) ext = v; });
+            if (ext && e > bas + 4 && ext - e <= 80) { e = ext; s = avail / (e - bas); var hk = root.FEN && root.FEN.indir && root.FEN.indir._olcek; if (hk) hk.push(+s.toFixed(3)); }
+          }
           var sayfa = document.createElement('div'), kes = document.createElement('div'), kop = sec.cloneNode(true);
           sayfa.style.cssText = 'position:relative;width:' + Wc + 'px;height:' + H + 'px;overflow:hidden;background:#fff;';
-          kes.style.cssText = 'position:absolute;left:0;top:' + ust + 'px;width:' + Wc + 'px;height:' + (e - bas) + 'px;overflow:hidden;';
-          kop.style.cssText += ';position:absolute;left:0;top:' + (-bas) + 'px;margin:0;height:auto;overflow:visible;';
+          kes.style.cssText = 'position:absolute;left:0;top:' + ust + 'px;width:' + Wc + 'px;height:' + Math.ceil((e - bas) * s) + 'px;overflow:hidden;';
+          kop.style.cssText += ';position:absolute;left:0;top:' + (-bas * s) + 'px;margin:0;height:auto;overflow:visible;' + (s < 1 ? 'transform:scale(' + s.toFixed(4) + ');transform-origin:50% 0;' : '');
           var kf = kop.querySelector('footer'); if (kf && alt) kf.style.display = 'none';
           kes.appendChild(kop); sayfa.appendChild(kes);
           if (alt) { var af = alt.cloneNode(true); af.style.bottom = Math.max(4, (pb - alt.offsetHeight) / 2) + 'px'; sayfa.appendChild(af); }

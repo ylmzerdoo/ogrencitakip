@@ -47,12 +47,17 @@
     return { tarihler: t, donemler: D.map(function (p) { return [yaz(p[0]), yaz(p[1])]; }), gunler: G.length, fazla: fazla };
   }
   var onb = {};
+  var YEDEK = { '2026-2027': { SINAV_1_1: '26.10.2026 - 05.11.2026', SINAV_1_2: '29.12.2026 - 08.01.2027', SINAV_2_1: '29.03.2027 - 09.04.2027', SINAV_2_2: '01.06.2027 - 11.06.2027' } };
+  function yilAnahtar() { var d = new Date(), y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return y + '-' + (y + 1); }
   async function sinavTarihleri() {
     if (!F.belgeler) throw new Error('Öğretmen Dosyası açık değil.');
     var L = (await F.belgeler.liste()).concat(await F.belgeler.ortaklar(false).catch(function () { return []; }));
     var k = L.filter(function (x) { var a = (x.ad || '') + ' ' + (x.dosyaAdi || ''); return /çal[ıi]şma\s*takvim/i.test(a) && (/pdf/i.test(x.mime || '') || /\.pdf$/i.test(x.dosyaAdi || '')); })
       .sort(function (a, b) { return String(b.zaman || '').localeCompare(String(a.zaman || '')); })[0];
-    if (!k) throw new Error('Öğretmen Dosyası\'nda "Çalışma Takvimi" PDF\'i yok: yükleyince ortak sınav tarihleri buradan alınır; şimdilik elle yaz.');
+    if (!k) { /* PDF yüklenmemişse: MEB 2026-2027 çalışma takviminin ortak sınav haftaları (takvimin sarı günlerinden okunmuş hâli) */
+      var y = YEDEK[yilAnahtar()]; if (y) return { tarihler: Object.assign({}, y), kaynak: 'MEB ' + yilAnahtar() + ' Çalışma Takvimi', yedek: true };
+      throw new Error('Öğretmen Dosyası\'nda "Çalışma Takvimi" PDF\'i yok: yükleyince ortak sınav tarihleri buradan alınır; şimdilik elle yaz.');
+    }
     var anah = k.id + '|' + (k.zaman || ''); if (onb[anah]) return onb[anah];
     var b = await F.belgeler.dosya(k); if (!b) throw new Error('"' + k.ad + '" dosyası okunamadı.');
     var r = await sinavlar(b); r.kaynak = k.ad; onb[anah] = r; return r;

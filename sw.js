@@ -2,7 +2,7 @@
    AĞ ÖNCE: site sık güncellenir (js/css ?v=N), bu yüzden her istek önce ağdan alınır, başarılıysa önbelleğe kopyalanır;
    ağ yoksa son kopya verilir. Yalnız aynı kökenden GET istekleri işlenir: Supabase (giriş, veritabanı, depolama) ve CDN
    istekleri HİÇ önbelleğe alınmaz, olduğu gibi ağa gider. Yeni sürüm: SURUM değişince eski önbellek silinir. */
-var SURUM = 'fenomenal-v16';
+var SURUM = 'fenomenal-v17';
 var KABUK = ['./', './index.html', './css/app.css', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
