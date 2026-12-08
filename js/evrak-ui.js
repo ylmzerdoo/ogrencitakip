@@ -722,7 +722,7 @@
       if (al.anahtar === 'MUDUR_YRD' && yardimcilar().length > 1) return '<select ' + k + ' style="background:#f1f5f9">' + yardimcilar().map(function (y) { return '<option' + (y === onceki.__yrd ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>';
       if (al.anahtar === 'RAPOR_NO') return '<input inputmode="numeric" ' + k + ' value="' + esc(v) + '" style="background:#f1f5f9" title="Aydan otomatik: Eylül 1 … Haziran 10">';
       if (al.anahtar === 'TOPLANTI_YERI') return '<input ' + k + ' list="evYer" value="' + esc(v) + '" placeholder="Öğretmenler Odası"><datalist id="evYer">' + YERLER.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
-      if (/^ZUMRE_/.test(al.anahtar)) { var ist = /^ZUMRE_UYE_(\d+)$/.exec(al.anahtar), opt2 = ist && +ist[1] > 1; return '<input ' + k + ' list="evZum" value="' + esc(v) + '"' + (opt2 ? ' data-istege="1" placeholder="Yoksa boş bırak"' : '') + '>'; }
+      if (/^ZUMRE_/.test(al.anahtar)) { var ist = /^ZUMRE_UYE_(\d+)$/.exec(al.anahtar), opt2 = ist && +ist[1] > 1 && al.anahtar !== UYE_ILK; return '<input ' + k + ' list="evZum" value="' + esc(v) + '"' + (opt2 ? ' data-istege="1" placeholder="Yoksa boş bırak"' : '') + '>'; }
       // FAZ 6: kayıtlı şubeler varsa elle yazı yok, açılır liste (yarım "5/" yazılamaz)
       // Sınıf / şube her zaman açılır liste: öğretmenin şubeleri; kayıtlı şube yoksa seviye/A–N (yarım "5/" yazılamaz). Tek seçenek kendiliğinden seçili.
       if (al.tur === 'sinif') {
@@ -750,6 +750,10 @@
     if (aid === 'kulup' && KGIZ.indexOf('TARIH_1') >= 0 && !AL.some(function (a) { return a.anahtar === 'TOPLANTI_TARIHI' || a.anahtar === 'DILEKCE_TARIHI'; })) KGIZ = KGIZ.filter(function (k) { return k !== 'TARIH_1'; });
     if (KGIZ.length) AL = AL.filter(function (a) { return KGIZ.indexOf(a.anahtar) < 0; });
     tarihAdlari(AL, aid);
+    /* zümre üyeleri: şablonda olan üye işaretleri sırayla "Zümre üyesi 1, 2…" (Fen taslağında yalnız ZUMRE_UYE_2 var: öğretmenin kendisi üye sayılır) */
+    var UYE_ILK = '';
+    AL.filter(function (a) { return /^ZUMRE_UYE_\d+$/.test(a.anahtar); }).sort(function (a, b) { return +a.anahtar.split('_').pop() - +b.anahtar.split('_').pop(); })
+      .forEach(function (a, i, L) { if (!i) UYE_ILK = a.anahtar; a.ad = L.length === 1 ? 'Zümre üyesi (diğer öğretmen)' : 'Zümre üyesi ' + (i + 1); });
     // 4: zümrede sınav tarihi girilmez: ortak sınav tarihleri Öğretmen Dosyası'ndaki "Çalışma Takvimi" PDF'inden (sarı işaretli günler)
     var TKV = null;
     if (aid === 'zumre' && F.takvim && AL.some(function (a) { return /^SINAV_\d_\d$/.test(a.anahtar); })) { try { TKV = await F.takvim.sinavTarihleri(); } catch (e) { TKV = { hata: e.message }; } }

@@ -131,9 +131,10 @@
       if (/<w:sectPr/.test(p.xml)) return;
       var t = bosluk(D.metin(p.xml)), ic = tl.some(function (r) { return p.start > r[0] && p.end < r[1]; }), yeni = p.xml, not = '';
       if (t && NOT_RE.test(t)) { not = 'paylaşım/açıklama notu: "' + (t.length > 60 ? t.slice(0, 60) + '…' : t) + '"'; yeni = ic ? D.degistir(p.xml, 0, D.metin(p.xml).length, '') : ''; }
+      else if (!ic && /^[A-Za-zÇĞİÖŞÜçğıöşü]$/.test(t) && !/<w:numPr>|<w:drawing|<w:pict/.test(p.xml)) { not = 'tek başına harf: "' + t + '"'; yeni = ''; }
       else {
         var ham = D.metin(p.xml), re = /[A-Za-zÇĞİÖŞÜçğıöşü]+/g, m, kes = [];
-        while ((m = re.exec(ham))) if (karalamaMi(m[0])) kes.push([m.index, m.index + m[0].length, m[0]]);
+        while ((m = re.exec(ham))) if (karalamaMi(m[0])) kes.push([m.index, m.index + m[0].length + (ham.charAt(m.index + m[0].length) === ' ' && ham.charAt(m.index - 1) === ' ' ? 1 : 0), m[0]]);
         if (kes.length) {
           kes.reverse().forEach(function (k) { yeni = D.degistir(yeni, k[0], k[1], ''); });
           not = 'anlamsız karakter: ' + kes.map(function (k) { return k[2]; }).reverse().join(', ');

@@ -18,6 +18,9 @@
   function uyarla(d, aile) {
     if (aile) d.adlar.forEach(function (n) { d.xml[n] = E.uyarla(d.xml[n], aile); });
     var ZU = nodeda ? null : root.FEN.zumre;
+    var DN = nodeda ? null : root.FEN.donustur;
+    /* zümre: dönüştürücüden önce yüklenmiş şablonlarda kalan paylaşım notu, klavye karalaması (DKJHNKDJHD), tek harf satırı her doldurmada atılır */
+    if (aile === 'zumre' && DN && DN.temizle) d.xml['word/document.xml'] = DN.temizle(d.xml['word/document.xml']).xml;
     if (aile === 'zumre' && ZU && ZU.bosluk) d.xml['word/document.xml'] = ZU.bosluk(d.xml['word/document.xml']).xml; /* başka okulun tutanağındaki ____ yerleri */
     return d;
   }
@@ -74,7 +77,10 @@
     var kalan = []; d.adlar.forEach(function (n) { (D.paragraflar(d.xml[n]).map(function (p) { return D.metin(p.xml); }).join(' ').match(/\{\{[^{}\n]{0,60}\}?\}?/g) || []).forEach(function (k) { if (kalan.indexOf(k) < 0) kalan.push(k); }); });
     if (kalan.length) return { hata: 'Doldurulamayan yerler kaldı: ' + kalan.join(', '), eksik: [] };
     d.adlar.forEach(function (n) { d.xml[n] = d.xml[n].replace(/<w:highlight\b[^>]*\/>/g, ''); }); // taslaktan kalma sarı vurgu (ör. "2026-2027")
-    d.xml['word/document.xml'] = dizgi(imzaBirlikte(imzaSekme(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml']))))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
+    var adSon = {}; /* doldurulan kişi adlarının son kelimesi: "Ayşe Kaya’ın" → "Kaya’nın" */
+    Object.keys(form).filter(function (k) { return /^(OGRETMEN|MUDUR|MUDUR_YRD|REHBER|YAZMAN|ZUMRE_BASKANI|ZUMRE_UYE_\d+|DANISMAN)$/.test(k); }).map(function (k) { return form[k]; })
+      .concat((opt.katilimcilar || []).map(function (k) { return k && k.ad; })).forEach(function (v) { var w = String(v || '').trim().split(/\s+/).pop(); if (w && w.length > 1) adSon[w.toLocaleLowerCase('tr')] = 1; });
+    d.xml['word/document.xml'] = dizgi(imzaBirlikte(imzaSekme(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml']), adSon)))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
   }
   /* FAZ 19: gövdenin üst düzey öğelerinde art arda zorunlu sayfa sonu ve aralarındaki boş paragraf yığınları boş sayfa bırakır.
@@ -213,15 +219,44 @@
   /* Kesme işaretinden sonraki ek doldurulan ada uymaz: taslakta "{{OGRETMEN_KARMA}}’ dır" → "Deneme FEN’ dır". Ek ünlü ve ünsüz
      uyumuyla yeniden yazılır, araya giren boşluk atılır ("Deneme FEN’dir", "Ayşe KAYA’dır", "Ahmet ÖZTÜRK’tür"). Yazı birden çok
      parçaya bölünmüş olabilir: paragrafın yazısı birleştirilip değişen aralık parçalara geri dağıtılır. */
-  function ekUyumu(xml) {
-    var TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, EK = /([A-Za-zÇĞİÖŞÜçğıöşü]+)([’']) ?(d[ıiuü]r|t[ıiuü]r)(?![a-zçğıöşü])/g;
+  /* adlar: doldurulan kişi adlarının son kelimeleri (küçük harf). Hâl ekleri (’ın, ’a, ’ı, ’da, ’dan) yalnız bu kelimelerde
+     ve TÜMÜ BÜYÜK kelimelerde (soyadı) düzeltilir: "Kemal’in" gibi kurala uymayan özel adlara dokunulmaz. -dır eki her yerde. */
+  var V4 = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }, KALIN = /[aıou]/;
+  function halEki(w, tur) {
+    var u = (w.match(/[aeıioöuü](?=[^aeıioöuü]*$)/) || [''])[0]; if (!u) return null;
+    var sesli = /[aeıioöuü]$/.test(w), sert = /[çfhkpsşt]$/.test(w), v2 = KALIN.test(u) ? 'a' : 'e', v4 = V4[u];
+    switch (tur) {
+      case 'dir': return (sert ? 't' : 'd') + v4 + 'r';
+      case 'in': return (sesli ? 'n' : '') + v4 + 'n';
+      case 'e': return (sesli ? 'y' : '') + v2;
+      case 'i': return (sesli ? 'y' : '') + v4;
+      case 'de': return (sert ? 't' : 'd') + v2;
+      case 'den': return (sert ? 't' : 'd') + v2 + 'n';
+    }
+    return null;
+  }
+  function ekTuru(ek) {
+    if (/^[dt][ıiuü]r$/.test(ek)) return 'dir';
+    if (/^[dt][ae]n$/.test(ek)) return 'den';
+    if (/^[dt][ae]$/.test(ek)) return 'de';
+    if (/^n?[ıiuü]n$/.test(ek)) return 'in';
+    if (/^y?[ae]$/.test(ek)) return 'e';
+    if (/^y?[ıiuü]$/.test(ek)) return 'i';
+    return '';
+  }
+  function ekUyumu(xml, adlar) {
+    adlar = adlar || {};
+    var TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, EK = /([A-Za-zÇĞİÖŞÜçğıöşü]+)([’']) ?([a-zçğıöşü]{1,3})(?![a-zçğıöşü])/g;
     return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, function (p) {
       if (p.indexOf('’') < 0 && p.indexOf("'") < 0) return p;
       var T = '', m; TRE.lastIndex = 0; while ((m = TRE.exec(p))) T += m[1];
       var deg = []; EK.lastIndex = 0;
       while ((m = EK.exec(T))) {
-        var w = m[1].toLocaleLowerCase('tr'), u = (w.match(/[aeıioöuü](?=[^aeıioöuü]*$)/) || [''])[0]; if (!u) continue;
-        var ek = (/[çfhkpsşt]$/.test(w) ? 't' : 'd') + { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }[u] + 'r', a = m.index + m[1].length + 1;
+        var tur = ekTuru(m[3]); if (!tur) continue;
+        var w = m[1].toLocaleLowerCase('tr');
+        if (tur !== 'dir' && !(m[1].length >= 3 && m[1] === m[1].toLocaleUpperCase('tr') && /[AEIİOÖUÜ]/.test(m[1].slice(-2))) && !adlar[w]) continue;
+        var ek = halEki(w, tur); if (!ek) continue;
+        var a = m.index + m[1].length + 1;
         if (T.slice(a, m.index + m[0].length) !== ek) deg.push([a, m.index + m[0].length, ek]);
       }
       for (var d = deg.length - 1; d >= 0; d--) {
