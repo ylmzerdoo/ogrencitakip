@@ -49,7 +49,7 @@
         '<label style="margin-top:8px"><input type="checkbox" id="gOcr" style="width:auto"> Metin katmanı olmayan PDF\'lerde OCR dene</label>' +
         '<div id="gYukDurum" style="margin-top:8px"></div><h2>Kayıtlı dosyalar</h2><div id="gListe" class="mut"></div></details>' : '');
     var $ = function (id) { return document.getElementById(id); };
-    function belgeListe() { if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('gBel'), function (k) { return k.aile === 'gunluk'; }); else $('gBel').textContent = ''; }
+    function belgeListe() { if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('gBel'), function (k) { return k.aile === 'gunluk' && (!st.sinif || String(k.sinif || k.ad || '').indexOf(st.sinif) >= 0); }); else $('gBel').textContent = ''; }
     belgeListe();
     async function programlar() { var ks = await depo.liste('program/' + st.dersId + '/' + st.sinif + '/'), out = []; for (var i = 0; i < ks.length; i++) { var p = await depo.oku(ks[i]); if (p) out.push(p); } return out; }
     var SIRA = 0;
@@ -79,7 +79,7 @@
       $('gListe').innerHTML = h || 'Henüz dosya yok.';
     }
     if ($('gDers')) $('gDers').onchange = function () { st.dersId = sinifDers(this.value, st.sinif); yenile(); };
-    $('gSinif').onchange = function () { st.sinif = this.value; st.dersId = sinifDers($('gDers') ? $('gDers').value : dersId, st.sinif); yenile(); };
+    $('gSinif').onchange = function () { st.sinif = this.value; st.dersId = sinifDers($('gDers') ? $('gDers').value : dersId, st.sinif); yenile(); belgeListe(); };
     $('gOlustur').onclick = async function () {
       var b = S.bilgi, eksik = [!b.okul && 'okul adı', !b.yil && 'eğitim yılı', !b.ogretmen && 'öğretmen adı'].filter(Boolean), so = $('gSonuc');
       if (eksik.length) { so.innerHTML = '<div class="note">Eksik bilgi: <b>' + eksik.join(', ') + '</b>. <a href="#/bilgilerim">Bilgilerim</a> ekranından tamamla.</div>'; return; }
