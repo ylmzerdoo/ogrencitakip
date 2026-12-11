@@ -184,18 +184,17 @@
   function imzaSekme(xml) {
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
     var sec = xml.slice(xml.lastIndexOf('<w:sectPr', b1)), num = function (re, v) { var m = re.exec(sec); return m ? +m[1] : v; };
-    var pos = Math.round((num(/<w:pgSz\b[^>]*\bw:w="(\d+)"/, 11906) - num(/<w:pgMar\b[^>]*\bw:left="(\d+)"/, 1417) - num(/<w:pgMar\b[^>]*\bw:right="(\d+)"/, 1417)) * 0.6);
+    var pos = Math.round((num(/<w:pgSz\b[^>]*\bw:w="(\d+)"/, 11906) - num(/<w:pgMar\b[^>]*\bw:left="(\d+)"/, 1417) - num(/<w:pgMar\b[^>]*\bw:right="(\d+)"/, 1417)) * 0.58);
     if (!(pos > 1500)) return xml;
-    // taslakta aradaki boşluk sekmelerle karışık olabilir ("Danışman Öğretmen⇥⇥⇥⇥   Deneme MÜDÜR"): sekme tek karakter sayılır
-    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false, TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g, AC = '<w:t xml:space="preserve">';
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false;
+    var TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g, AC = '<w:t xml:space="preserve">';
     L.forEach(function (s, i) {
       if (!/^<w:p\b/.test(s) || /<w:tabs>|<w:sectPr\b|<w:numPr>|<w:txbx|<w:drawing|<w:pict/.test(s) || /<w:jc w:val="(center|right|end|both|distribute)"/.test(s)) return;
       var T = '', mm; TRE.lastIndex = 0; while ((mm = TRE.exec(s))) T += mm[1] == null ? '\t' : mm[1];
       var m = /^( *)([^\s].*?[^\s]|[^\s])([ \t]{2,})([^\s].*?)\s*$/.exec(T);
-      if (!m || /\t| {4,}/.test(m[2]) || /\t| {4,}/.test(m[4]) || m[2].length > 50 || m[4].length > 50 || /:$/.test(m[2]) || /^[:;.,]/.test(m[4])) return;
-      if ((m[3].match(/\t/g) || []).length * 4 + (m[3].match(/ /g) || []).length < 8) return;
+      if (!m || m[2].length > 45 || m[4].length > 45 || /:$/.test(m[2]) || /^[:;.,]/.test(m[4])) return;
+      if ((m[3].match(/\t/g) || []).length * 4 + (m[3].match(/ /g) || []).length < 6) return;
       var g0 = m[1].length + m[2].length, g1 = g0 + m[3].length, o = 0, kondu = false;
-      // boşluk dizisi birden çok yazı parçasına bölünmüş olabilir: hepsinden silinir, sekme dizinin başladığı parçaya konur
       var y = s.replace(TRE, function (all, ic) {
         if (ic == null) { var t0 = o; o++; if (t0 < g0 || t0 >= g1) return all; if (!kondu && t0 === g0) { kondu = true; return all; } return ''; }
         var a = o, b = o + ic.length; o = b;
@@ -207,11 +206,12 @@
       if (!kondu) return;
       var tab = '<w:tabs><w:tab w:val="left" w:pos="' + pos + '"/></w:tabs>';
       if (/<w:pPr\/>/.test(y)) y = y.replace('<w:pPr/>', '<w:pPr>' + tab + '</w:pPr>');
-      else if (/<w:pPr(?:\s[^>]*)?>/.test(y)) {
-        var p0 = y.search(/<w:pPr(?:\s[^>]*)?>/), p1 = y.indexOf('</w:pPr>', p0), ic = y.slice(p0, p1), en = -1;
-        PPR_SONRA.forEach(function (n) { var k = ic.search(new RegExp('<w:' + n + '\\b')); if (k > 0 && (en < 0 || k < en)) en = k; });
-        y = en > 0 ? y.slice(0, p0 + en) + tab + y.slice(p0 + en) : y.slice(0, p1) + tab + y.slice(p1);
-      } else y = y.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr>' + tab + '</w:pPr>');
+      else if (/<w:pPr(?:\s[^>]*)?>/.test(y)) y = y.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1' + tab);
+      else y = y.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr>' + tab + '</w:pPr>');
+      // İmza isimlerinin üstüne küçük boşluk ekle
+      if (!/<w:spacing\b[^>]*w:before=/.test(y)) {
+        y = y.replace(/<w:pPr(?:\s[^>]*)?>/, '$&<w:spacing w:before="100" w:after="0"/>');
+      }
       L[i] = y; degisti = true;
     });
     return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
@@ -274,47 +274,26 @@
   }
   function imzaBirlikte(xml) {
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
-    var L = ustOgeler(xml.slice(b0 + 8, b1)), P = [], degisti = false;
-    L.forEach(function (s, i) { if (/^<w:p\b/.test(s) && !/<w:sectPr\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:tbl\b/.test(s)) P.push({ i: i, tablo: true }); });
-    var UNVAN = /(müdürü|müdür\s*yardımcısı|müdür\s*yrd\.?|danışman\s+öğretmen|rehber\s+öğretmen|zümre\s+başkanı|sınıf\s+öğretmeni|öğretmeni|başkanı)\s*$/i;
-    function tut(k) { var s = L[k]; if (/<w:keepNext\b/.test(s)) return; degisti = true;
-      if (/^<w:p\b[^>]*>\s*<w:pPr\/>/.test(s)) { L[k] = s.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>'); return; }
-      if (/<w:pPr>/.test(s) || /<w:pPr\s/.test(s)) L[k] = /<w:pStyle\b[^>]*\/>/.test(s) ? s.replace(/(<w:pStyle\b[^>]*\/>)/, '$1<w:keepNext/>') : s.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
-      else L[k] = s.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>'); }
-    P.forEach(function (x, j) {
-      if (x.tablo || !x.t || x.t.length > 90) return;
-      if (/UYGUNDUR|ONAYLANMIŞTIR/i.test(x.t)) {
-        var u = j - 1; while (u >= 0 && !P[u].tablo && !P[u].t) u--;
-        if (u >= 0 && !P[u].tablo && P[u].t.length < 40 && /\/\s*20\d\d|\.{2,}\s*\/|\b\d{1,2}[.\/]\d{1,2}[.\/]20\d\d\b/.test(P[u].t)) {
-          /* İnceleme turu (Gezi yönetmelik): tarihin üstündeki imza (Danışman Öğretmen) da onay bloğuyla birlikte: sayfaya sığmazsa
-             "Uygundur / Müdür" yeni sayfaya tek başına düşmesin, imzalar birlikte geçsin. */
-          var w = u - 1; while (w >= 0 && w > u - 4 && !P[w].tablo && !P[w].t) w--;
-          if (w >= 0 && !P[w].tablo && w > u - 4 && UNVAN.test(P[w].t)) u = w;
-          for (var a = u; a < j; a++) tut(P[a].i);
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false;
+    function keep(p) {
+      if (/<w:keepNext\b/.test(p)) return p;
+      if (/<w:pPr\/>/.test(p)) return p.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>');
+      if (/<w:pPr(?:\s[^>]*)?>/.test(p)) return p.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
+      return p.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>');
+    }
+    for (var i = 0; i < L.length; i++) {
+      var s = L[i];
+      if (!/^<w:p\b/.test(s)) continue;
+      var T = (s.match(/<w:t[^>]*>([^<]*)<\/w:t>/g) || []).map(function (t) { return t.replace(/<[^>]+>/g, ''); }).join('').trim();
+      if (/UYGUNDUR|ONAYLANMIŞTIR|Uygundur/i.test(T) || (/Müdür|Öğretmeni|Danışman|Başkan|Yrd/.test(T) && T.length < 50)) {
+        for (var k = 0; k < 5 && i + k < L.length; k++) {
+          if (/^<w:p\b/.test(L[i + k])) {
+            var y = keep(L[i + k]);
+            if (y !== L[i + k]) { L[i + k] = y; degisti = true; }
+          }
         }
-        for (var k = j, n = 0; k < P.length - 1 && n < 6; k++) { if (P[k].tablo) break; if (P[k].t) n++; if (k > j && /müdür/i.test(P[k].t)) break; if (P[k + 1].tablo || (P[k + 1].t || '').length > 90) break; tut(P[k].i); }
-      } else if (UNVAN.test(x.t)) {
-        // nokta ile biten cümle ("olmasına karar verilmiştir.") imzanın parçası değil: zincire girerse tablonun son satırını da çekiyordu
-        for (var v = j - 1, m = 0; v >= 0 && m < 2; v--) { if (P[v].tablo || P[v].t.length > 60 || (P[v].t.length > 15 && /[.:;]$/.test(P[v].t))) break; tut(P[v].i); if (P[v].t) m++; }
       }
-    });
-    /* Tablonun hemen altındaki imza: tablo sayfayı doldurunca imza sonraki sayfaya tek başına düşüyordu (kulüp yıl sonu).
-       Tablonun son satırı ve aradaki boş satırlar da "sonrakiyle birlikte" olur: son satır imzayla birlikte geçer. */
-    P.forEach(function (x, j) {
-      if (!x.tablo) return;
-      var k = j + 1; while (k < P.length && !P[k].tablo && !P[k].t) k++;
-      if (k >= P.length || P[k].tablo || P[k].t.length > 60 || !/<w:keepNext\b/.test(L[P[k].i])) return;
-      for (var b = j + 1; b < k; b++) tut(P[b].i);
-      var tb = L[x.i], r0 = tb.lastIndexOf('<w:tr '), r1 = tb.lastIndexOf('<w:tr>'); r0 = Math.max(r0, r1); if (r0 < 0) return;
-      var son = tb.slice(r0); if (/<w:tbl\b/.test(son)) return; // iç içe tablo: dokunma
-      var y = son.replace(/<w:p\b(?:[^>]*[^\/])?>(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, function (p) {
-        if (/<w:keepNext\b/.test(p)) return p;
-        if (/<w:pPr\/>/.test(p)) return p.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>');
-        if (/<w:pPr>|<w:pPr\s/.test(p)) return /<w:pStyle\b[^>]*\/>/.test(p) ? p.replace(/(<w:pStyle\b[^>]*\/>)/, '$1<w:keepNext/>') : p.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
-        return p.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>');
-      });
-      if (y !== son) { L[x.i] = tb.slice(0, r0) + y; degisti = true; }
-    });
+    }
     return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
   }
   /* Kural 4 + 6 (bütün üretilen Word belgeleri):
@@ -336,9 +315,10 @@
   function dizgi(xml) {
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
     var g = xml.slice(b0 + 8, b1).replace(/<w:cantSplit\b[^>]*\/>/g, '');
-    g = g.replace(/<w:tr\b([^>]*)>(\s*<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?(\s*<w:trPr\/>|\s*<w:trPr>)?/g, function (a, at, ex, tp) {
+    // Tablo satırlarına daha güçlü cantSplit
+    g = g.replace(/<w:tr\b([^>]*)>/g, function (a, at) {
       if (/\/$/.test(at)) return a;
-      return '<w:tr' + at + '>' + (ex || '') + (tp && !/\/>/.test(tp) ? '<w:trPr><w:cantSplit/>' : '<w:trPr><w:cantSplit/></w:trPr>');
+      return '<w:tr' + at + '><w:trPr><w:cantSplit/></w:trPr>';
     });
     var L = ustOgeler(g), P = [];
     L.forEach(function (s, i) { if (/^<w:p\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:(tbl|sdt)\b/.test(s)) P.push({ i: i, tablo: true }); });
@@ -354,6 +334,10 @@
         var sonraki = k < P.length ? P[k] : null, kesik = sonraki && !sonraki.tablo && KES.test(L[sonraki.i]);
         var birlikte = sonraki && !kesik && (k - j <= 3) && (maddeMi(t, s) ? (sonraki.tablo || govdeMi(sonraki.t)) : guclu(t, s));
         if (birlikte) { s = pprEkle(s, 'keepNext'); for (var b = j + 1; b < k; b++) L[P[b].i] = pprEkle(L[P[b].i], 'keepNext'); }
+      }
+      // İmza ve tarih satırlarına ekstra koruma
+      if (t && t.length < 70 && /UYGUNDUR|Müdür|Öğretmeni|Danışman|Başkan|Tarih|\d{1,2}[.\/]\d{1,2}[.\/]20/.test(t)) {
+        s = pprEkle(s, 'keepNext');
       }
       L[x.i] = s;
     });
