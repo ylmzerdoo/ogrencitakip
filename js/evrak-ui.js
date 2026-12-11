@@ -725,7 +725,8 @@
       if (al.anahtar === 'MUDUR_YRD' && yardimcilar().length > 1) return '<select ' + k + ' style="background:#f1f5f9">' + yardimcilar().map(function (y) { return '<option' + (y === onceki.__yrd ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>';
       if (al.anahtar === 'RAPOR_NO') return '<input inputmode="numeric" ' + k + ' value="' + esc(v) + '" style="background:#f1f5f9" title="Aydan otomatik: Eylül 1 … Haziran 10">';
       if (al.anahtar === 'TOPLANTI_YERI') return '<input ' + k + ' list="evYer" value="' + esc(v) + '" placeholder="Öğretmenler Odası"><datalist id="evYer">' + YERLER.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
-      if (/^ZUMRE_/.test(al.anahtar)) { var ist = /^ZUMRE_UYE_(\d+)$/.exec(al.anahtar), opt2 = ist && +ist[1] > 1 && al.anahtar !== UYE_ILK; return '<input ' + k + ' list="evZum" value="' + esc(v) + '"' + (opt2 ? ' data-istege="1" placeholder="Yoksa boş bırak"' : '') + '>'; }
+      if (/^ZUMRE_/.test(al.anahtar)) return ''; // zümre üyeleri textarea'dan gelecek
+      if (al.anahtar === 'ZUMRE_UYE_TOPLU') return '<textarea ' + k + ' rows="6" style="width:100%" placeholder="Her satıra bir zümre üyesi yaz&#10;Örnek:&#10;ELVAN KILIÇ&#10;ÜMİT İŞCAN&#10;BARAN KIZMAZ">' + esc(v) + '</textarea>';
       // FAZ 6: kayıtlı şubeler varsa elle yazı yok, açılır liste (yarım "5/" yazılamaz)
       // Sınıf / şube her zaman açılır liste: öğretmenin şubeleri; kayıtlı şube yoksa seviye/A–N (yarım "5/" yazılamaz). Tek seçenek kendiliğinden seçili.
       if (al.tur === 'sinif') {
@@ -755,6 +756,9 @@
     tarihAdlari(AL, aid);
     /* zümre üyeleri: şablonda olan üye işaretleri sırayla "Zümre üyesi 1, 2…" (Fen taslağında yalnız ZUMRE_UYE_2 var: öğretmenin kendisi üye sayılır) */
     var UYE_ILK = '';
+    if (aid === 'zumre') {
+      AL.push({ anahtar: 'ZUMRE_UYE_TOPLU', ad: 'Zümre üyeleri (her satıra bir isim)', tur: 'metin' });
+    }
     AL.filter(function (a) { return /^ZUMRE_UYE_\d+$/.test(a.anahtar); }).sort(function (a, b) { return +a.anahtar.split('_').pop() - +b.anahtar.split('_').pop(); })
       .forEach(function (a, i, L) { if (!i) UYE_ILK = a.anahtar; a.ad = L.length === 1 ? 'Zümre üyesi (diğer öğretmen)' : 'Zümre üyesi ' + (i + 1); });
     // 4: zümrede sınav tarihi girilmez: ortak sınav tarihleri Öğretmen Dosyası'ndaki "Çalışma Takvimi" PDF'inden (sarı işaretli günler)
@@ -816,7 +820,7 @@
       (inc.isaretler.length || TP ? '' : '<div class="note">Bu taslakta işaret yok; olduğu gibi iner.</div>') +
       '<ol class="adim-yolu" id="evYol"></ol>' +
       ADIM.map(function (x, i) { return '<section class="adim" data-i="' + i + '" data-ad="' + esc(x[0]) + '">' + x[1] + '</section>'; }).join('') +
-      '<div class="panel adim-alt" id="evAlt"><div class="btns" style="margin-top:0"><button class="btn x" type="button" id="evGeri">← Geri</button><button class="btn o" type="button" id="evIleri">İleri →</button><button class="btn o" id="evIndir">⬇ Word indir</button></div><div id="evSon"></div></div>' + belgelerimHtml();
+      '<div class="panel adim-alt" id="evAlt"><div class="btns" style="margin-top:0"><button class="btn x" type="button" id="evGeri">← Geri</button><button class="btn o" type="button" id="evIleri">İleri →</button><button class="btn o" id="evIndir">Kaydet</button></div><div id="evSon"></div></div>' + belgelerimHtml();
     // adım geçişleri: boş kalan adım (ör. içinde ayar olmayan tablo paneli) atlanır
     var adimNo = 0;
     function adimlar() { return [].filter.call(app.querySelectorAll('section.adim'), function (x) { return x.querySelector('input, select, textarea, table, button'); }); }
@@ -929,6 +933,12 @@
     $('evIndir').onclick = async function () {
       var form = {}, d = $('evSon'), b = this;
       app.querySelectorAll('input[data-k], select[data-k], textarea[data-k]').forEach(function (i) { form[i.getAttribute('data-k')] = String(i.value || '').trim(); i.style.outline = ''; });
+      // Zümre üyeleri: textarea'daki her satır bir üye
+      if (form.ZUMRE_UYE_TOPLU) {
+        var uyeler = form.ZUMRE_UYE_TOPLU.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        uyeler.forEach(function (ad, i) { form['ZUMRE_UYE_' + (i + 1)] = ad; });
+        delete form.ZUMRE_UYE_TOPLU;
+      }
       if (uyeSayiOto && klp && 'OGRENCI_SAYISI' in form) { var hu = ((hafiza().ortak || {}).kulupUye || {})[klp.id] || []; if (hu.length) form.OGRENCI_SAYISI = String(hu.length); else if (!form.OGRENCI_SAYISI) { d.className = 'bad'; d.textContent = 'Üyeler adımında kulübün öğrencilerini ekle.'; return; } }
       // FAZ 16: 8. sınıf belgesinde Sosyal Bilgiler → T.C. İnkılap Tarihi ve Atatürkçülük (sınıf alanından, yoksa seçilen seviyeden)
       if (sinifSayiOto && form.SINIF) {
