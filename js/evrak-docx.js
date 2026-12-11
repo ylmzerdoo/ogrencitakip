@@ -320,6 +320,12 @@
       if (/\/$/.test(at)) return a;
       return '<w:tr' + at + '><w:trPr><w:cantSplit/></w:trPr>';
     });
+    // Çok haftalı aylık raporlar için satır aralıklarını sıkılaştır (1 sayfaya sığsın)
+    var satirSayisi = (g.match(/<w:tr\b/g) || []).length;
+    if (satirSayisi > 12) {
+      g = g.replace(/<w:spacing\b[^>]*w:after="\d+"/g, '<w:spacing w:after="40"/>');
+      g = g.replace(/<w:spacing\b[^>]*w:before="\d+"/g, '<w:spacing w:before="20"/>');
+    }
     var L = ustOgeler(g), P = [];
     L.forEach(function (s, i) { if (/^<w:p\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:(tbl|sdt)\b/.test(s)) P.push({ i: i, tablo: true }); });
     var KES = /<w:br\b[^>]*w:type="page"|<w:sectPr\b|<w:pageBreakBefore(?![^>]*w:val="(?:0|false)")/;
@@ -335,9 +341,12 @@
         var birlikte = sonraki && !kesik && (k - j <= 3) && (maddeMi(t, s) ? (sonraki.tablo || govdeMi(sonraki.t)) : guclu(t, s));
         if (birlikte) { s = pprEkle(s, 'keepNext'); for (var b = j + 1; b < k; b++) L[P[b].i] = pprEkle(L[P[b].i], 'keepNext'); }
       }
-      // İmza ve tarih satırlarına ekstra koruma
+      // İmza ve tarih satırlarına ekstra koruma + boşluk
       if (t && t.length < 70 && /UYGUNDUR|Müdür|Öğretmeni|Danışman|Başkan|Tarih|\d{1,2}[.\/]\d{1,2}[.\/]20/.test(t)) {
         s = pprEkle(s, 'keepNext');
+        if (!/<w:spacing\b[^>]*w:before=/.test(s)) {
+          s = s.replace(/<w:pPr(?:\s[^>]*)?>/, '$&<w:spacing w:before="120" w:after="0"/>');
+        }
       }
       L[x.i] = s;
     });
