@@ -59,10 +59,11 @@
   }
   async function kayitOku(d, t) { var m = null; try { m = await F.depo.oku(anahtar(d, t)); } catch (e) {} return m && Array.isArray(m.gundem) ? m : null; }
   async function modelGetir(d, t) {
+    /* eski kayıtlarda kalmış boşluk/karalama ve konuşansız görüşmeler düzenleyicide de temiz görünsün */
     var m = await kayitOku(d, t);
-    if (m) return { model: m, kaynak: 'kayit' };
+    if (m) return { model: T().hazirla(m), kaynak: 'kayit' };
     // ŞÖK 8. sınıf yapısı yoksa genel yapı (öğretmen tarafı)
-    if (sok() && /-8$/.test(t) && !yonetici()) { var g = await kayitOku(d, T().sokTur(t)); if (g) return { model: g, kaynak: 'kayit' }; }
+    if (sok() && /-8$/.test(t) && !yonetici()) { var g = await kayitOku(d, T().sokTur(t)); if (g) return { model: T().hazirla(g), kaynak: 'kayit' }; }
     try { return await eskiSablon(d, t); } catch (e) { return null; }
   }
   async function taslaktan(t) {

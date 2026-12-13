@@ -41,11 +41,100 @@
     });
     // görüşmede "Fen bilimleri Zümre Başkanı X … belirtti" = konuşan kişi: konuşmalar eşit dağıtılsın diye konuşmacı yeri olur
     // (konuşmacı başkan da olabilir; unvan "<Ders> Öğretmeni" her kişide doğru)
+    s = bosYer(s, 'zumre', yer === 'gorusme');
     if (yer === 'gorusme') s = s.replace(/(?:(?:\{\{DERS\}\}(?:\s+[Dd]ersi)?|[A-ZÇĞİÖŞÜ][a-zçğıöşü]+\s+(?:[Bb]ilimleri|[Bb]ilgiler)|Türkçe|Matematik|İngilizce)\s+)?Zümre\s+Başkanı\s+\{\{BASKAN\}\}/gi, '{{DERS}} Öğretmeni {{KONUSMACI}}');
     s = s.replace(/okulumuzun\s+\{\{YER\}\}\s+sınıfında/gi, 'okulumuzun {{YER_DA}}').replace(/\{\{YER\}\}\s+sınıfında/gi, '{{YER_DA}}');
     // "Modeli’ nin", "LGS ’den" → "Modeli’nin", "LGS’den" (işaretten sonraki ek doldururken ada uydurulur)
     s = s.replace(/([^\s’'])\s*([’'])\s+([a-zçğıöşü]{1,4})(?![a-zçğıöşüA-ZÇĞİÖŞÜ])/g, '$1’$3').replace(/([^\s’'])\s+([’'])([a-zçğıöşü]{1,4})(?![a-zçğıöşüA-ZÇĞİÖŞÜ])/g, '$1’$3');
     return s.replace(/[ \t ]+/g, ' ').trim();
+  }
+
+  /* ---------- boşluklar, karalamalar, konuşan ----------
+     "____", "......", "-----" yerine göre: unvanın ardında kişi işareti, cümle başında / "tarafından" ya da virgülden önce
+     konuşan, başka yerde silinir. Tarih boşluğu (__.__.____) dokunulmaz. */
+  var BOS_RE = /_{2,}|\.{4,}|…{2,}|(?:\.\s){3,}\.?|-{4,}/g, TARIH_BOS = /_{1,2}\s*\.\s*_{1,2}\s*\.\s*_{2,4}/g;
+  function bosYer(s, aile, konusma) {
+    var T = [], sok = aile === 'sok';
+    s = String(s || '').replace(TARIH_BOS, function (a) { T.push(a); return '\u0001' + (T.length - 1) + '\u0002'; });
+    s = s.replace(BOS_RE, function (a, i, tum) {
+      var once = tum.slice(Math.max(0, i - 60), i), sonra = tum.slice(i + a.length);
+      if (/(müdür\s+yard[ıi]mc[ıi]s[ıi]|müdür\s+yrd\.?|md\.?\s*yrd\.?)\s*:?\s*$/i.test(once)) return '{{MUDUR_YRD}}';
+      if (/(okul\s+)?müdürü?\s*:?\s*$/i.test(once)) return '{{MUDUR}}';
+      if (/zümre\s+başkanı\s*:?\s*$/i.test(once)) return sok ? '{{KON_BOS}}' : '{{BASKAN}}';
+      if (sok && /okul\s+rehber(lik)?\s+öğretmeni\s*$/i.test(once)) return '{{OKUL_REHBER}}';
+      if (sok && /(sınıf|şube)\s+(rehber\s+)?öğretmeni\s*$/i.test(once)) return '{{SINIF_REHBERI}}';
+      if (!konusma) return '';
+      if (/öğretmen(i|imiz)?\s*:?\s*$/i.test(once)) return sok ? '{{KON_BOS}}' : '{{KONUSMACI}}';
+      if (/(^|[.!?:;]\s*)$/.test(once) || /^\s*(,|’|'|tarafından)/.test(sonra)) return sok ? '{{KON_BOS}}' : '{{KONUSMACI}}';
+      return '';
+    });
+    s = s.replace(/\u0001(\d+)\u0002/g, function (a, k) { return T[+k]; });
+    return s.replace(/[ \t ]{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/^[\s,;:]+/, '').trim();
+  }
+  // sesli harfsiz 5+ BÜYÜK harf (klavye karalaması "DKJHNKDJHD")
+  function karalamaMi(w) { return /^[A-ZÇĞİÖŞÜ]{5,}$/.test(w) && !/[AEIİOÖUÜ]/.test(w); }
+  function karalamaSil(s) { return String(s || '').split(/(\s+)/).filter(function (w) { return !karalamaMi(w.trim()); }).join('').replace(/\s{2,}/g, ' ').trim(); }
+  // görüşmeye karışmış başlık / imza artığı ("2026-2027 EĞİTİM ÖĞRETİM YILI", "… ORTAOKULU", "Fen Bilimleri DERSİ", "S")
+  function artikMi(s) {
+    var t = bos(s); if (!t || t.length <= 2 || /^[\W_]+$/.test(t)) return true;
+    if (t.length < 130 && !/[.!?;]$/.test(t)) {
+      if (/EĞİTİM[\s-]*ÖĞRETİM\s+YILI/i.test(t)) return true;
+      if (/(ORTAOKULU|OKULU|LİSESİ|DERSİ|ZÜMRESİ|MÜDÜRLÜĞÜNE)\s*$/.test(t)) return true;
+      if (/^(\{\{(OKUL|YIL|DERS|MUDUR)\}\}\s*)+$/.test(t)) return true;
+    }
+    return false;
+  }
+  var KONUSAN_VAR = /\{\{(KONUSMACI|KONUSAN(_[A-Z]+)?|BASKAN|MUDUR_YRD|SINIF_REHBERI|OKUL_REHBER|MUDUR)\}\}/;
+  var OZEL_AD = /^(Atatürk|Türkiye|Türk|Türkçe|Maarif|Millî|Milli|Cumhuriyet|İstiklal|Fen|Matematik|İngilizce|Sosyal|Din|Beden|Görsel|Müzik|Bakanlık|Kur’an|Kuran|Allah|Peygamber)/;
+  function kucukBas(s) {
+    var w = (/^\S+/.exec(s) || [''])[0];
+    if (!w || /^[\d{(“"'‘]/.test(w) || OZEL_AD.test(w) || (w.length > 1 && w === w.toLocaleUpperCase('tr') && /[A-ZÇĞİÖŞÜ]/.test(w))) return s;
+    return w.charAt(0).toLocaleLowerCase('tr') + s.slice(1);
+  }
+  var PASIF_KOK = /(söylen|vurgulan|okun|açıklan|isten|planlan|tamamlan|uygulan|izlen|gözlen|beklen|aktarıl|paylaşıl|tartışıl|görüşül|konuşul|kararlaştırıl|hatırlatıl|değinil|anlatıl|belirtil|sunul|öneril|edil|veril|yapıl|alın|bulunul|getiril|incelen|değerlendiril|bildiril|duyurul)(dı|di|du|dü|mıştır|miştir|muştur|müştür|maktadır|mektedir)$/;
+  var PASIF_DEGIL = /^(bildi|buldu|kıldı|sildi|oldu|geldi|aldı|kaldı|doldu|öldü|güldü|böldü|bildirdi)$/;
+  function pasifMi(w) { w = w.replace(/m[ae](?=(dı|di|du|dü|mıştır|miştir|muştur|müştür)$)/, ''); return PASIF_KOK.test(w) || (/(ıl|il|ul|ül)(dı|di|du|dü|mıştır|miştir|muştur|müştür)$/.test(w) && !PASIF_DEGIL.test(w)); }
+  function aktifMi(w) { return /(dı|di|du|dü|tı|ti|tu|tü)$/.test(w) || /m[ıiuü]şt[ıiuü]r$/.test(w); }
+  // bir katılımcı söylemiş gibi: "X tarafından …" (edilgen), "X, …" (etken geçmiş), "X, … şeklinde görüş bildirdi." (diğer)
+  function soyletir(s, aile) {
+    var sok = aile === 'sok', X = sok ? '{{KONUSAN}}' : '{{DERS}} Öğretmeni {{KONUSMACI}}';
+    /* "<Branş> öğretmeni …" diye adsız başlayan cümle: ad unvanın ardına girer */
+    var mb = new RegExp('^(' + BRANS_RE + ')\\s+[Öö]ğretmeni\\s+(?!\\{\\{)', 'i').exec(s);
+    if (mb) {
+      if (!sok) return '{{DERS}} Öğretmeni {{KONUSMACI}} ' + s.slice(mb[0].length);
+      var k = bransAnahtar(mb[1].replace(/\{\{DERS\}\}/, ''));
+      return '{{KONUSAN' + (k ? '_' + k : '') + '}} ' + s.slice(mb[0].length);
+    }
+    if (sok && /^(şube|sınıf)\s+rehber\s+öğretmeni\s+(?!\{\{)/i.test(s)) return s.replace(/^(\S+\s+rehber\s+öğretmeni)\s+/i, '$1 {{SINIF_REHBERI}} ');
+    /* ilk cümle tek yan cümleli ve edilgense "X tarafından …"; cümle sonu: rakamdan sonra olmayan nokta */
+    var m = /^([\s\S]*?[^\d\s.!?])([.!?])(?=\s+[A-ZÇĞİÖŞÜ“"‘{]|\s*$)/.exec(s);
+    if (m && !/[,;:—–]/.test(m[1])) {
+      var son = (m[1].toLocaleLowerCase('tr').match(/[a-zçğıöşü]+$/) || [''])[0];
+      if (pasifMi(son)) return X + ' tarafından ' + kucukBas(m[1]) + m[2] + s.slice(m[0].length);
+    }
+    return X + ' söz alarak; ' + kucukBas(s);
+  }  // modeli belgeye hazırlar (kaydedilmiş eski modellere de uygulanır; ikinci kez uygulamak bir şey değiştirmez):
+  // boşluk/karalama/artık satır temizliği, her görüşmede en az bir konuşan
+  function hazirla(m) {
+    if (!m || !Array.isArray(m.gorusme)) return m;
+    var a = m.aile === 'sok' ? 'sok' : 'zumre', yaz = function (s, k) { var r = karalamaSil(bosYer(s, a, k)); return a === 'sok' ? konSok(r) : r; };
+    m.gundem = (m.gundem || []).map(function (g) { return yaz(g, false); });
+    m.karar = (m.karar || []).map(function (k) { return { m: yaz(k.m, false), alt: (k.alt || []).map(function (x) { return yaz(x, false); }).filter(function (x) { return !artikMi(x); }) }; }).filter(function (k) { return k.m && !artikMi(k.m); });
+    m.gorusme.forEach(function (g) {
+      g.bloklar = g.bloklar.map(function (b) {
+        if (b.t === 'p') return { t: 'p', m: yaz(b.m, true) };
+        if (b.t === 'l') return { t: 'l', m: b.m.map(function (x) { return yaz(x, true); }).filter(function (x) { return !artikMi(x); }) };
+        return b;
+      }).filter(function (b) { return b.t === 'tablo' || (b.t === 'p' ? !artikMi(b.m) : b.m.length); });
+      var hepsi = g.bloklar.map(function (b) { return b.t === 'p' ? b.m : b.t === 'l' ? b.m.join(' ') : ''; }).join(' ');
+      if (KONUSAN_VAR.test(hepsi)) return;
+      for (var i = 0; i < g.bloklar.length; i++) {
+        var b = g.bloklar[i];
+        if (b.t === 'p' && b.m.length >= 15) { b.m = soyletir(b.m, a); return; }
+        if (b.t === 'l' && b.m.length && b.m[0].length >= 15) { b.m[0] = soyletir(b.m[0], a); return; }
+      }
+    });
+    return m;
   }
 
   /* ---------- Word taslağından model ---------- */
@@ -99,6 +188,7 @@
       }
     }
     var model = { surum: 1, aile: meta.aile || 'zumre', tur: meta.tur || '1b', ad: meta.ad || '', brans: meta.brans || '', dilekce: dilekce || VARSAYILAN_DILEKCE, gundem: gundem, gorusme: gorusme, karar: karar };
+    model = hazirla(model);
     return { model: model, sorunlar: denetle(model), bulunan: { gundem: gundem.length, gorusme: gorusme.length, karar: karar.length, dilekce: !!dilekce } };
   }
   var VARSAYILAN_DILEKCE = '{{YIL}} Eğitim-Öğretim Yılı {{DONEM}} {{DERS}} Dersi Zümre Öğretmenler Kurulu toplantımızı {{TARIH}} günü saat {{SAAT}}\'te okulumuzun {{YER_DA}} aşağıda adları belirtilen öğretmenlerin katılımı ve aşağıdaki gündem maddelerine göre yapmak istiyoruz.';
@@ -236,6 +326,7 @@
 
   // olc (isteğe bağlı, toplantiPdf.olcer()): sayfadan uzun madde zincir olmaktan çıkar (Word ve PDF'te aynı karar)
   function bloklar(m, f, olc) {
+    m = hazirla(JSON.parse(JSON.stringify(m)));
     if (m.aile === 'sok') return bloklarSok(m, f, olc);
     var D = degerler(m, f), eksik = {}, gruplar = [];
     var uyeler = (f.uyeler || []).map(karmaAd).filter(Boolean), bsk = D.BASKAN, yrd = D.MUDUR_YRD;
@@ -255,7 +346,7 @@
     B.push({ t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: 18, satirlar: [{ h: [H(P('')), H([P(bsk, { hiza: 'orta' }), P(D.DERS + ' Zümre Başkanı', { hiza: 'orta' })])] }] });
     B.push(P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 6, birlikte: true }));
     m.gundem.forEach(function (g, i) { B.push(P(yaz(g), { asili: { no: (i + 1) + '.', gen: ASILI }, sonra: 0, satirBirlikte: true })); });
-    var onay = butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: 18 }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 6 }), P(D.MUDUR, { hiza: 'orta', once: 30 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
+    var onay = butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: 18 }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 6 }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
     B = B.concat(onay);
     // --- tutanak ---
     var bas = [D.YIL + ' EĞİTİM-ÖĞRETİM YILI', okulU, der + ' DERSİ ' + UP(D.DONEM) + ' ZÜMRE ÖĞRETMENLERİ TOPLANTI TUTANAĞI'];
@@ -298,7 +389,7 @@
     for (var s = B.length - 1; s >= 0 && B[s].t === 'p' && B[s].asili; s--) { B[s].birlikte = true; if (B[s].asili.no !== '•') break; }
     IB.push(P('', { once: 12 }));
     if (satirlar.length) IB.push({ t: 'tablo', gen: [w3, w3, w3], kenar: false, sonra: 6, satirlar: satirlar });
-    IB = IB.concat([P('UYGUNDUR', { hiza: 'orta', b: true, once: 12 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 30 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
+    IB = IB.concat([P('UYGUNDUR', { hiza: 'orta', b: true, once: 12 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
     B = B.concat(butun(IB));
     return { bloklar: B, eksik: Object.keys(eksik), sayac: sayac, kisiler: kisiler };
   }
@@ -322,8 +413,13 @@
   function anahtarUyar(a, b) { if (!a || !b) return false; var n = Math.min(a.length, b.length, 5); return n >= 3 && a.slice(0, n) === b.slice(0, n); }
   var BRANS_RE = 'Din Kültürü ve Ahl[âa]k Bilgisi|Beden Eğitimi(?: ve Spor)?|Görsel Sanatlar|Sosyal [Bb]ilgiler|Fen (?:ve Teknoloji|[Bb]ilimleri)|Teknoloji ve Tasarım|Bilişim Teknolojileri(?: ve Yazılım)?|Müzik|Türkçe|Matematik|İngilizce|Almanca|Arapça|\\{\\{DERS\\}\\}';
   var UNVAN_KON = new RegExp('(' + BRANS_RE + ')\\s+[Öö]ğretmeni\\s*,?\\s*\\{\\{KON_([A-Z_]*)\\}\\}', 'gi');
-  function normSok(s, yer) {
-    s = String(s || '').replace(/\(\(\s*([^()]*?)\s*\)\)/g, '$1');
+  function konSok(s) {
+    s = s.replace(UNVAN_KON, function (a, br, key) { var k = (key && key !== 'BOS' ? key : '') || bransAnahtar(br.replace(/\{\{DERS\}\}/, '')); return '{{KONUSAN' + (k ? '_' + k : '') + '}}'; });
+    /* branşı tanınmayan "… öğretmeni ____" yalnız ad; unvansız boş konuşmacı yeri unvanıyla birlikte yazılır */
+    s = s.replace(/([Öö]ğretmen(?:i|imiz)?)\s*,?\s*\{\{KON_BOS\}\}/g, '$1 {{KONUSMACI}}').replace(/\{\{KON_BOS\}\}/g, '{{KONUSAN}}');
+    return s.replace(/\{\{KON_([A-Z_]*)\}\}/g, '{{KONUSMACI}}');
+  }
+  function normSok(s, yer) {    s = String(s || '').replace(/\(\(\s*([^()]*?)\s*\)\)/g, '$1');
     s = s.replace(/\{\{\s*([A-Z_0-9]+?)(_BUYUK|_KARMA|_YAZIYLA)?\s*\}\}/g, function (a, k, b, i, tum) {
       var once = tum.slice(Math.max(0, i - 40), i);
       if (/^OKUL/.test(k)) return '{{OKUL}}';
@@ -344,8 +440,9 @@
       return a;
     });
     // "<Branş> öğretmeni {{KONUSMACI_X}}" → {{KONUSAN_X}}: unvan, konuşan kişinin branşıyla yazılır
-    s = s.replace(UNVAN_KON, function (a, br, key) { var k = key || bransAnahtar(br.replace(/\{\{DERS\}\}/, '')); return '{{KONUSAN' + (k ? '_' + k : '') + '}}'; });
-    s = s.replace(/\{\{KON_([A-Z_]*)\}\}/g, '{{KONUSMACI}}');
+    s = bosYer(s, 'sok', yer === 'gorusme');
+    s = konSok(s);
+
     if (yer === 'gorusme') s = s.replace(/öğretmenler\s+odasında/gi, '{{YER_DA}}');
     // taslağa elle yazılmış şube ("8-A sınıf rehber öğretmeni") → {{SINIF}}
     s = s.replace(/(^|[\s(])[5-8]\s*[-/]\s*[A-ZÇĞIİÖŞÜ](?=\s+(?:[Ss]ınıf|[Şş]ube|SINIF|ŞUBE)|[\s,.;:’']*$)/g, '$1{{SINIF}}');
@@ -413,6 +510,7 @@
     });
     var model = { surum: 1, aile: 'sok', tur: meta.tur || '1b', ad: meta.ad || '', dilekce: dilekce || VARSAYILAN_SOK_DILEKCE, giris: giris || VARSAYILAN_SOK_GIRIS,
       gundem: gundem, gorusme: gorusme, karar: karar, ogrenci: { basliklar: basliklar && basliklar.length === 10 ? basliklar : SOK_BASLIK.slice(), ornek: ornek } };
+    model = hazirla(model);
     return { model: model, sorunlar: denetle(model), bulunan: { gundem: n, gorusme: gorusme.length, karar: karar.length, dilekce: !!dilekce, ogrenci: ornek.length } };
   }
   function degerlerSok(m, f) {
@@ -457,7 +555,7 @@
     B.push({ t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: 18, satirlar: [{ h: [H(P('')), H([P(dTar, { hiza: 'orta' }), P(rehber, { hiza: 'orta', once: 24 }), P(D.SINIF + ' Sınıfı Rehber Öğretmeni', { hiza: 'orta' })])] }] });
     B.push(P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 6, birlikte: true }));
     m.gundem.forEach(function (g, i) { B.push(P(pyaz(g), { asili: { no: (i + 1) + '.', gen: ASILI }, satirBirlikte: true })); });
-    B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(dTar, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 30 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+    B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(dTar, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     // --- tutanak ---
     [D.YIL + ' EĞİTİM-ÖĞRETİM YILI', okulU, sinU + ' SINIFI', donU + ' ŞUBE ÖĞRETMENLER KURULU TOPLANTI TUTANAĞI'].forEach(function (s, i) { B.push(P(s, { hiza: 'orta', b: true, yeniSayfa: i === 0, birlikte: true, sonra: i === 3 ? 12 : 0 })); });
     var bilgi = [['Toplantı No', D.NO], ['Toplantı Tarihi', D.TARIH], ['Toplantı Saati', D.SAAT], ['Toplantı Yeri', D.YER]];
@@ -499,7 +597,7 @@
     kisiler.forEach(function (k) { satir(unvanYaz(k), k.ad); });
     if (D.OKUL_REHBER && D.OKUL_REHBER !== rehber) satir('Okul Rehber Öğretmeni', D.OKUL_REHBER);
     B = B.concat(butun([P('', { once: 6 }), { t: 'tablo', gen: [200, 160, G - 360], kenar: true, sonra: 6, satirlar: KS },
-      P('UYGUNDUR', { hiza: 'orta', b: true, once: 18 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 30 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+      P('UYGUNDUR', { hiza: 'orta', b: true, once: 18 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     if (!rehber) eksik.SINIF_REHBERI = 1;
     return { bloklar: B, eksik: Object.keys(eksik), sayac: sayac, kisiler: kisiler.map(function (k) { return k.ad; }), uyari: uyari };
   }
@@ -625,7 +723,7 @@
     ogrenciOku: function (s) { return satirlar(s).filter(function (x) { return bos(x); }).map(function (x) { var r = x.split('|').map(bos); while (r.length < 8) r.push(''); return r.slice(0, 8); }); }
   };
 
-  F.toplanti = { SAYFA_Y: SAYFA_Y, SOK_DONEM: SOK_DONEM, SOK_BASLIK: SOK_BASLIK, sokTur: sokTur, normSok: normSok, bransAnahtar: bransAnahtar, benzer: benzer,
+  F.toplanti = { hazirla: hazirla, bosYer: bosYer, soyletir: soyletir, artikMi: artikMi, SAYFA_Y: SAYFA_Y, SOK_DONEM: SOK_DONEM, SOK_BASLIK: SOK_BASLIK, sokTur: sokTur, normSok: normSok, bransAnahtar: bransAnahtar, benzer: benzer,
     VARSAYILAN_SOK_DILEKCE: VARSAYILAN_SOK_DILEKCE, VARSAYILAN_SOK_GIRIS: VARSAYILAN_SOK_GIRIS,
     TURLER: TURLER, SAYFA: SAYFA, HUCRE: HUCRE, normMetin: normMetin, ayristir: ayristir, denetle: denetle, degerler: degerler, bloklar: bloklar, wordYaz: wordYaz,
     ekUydur: ekUydur, doldurMetin: doldurMetin, karmaAd: karmaAd, tarihYaz: tarihYaz, VARSAYILAN_DILEKCE: VARSAYILAN_DILEKCE, metin: metin };
