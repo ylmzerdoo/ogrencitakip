@@ -88,16 +88,20 @@
   }
   function yukseklik(L, olc) { var SAY = F.toplanti.SAYFA; return L.reduce(function (a, b) { return a + olcBlok(b, olc, SAY); }, 0); }
   function sayfala(B, olc, S) {
-    var T = F.toplanti, SAY = S || T.SAYFA, icY = SAY.icYuk;
-    var sayfalar = [[]], y = 0, yerler = [];
-    function yeni() { sayfalar.push([]); y = 0; }
-    function kalan() { return icY - y; }
-    B.forEach(function (b) { olcBlok(b, olc, SAY); });
-    // zincir için gereken yükseklik (sonuncunun yalnız başı)
-    function bas(b) { if (b.t === 'p') return b.satirBirlikte ? b._y : (b.once || 0) + Math.min(2, b._s.length) * lhOf(b.boy); return b.butun ? b._y : (b.once || 0) + b._r[0] + (b._r[1] && b.satirlar[0].baslik ? b._r[1] : 0); }
+    var T = F.toplanti, SAY0 = S || T.SAYFA, curS = SAY0;
+    var sayfalar = [[]], sayfaS = [SAY0], y = 0, yerler = [];
+    function yeni() { sayfalar.push([]); sayfaS.push(curS); y = 0; }
+    function kalan() { return curS.icYuk - y; }
+    // bölüm (b.bolum 'yatay'|'dikey'): o bloktan başlayarak sayfa boyu/yönü değişir; her blok kendi bölümünün genişliğiyle ölçülür
+    function bolumS(v) { return v === 'yatay' ? (T.SAYFA_Y || SAY0) : SAY0; }
+    var olS = SAY0; B.forEach(function (b) { if (b.bolum) olS = bolumS(b.bolum); olcBlok(b, olc, olS); });
+    function basSay(b) { var n = 0; while (n < b.satirlar.length - 1 && b.satirlar[n].baslik) n++; return n; }
+    // zincir için gereken yükseklik (sonuncunun yalnız başı: tabloda başlık satırları + ilk satır)
+    function bas(b) { if (b.t === 'p') return b.satirBirlikte ? b._y : (b.once || 0) + Math.min(2, b._s.length) * lhOf(b.boy); if (b.butun) return b._y; var t = b.once || 0; for (var q = 0; q <= basSay(b) && q < b._r.length; q++) t += b._r[q]; return t; }
     function zincir(i) { var t = 0, j = i; while (j < B.length - 1 && B[j].birlikte) { t += B[j]._y; j++; } var s = B[j]; return t + bas(s) - (s.t === 'p' && s.satirBirlikte ? (s.sonra || 0) : 0); }
     for (var i = 0; i < B.length; i++) {
       var b = B[i];
+      if (b.bolum) { curS = bolumS(b.bolum); if (sayfalar[sayfalar.length - 1].length || y > 0) yeni(); else sayfaS[sayfaS.length - 1] = curS; }
       if (b.yeniSayfa && (sayfalar[sayfalar.length - 1].length || i > 0) && y > 0) yeni();
       // zincir başı: sığmıyorsa ve boş sayfaya sığıyorsa yeni sayfa
       var onceki = i ? B[i - 1] : null;
@@ -120,7 +124,7 @@
         if (top - (b.sonra || 0) <= kalan() + 0.01) { sayfalar[sayfalar.length - 1].push({ t: 'p', b: b, y: y + once, s0: 0, s1: n }); y += top; continue; }
         // bölünecek: bütün paragraf boş sayfaya sığıyorsa ve bölünmemeli ya da 4 satırdan kısa → yeni sayfa
         var sigan = Math.floor((kalan() - once + 0.01) / lh);
-        if ((b.satirBirlikte && b._y <= icY) || n < 4 || sigan < 2) { if (y > 0) yeni(); }
+        if ((b.satirBirlikte && b._y <= curS.icYuk) || n < 4 || sigan < 2) { if (y > 0) yeni(); }
         var s0 = 0;
         while (s0 < n) {
           var on = y === 0 ? 0 : once; sigan = Math.floor((kalan() - on + 0.01) / lh);
@@ -136,18 +140,20 @@
       }
       // tablo
       if (b.once) y += b.once;
-      var basR = b.satirlar[0] && b.satirlar[0].baslik ? 0 : -1;
+      var nb = basSay(b);
       for (var r = 0; r < b.satirlar.length; r++) {
         var ry = b._r[r];
-        if (ry > kalan() + 0.01 && y > 0) {
+        // başlık satırları ilk veri satırıyla birlikte (Word: tblHeader + cantSplit); yeni sayfada başlık tekrarlanır
+        var gerek = r < nb ? b._r.slice(r, nb + 1).reduce(function (a, v) { return a + v; }, 0) : ry;
+        if (gerek > kalan() + 0.01 && y > 0) {
           yeni();
-          if (basR === 0 && r > 0) { sayfalar[sayfalar.length - 1].push({ t: 'r', b: b, r: 0, y: y }); y += b._r[0]; }
+          if (r >= nb) for (var hr = 0; hr < nb; hr++) { sayfalar[sayfalar.length - 1].push({ t: 'r', b: b, r: hr, y: y }); y += b._r[hr]; }
         }
         sayfalar[sayfalar.length - 1].push({ t: 'r', b: b, r: r, y: y }); y += ry;
       }
       y += (b.kenar ? KENAR_PAY : 0) + Math.max(b.sonra || 0, 1);
     }
-    return { sayfalar: sayfalar, yerler: yerler };
+    return { sayfalar: sayfalar, sayfaS: sayfaS, yerler: yerler };
   }
 
   /* ---------- çizim ---------- */
@@ -174,7 +180,8 @@
         });
       }
     }
-    y.sayfalar.forEach(function (ogeler) {
+    y.sayfalar.forEach(function (ogeler, si) {
+      SAY = y.sayfaS[si] || T.SAYFA; /* paragrafCiz de bu sayfanın boyunu kullanır */
       var pg = doc.addPage([SAY.gen, SAY.yuk]);
       ogeler.forEach(function (o) {
         if (o.t === 'p') return paragrafCiz(pg, o.b, SAY.sol, SAY.ust + o.y, o.s0, o.s1);
