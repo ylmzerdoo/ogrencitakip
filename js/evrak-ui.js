@@ -141,6 +141,8 @@
     // FAZ 7: yıllık plan, BEP planı ve DYK yıllık planı şablonsuz (çerçeveden koddan)
     if (a === 'yillik') return yillikEkrani(args[1] === 'sinif' ? args[2] : '');
     if ((a === 'bep' || a === 'dyk') && args[1] === 'oto') return planEkrani(a);
+    // Zümre: yeni toplantı sistemi (belge yapısı koddan; toplanti-ui.js)
+    if (a === 'zumre' && F.toplantiUI && F.toplanti) return F.toplantiUI.render(el, ctx, args.slice(1), { geri: evrakGeri, arkadaslar: bransArkadaslari, YERLER: YERLER });
     if (!E.aile(a)) { location.hash = '#/evrak'; return; }
     if (args[1] === 'sinif' && SIHIR[a]) return sinifIleAc(a, args[2]); // sınıf kartından: #/evrak/yillik/sinif/5
     if (args[1]) return doldurEkrani(a, args[1]);

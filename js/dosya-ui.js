@@ -32,7 +32,7 @@
       return kuyruk(async function () { var L = await dizin(); L.forEach(function (k) { if (k.id === id) Object.assign(k, degis); }); await F.depo.kisi.kaydet(DIZIN, L); return F.depo.kisi.uyari; });
     },
     sil: function (id) {
-      return kuyruk(async function () { var L = (await dizin()).filter(function (k) { return k.id !== id; }); await F.depo.kisi.kaydet(DIZIN, L); await F.depo.kisi.sil('belge/' + id); return F.depo.kisi.uyari; });
+      return kuyruk(async function () { var L0 = await dizin(), pdfVar = L0.some(function (k) { return k.id === id && k.pdf; }), L = L0.filter(function (k) { return k.id !== id; }); await F.depo.kisi.kaydet(DIZIN, L); await F.depo.kisi.sil('belge/' + id); if (pdfVar) { try { await F.depo.kisi.sil('belge/' + id + '.pdf'); } catch (e) {} } return F.depo.kisi.uyari; });
     },
     async dosya(k) { return k.paylasilan ? F.depo.ortakOku('belge/' + k.id) : F.depo.kisi.oku('belge/' + k.id); },
     // Yöneticinin "tüm öğretmenlere" işaretlediği yüklemeleri (yönetici kendisi bunları zaten kendi listesinde görür)
@@ -51,8 +51,10 @@
     var yer = D.aileYeri(o.aile, o.sablonAd || o.ad);
     try {
       var r = await belgeler.ekle({ tur: 'uretilen', ad: o.ad, sablonAd: o.sablonAd || '', aile: o.aile, bolum: yer.bolum, dilim: yer.dilim, donem: D.donemTahmin(o.sablonAd || o.ad, o.ay, new Date()), sinif: o.sinif || '', ders: o.ders || '',
-        mime: o.mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dosyaAdi: o.dosyaAdi }, bytes);
-      return r.ok ? '' : r.uyari;
+        mime: o.mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dosyaAdi: o.dosyaAdi, pdf: !!o.pdfBayt }, bytes);
+      // zümre/ŞÖK: PDF koddan üretilir (Word'le aynı sayfalama), Word'den çevrilmez; aynı kimlikle yanında saklanır
+      var u2 = ''; if (o.pdfBayt && r.kayit) { try { await F.depo.kisi.kaydet('belge/' + r.kayit.id + '.pdf', o.pdfBayt); u2 = F.depo.kisi.uyari; } catch (e) { u2 = e.message; } }
+      return r.ok && !u2 ? '' : (r.uyari || u2);
     } catch (e) { return 'Öğretmen dosyasına kaydedilemedi: ' + e.message; }
   };
 
@@ -159,6 +161,10 @@
     var w = null, t = turu(k);
     if (dugme) dugme.disabled = true;
     try {
+      if (mod === 'pdf' && k.pdf && !k.paylasilan) { // kayıtla birlikte üretilmiş PDF (zümre/ŞÖK)
+        var pb = null; try { pb = await F.depo.kisi.oku('belge/' + k.id + '.pdf'); } catch (e) {}
+        if (pb) { indirBayt(pb, String(k.dosyaAdi || k.ad || 'belge').replace(/\.docx$/i, '') + '.pdf', 'application/pdf'); return; }
+      }
       var b = await belgeler.dosya(k); if (!b) throw new Error('Dosya bulunamadı.');
       // FAZ 10: kapak Word'ü indiren öğretmenin okul, yıl, branş ve adıyla doldurulur (kayıttaki dosya değişmez)
       if (F.kapak && F.kapak.kapakMi(k)) { try { b = (await F.kapak.docx(b, kapakBilgi())).bytes; } catch (e) { console.warn('kapak doldurulamadı', e); } }
@@ -169,6 +175,11 @@
       else { var a = document.createElement('a'); a.href = url; a.download = (k.dosyaAdi || k.ad).replace(/[\\/:*?"<>|]+/g, '-'); document.body.appendChild(a); a.click(); a.remove(); }
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     } catch (e) { if (w) w.close(); alert(e.message); } finally { if (dugme) dugme.disabled = false; }
+  }
+  function indirBayt(b, ad, mime) {
+    var url = URL.createObjectURL(new Blob([b], { type: mime })), a = document.createElement('a');
+    a.href = url; a.download = ad.replace(/[\\/:*?"<>|]+/g, '-'); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
   function donemSecenekleri(sec, bosAd) { return '<option value="">' + esc(bosAd || 'Dönem yok') + '</option>' + D.DONEMLER.map(function (d) { return '<option value="' + d.id + '"' + (d.id === sec ? ' selected' : '') + '>' + d.ad + '</option>'; }).join(''); }
   /* İdari İşlemler */

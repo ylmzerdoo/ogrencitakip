@@ -210,7 +210,7 @@
   var BOLUMLER = [
     ['cerceve', 'Çerçeve', 'Haftalar, kazanımlar ve tatiller (Excel). Günlük/yıllık plan, BEP, DYK, nöbet buradan.'],
     ['program', 'Öğretim Programı', 'Ünite/tema PDF\'leri: günlük planın kazanım dışındaki bölümleri'],
-    ['zumre', 'Zümre Şablonları', '1. ve 2. dönem başı, yıl sonu zümre tutanakları'],
+    ['zumre', 'Zümre Toplantıları', '1. ve 2. dönem başı, yıl sonu zümre tutanakları'],
     ['yillik', 'Yıllık Plan', 'Çerçeveden otomatik (Excel), şablon gerekmez'],
     ['unite', 'Üniteler / Bölümler', 'Listeyi yapıştırarak toplu ekle; rapor metinleri'],
     ['olcek', 'Etkinlik Ölçekleri', 'Ünite / bölüm etkinliklerinin rubrik, kontrol listesi ve formları (Excel, PDF ya da elle)']
@@ -218,6 +218,8 @@
   var KRENK = ['#0f766e', '#1d4ed8', '#7c3aed', '#b45309', '#be123c', '#15803d', '#0369a1'];
   function bolumEkrani(b, P, ids, bol, bas) {
     var k = BOLUMLER.filter(function (x) { return x[0] === bol; })[0]; if (!k) { location.hash = '#/yonetici/brans/' + b.id; return; }
+    // Zümre: yeni toplantı düzenleyicisi (Evrak > Zümre), bu branş seçili açılır
+    if (bol === 'zumre' && F.toplantiUI) { try { sessionStorage.setItem('fen_toplanti_brans', b.id === 'inkilap' ? 'sosyal' : b.id); } catch (e) {} location.replace('#/evrak/zumre'); return; }
     var ust = geri('#/yonetici/brans/' + b.id, b.ad) + bas.replace('</h1>', ' · ' + esc(k[1]) + '</h1>'), h = '';
     if (bol === 'cerceve') h = P.map(function (p, i) {
         return '<div class="panel"><h2 style="margin-top:0">Çerçeve' + (P.length > 1 ? ' · ' + esc(p.ad) : '') + '</h2><div id="bC' + i + '" class="mut">Okunuyor...</div>' +
