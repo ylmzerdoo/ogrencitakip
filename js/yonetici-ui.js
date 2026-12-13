@@ -61,7 +61,7 @@
     $('yO').innerHTML =
       '<div class="panel"><h2 style="margin-top:0">Eğitim yılı</h2><p class="mut">Bütün okullara yazılır. Öğretmenler, şubeler ve notlar silinmez.</p>' +
       '<div class="btns" style="align-items:center"><input id="yYil" value="' + esc(yil) + '" placeholder="2026-2027" style="max-width:160px;margin:0"><button class="btn o" id="yYilK">Yılı kaydet</button><span id="yYilD"></span></div></div>' +
-      '<p class="mut">' + K.okullar.length + ' okul, ' + K.ogretmenler.length + ' öğretmen. Öğretmenin adına tıklayınca onun paneline girersin; üstte çıkan şeritten yönetime dönersin.</p>' +
+      '<p class="mut">' + K.okullar.length + ' okul, ' + K.ogretmenler.length + ' öğretmen. Öğretmenin adına tıklayınca onun paneline girersin; üst çubuktaki "Yönetime dön" ile geri dönersin.</p>' +
       gruplar.map(function (g) {
         var s = g.okul, mine = s.id && s.id === ctx.BEN.okulId, dep = String(s.deputies || '').split('\n').filter(Boolean);
         // 6a-c: okul adı kalın + tek gri bilgi satırı, "senin okulun" rozet, Okulu sil küçük ikincil düğme (sağ üst; silme mantığı aynı)

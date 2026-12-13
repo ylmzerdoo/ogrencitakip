@@ -412,3 +412,4 @@ section.adim[hidden], #evSis[hidden], .adim-yolu[hidden] { display: none !import
 }
 @media(max-width:767px){ .ogr-tablo{display:none} .ogr-kartlar{display:grid} .okul-kart .okul-bas{flex-wrap:wrap} }
 .kulup-sil{min-height:40px;padding:4px 14px;border:1px solid #fca5a5;background:#fff;color:#b91c1c;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.kulup-sil:hover{background:#fef2f2}
+body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:#fff;color:#7c2d12;font:inherit;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}@media(max-width:640px){.gibi-don{padding:6px 8px;font-size:12px}body.gibi-mod #kim .kim-ad{max-width:28vw}}

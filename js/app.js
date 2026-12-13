@@ -166,11 +166,16 @@
   function cikisBagla() { document.getElementById('cik').onclick = async function (e) { e.preventDefault(); sessionStorage.removeItem(GIBI); await F.supa.cikis(); BEN = null; GERCEK = null; gibiSerit(); F.depo.baglan(null); F.panelUI._sifirla(); S.misafir = false; S.dersId = ''; save(); girisEkrani(); }; }
   var GERCEK = null, GIBI =(window.FEN_TEST ? 'test_' : '') + 'fen_gibi_v1';
   function gibiSerit() {
-    var s = document.getElementById('gibiSerit');
-    if (!(BEN && BEN.gibi)) { if (s) s.remove(); return; }
-    if (!s) { s = document.createElement('div'); s.id = 'gibiSerit'; s.className = 'gibi-serit no-print'; document.body.insertBefore(s, document.body.firstChild); }
-    s.innerHTML = '<span><b>' + esc(BEN.ogretmen) + '</b> (' + esc(BEN.ders || 'ders yok') + (BEN.okul ? ' · ' + esc(BEN.okul) : '') + ') panelindesin. Şube, öğrenci, not, içerik ve silme işlemleri bu öğretmene yazılır.</span><button class="btn" id="gibiCik">Yönetime dön</button>';
-    document.getElementById('gibiCik').onclick = function () { gibiGir(null); };
+    /* eski yapışık şerit tam ekran pencerelerin (quiz kırpma vb.) üstünü örtüyordu: düğme üst çubukta, çubuk kahverengi */
+    var s = document.getElementById('gibiSerit'); if (s) s.remove();
+    var kim = document.getElementById('kim'), d = document.getElementById('gibiCik');
+    document.body.classList.toggle('gibi-mod', !!(BEN && BEN.gibi));
+    if (!(BEN && BEN.gibi)) { if (d) d.remove(); return; }
+    if (!kim) return;
+    var ad = kim.querySelector('.kim-ad');
+    if (ad) { ad.textContent = BEN.ogretmen + ' paneli'; ad.title = BEN.ogretmen + ' (' + (BEN.ders || 'ders yok') + (BEN.okul ? ' · ' + BEN.okul : '') + ') panelindesin. Şube, öğrenci, not, içerik ve silme işlemleri bu öğretmene yazılır.'; }
+    if (!d) { d = document.createElement('button'); d.id = 'gibiCik'; d.type = 'button'; d.className = 'gibi-don no-print'; d.textContent = 'Yönetime dön'; kim.insertBefore(d, kim.querySelector('#cik')); }
+    d.onclick = function () { gibiGir(null); };
   }
   async function gibiGir(id) {
     if (id) sessionStorage.setItem(GIBI, id); else sessionStorage.removeItem(GIBI);
