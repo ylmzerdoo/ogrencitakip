@@ -109,7 +109,7 @@ ol.q-on{padding-left:22px}ol.q-on li{margin-bottom:10px}
 .tile.k1{background:linear-gradient(135deg,#0ea5e9,#1e4e8c)}.tile.k2{background:linear-gradient(135deg,#f97316,#c2410c)}.tile.k3{background:linear-gradient(135deg,#84cc16,#4d7c0f)}
 .tile.k4{background:linear-gradient(135deg,#8b5cf6,#5b21b6)}.tile.k5{background:linear-gradient(135deg,#ef4444,#991b1b)}.tile.k6{background:linear-gradient(135deg,#14b8a6,#0f766e)}
 .tile.buyuk{min-height:96px;font-size:17px}
-.adim-yol{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.adim-yol a{background:#e2e8f0;border-radius:999px;padding:4px 12px;text-decoration:none;color:var(--ink);font-size:13px}.adim-yol a:after{content:' ✕';opacity:.5}
+.adim-yol{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.adim-yol a{background:#e2e8f0;border-radius:999px;padding:4px 12px;text-decoration:none;color:var(--ink);font-size:13px}.adim-yol a:after{content:' · değiştir';opacity:.6;font-size:12px}.adim-yol{align-items:center}.kulup-sec{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:#475569}.kulup-sec select{min-height:40px;border:1px solid #cbd5e1;border-radius:10px;padding:4px 10px;font:inherit;font-weight:600;color:var(--ink);background:#fff;max-width:72vw}
 .oturma{background:#fff;border-radius:14px;padding:12px;border:1px solid var(--line)}
 .oturma .on{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}.oturma .masa{width:150px;border:3px solid #9a3412;border-radius:10px;color:#9a3412;font-weight:700;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center}
 .oturma .tahta{flex:1;min-width:180px;background:#1f2937;color:#fff;text-align:center;font-weight:700;padding:16px;border-radius:8px}
@@ -411,3 +411,4 @@ section.adim[hidden], #evSis[hidden], .adim-yolu[hidden] { display: none !import
   .ogr-tablo td.is{white-space:nowrap} .ogr-tablo td.is .btn-ince{padding:0 8px;margin:1px}
 }
 @media(max-width:767px){ .ogr-tablo{display:none} .ogr-kartlar{display:grid} .okul-kart .okul-bas{flex-wrap:wrap} }
+.kulup-sil{min-height:40px;padding:4px 14px;border:1px solid #fca5a5;background:#fff;color:#b91c1c;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.kulup-sil:hover{background:#fef2f2}

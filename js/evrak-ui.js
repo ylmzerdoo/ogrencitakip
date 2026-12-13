@@ -259,6 +259,13 @@
       var h = '', yol = '', i;
       for (i = 0; i < Z.adimlar.length; i++) {
         var k = Z.adimlar[i];
+        /* kulüp: tek kulüp varsa kendiliğinden; seçili kulüp çip değil seçim kutusu (değiştir / yeni / sil aynı yerde) */
+        if (k === 'kulup' && !st.kulup && KL.length === 1 && !yonetici()) { st.kulup = KL[0].id; var h5 = hafiza(); h5.ortak = h5.ortak || {}; h5.ortak.kulupId = st.kulup; hafizaYaz(h5); }
+        if (k === 'kulup' && st.kulup) { var sK = KL.filter(function (x) { return x.id === st.kulup; })[0] || {};
+          yol += '<label class="kulup-sec">Kulüp <select id="evKulSec">' + KL.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === st.kulup ? ' selected' : '') + '>' + esc(x.ad) + ' Kulübü</option>'; }).join('') +
+            (!yonetici() ? '<option value="__yeni">+ Yeni kulüp oluştur</option>' : '') + '</select></label>' +
+            (sK.kendi ? '<button class="kulup-sil" type="button" data-kulsil="' + esc(sK.id) + '">Kulübü sil</button>' : '');
+          continue; }
         if (st[k]) { yol += '<a href="#" data-geri="' + k + '" title="Değiştir">' + esc(etiket(k)) + '</a>'; continue; }
         if (k === 'tur' && turlar().length === 1) { st.tur = turlar()[0][0]; yol += '<a href="#" data-geri="' + k + '" title="Değiştir">' + esc(etiket(k)) + '</a>'; continue; }
         var sec = k === 'sinif' ? ['5', '6', '7', '8'].map(function (n) { return [n, n + '. Sınıf']; }) : k === 'kulup' ? KL.map(function (x) { return [x.id, x.ad + ' Kulübü']; }) : k === 'kat' ? Z.katlar : turlar();
@@ -272,7 +279,7 @@
           : k === 'kulup' && !yonetici() ? '<div class="tiles"><button class="tile buyuk k6" type="button" data-yenikulup="1">+ Kulüp oluştur<small>Adını yaz, yıllık çalışma planını ekle</small></button></div>'
           : '<p class="bad">' + (k === 'kulup' ? 'Henüz kulüp yok: aşağıdaki "Kulüpler" bölümünden ekle.' : 'Seçenek yok.') + '</p>');
         if (k === 'kulup' && !yonetici()) { var kendiK = KL.filter(function (x) { return x.kendi; }); /* öğretmenin kendi açtığı kulüpler silinebilir */
-          if (kendiK.length) h += '<p class="kendi-kulup" style="margin:10px 0 0">Açtığın kulüpler: ' + kendiK.map(function (x) { return esc(x.ad) + ' <button class="btn r btn-ince" type="button" data-kulsil="' + esc(x.id) + '">Sil</button>'; }).join(' · ') + '</p>'; }
+          if (kendiK.length) h += '<p class="kendi-kulup" style="margin:10px 0 0">Açtığın kulüpler: ' + kendiK.map(function (x) { return esc(x.ad) + ' <button class="kulup-sil" type="button" data-kulsil="' + esc(x.id) + '">Sil</button>'; }).join(' · ') + '</p>'; }
         break;
       }
       if (i === Z.adimlar.length && OTO[aid] === st.tur) { // FAZ 7: BEP planı / DYK yıllık planı şablonsuz
@@ -323,6 +330,14 @@
         F.belgeler.kutu(el, function (b) { return kartaAit(aid, adim, deger, b, kAdi); }, '', { ebaDa: aid === 'rehberlik' && (deger === 'rapor' || deger === 'eba') });
       });
     }
+    kutu.onchange = function (e) {
+      if (e.target.id !== 'evKulSec') return;
+      if (e.target.value === '__yeni') { e.target.value = st.kulup; return yeniKulupFormu(); }
+      st.kulup = e.target.value; delete st.tur;
+      var h4 = hafiza(); h4.ortak = h4.ortak || {}; h4.ortak.kulupId = st.kulup; hafizaYaz(h4);
+      try { sessionStorage.setItem(SIH_KEY + aid, JSON.stringify(st)); } catch (x) {}
+      ciz();
+    };
     kutu.onclick = function (e) {
       var t = e.target.closest && e.target.closest('[data-sinif],[data-tur],[data-geri],[data-sab],[data-kulup],[data-kat],[data-yenikulup],[data-kulsil]'); if (!t) return; e.preventDefault();
       if (t.dataset.yenikulup) return yeniKulupFormu();
@@ -330,7 +345,7 @@
         return F.kulupler.sil(sk.id).then(function (u) { KL = KL.filter(function (x) { return x.id !== sk.id; }); if (st.kulup === sk.id) delete st.kulup; var h3 = hafiza(); if (h3.ortak && h3.ortak.kulupId === sk.id) { delete h3.ortak.kulupId; hafizaYaz(h3); } ciz(); if (u) alert(u); }); }
       if (t.dataset.geri) { var gk = t.dataset.geri; if (gk === 'tur' && Z.katlar && turlar().length === 1) gk = 'kat'; var j = Z.adimlar.indexOf(gk); Z.adimlar.slice(j).forEach(function (k) { delete st[k]; }); }
       else if (t.dataset.sab) return git(L.filter(function (s) { return s.id === t.dataset.sab; })[0]);
-      else if (t.dataset.kulup) st.kulup = t.dataset.kulup;
+      else if (t.dataset.kulup) { st.kulup = t.dataset.kulup; var h6 = hafiza(); h6.ortak = h6.ortak || {}; h6.ortak.kulupId = st.kulup; hafizaYaz(h6); }
       else if (t.dataset.kat) st.kat = t.dataset.kat;
       else if (t.dataset.sinif) st.sinif = t.dataset.sinif; else st.tur = t.dataset.tur;
       try { sessionStorage.setItem(SIH_KEY + aid, JSON.stringify(st)); } catch (x) {}
