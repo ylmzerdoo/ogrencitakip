@@ -263,7 +263,7 @@
         if (k === 'kulup' && !st.kulup && KL.length === 1 && !yonetici()) { st.kulup = KL[0].id; var h5 = hafiza(); h5.ortak = h5.ortak || {}; h5.ortak.kulupId = st.kulup; hafizaYaz(h5); }
         if (k === 'kulup' && st.kulup) { var sK = KL.filter(function (x) { return x.id === st.kulup; })[0] || {};
           yol += '<label class="kulup-sec">Kulüp <select id="evKulSec">' + KL.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === st.kulup ? ' selected' : '') + '>' + esc(x.ad) + ' Kulübü</option>'; }).join('') +
-            (!yonetici() ? '<option value="__yeni">+ Yeni kulüp oluştur</option>' : '') + '</select></label>' +
+            '</select></label>' + /* kulüp oluşturma yalnız yöneticide */
             (sK.kendi ? '<button class="kulup-sil" type="button" data-kulsil="' + esc(sK.id) + '">Kulübü sil</button>' : '');
           continue; }
         if (st[k]) { yol += '<a href="#" data-geri="' + k + '" title="Değiştir">' + esc(etiket(k)) + '</a>'; continue; }
@@ -275,9 +275,8 @@
             : kart('data-' + k + '="' + esc(x[0]) + '"', j, esc(x[1]) + (x[2] && k === 'kat' ? '<small>' + esc(x[2]) + '</small>' : ''));
           if (!kartli) return bas;
           return '<section class="bkart">' + bas + '<div class="bkart-liste" data-bk="' + esc(k + ':' + x[0]) + '"></div></section>';
-        }).join('') + (k === 'kulup' && !yonetici() ? '<button class="tile buyuk k6" type="button" data-yenikulup="1">+ Kulüp oluştur<small>Adını yaz, yıllık çalışma planını ekle</small></button>' : '') + '</div>'
-          : k === 'kulup' && !yonetici() ? '<div class="tiles"><button class="tile buyuk k6" type="button" data-yenikulup="1">+ Kulüp oluştur<small>Adını yaz, yıllık çalışma planını ekle</small></button></div>'
-          : '<p class="bad">' + (k === 'kulup' ? 'Henüz kulüp yok: aşağıdaki "Kulüpler" bölümünden ekle.' : 'Seçenek yok.') + '</p>');
+        }).join('') + '</div>'
+          : '<p class="bad">' + (k === 'kulup' ? (yonetici() ? 'Henüz kulüp yok: aşağıdaki "Kulüpler" bölümünden ekle.' : 'Yönetici henüz kulüp eklemedi.') : 'Seçenek yok.') + '</p>');
         if (k === 'kulup' && !yonetici()) { var kendiK = KL.filter(function (x) { return x.kendi; }); /* öğretmenin kendi açtığı kulüpler silinebilir */
           if (kendiK.length) h += '<p class="kendi-kulup" style="margin:10px 0 0">Açtığın kulüpler: ' + kendiK.map(function (x) { return esc(x.ad) + ' <button class="kulup-sil" type="button" data-kulsil="' + esc(x.id) + '">Sil</button>'; }).join(' · ') + '</p>'; }
         break;

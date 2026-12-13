@@ -160,8 +160,8 @@
     var x = D[i], u = x.uniteler[ui]; if (!u) { location.replace('#/ogrenci/' + i + '/icerik'); return; }
     app.innerHTML = ust(esc(OG.uniteAdi(u.ad, ui)), '#/ogrenci/' + i + '/icerik') + (u.bolumler.length ? '<div class="tiles">' + u.bolumler.map(function (b, bi) {
       var L = x.icerikler.filter(function (l) { return l.unit === u.ad && l.section === b; }), y = OG.bolumYuzde(L, x.ilerleme);
-      if (!L.length) return '<div class="tile ic pasif" aria-disabled="true">' + esc(b) + '<small class="etiket kalici">Henüz içerik yok</small></div>'; // 4b
-      return '<a class="tile ic" href="#/ogrenci/' + i + '/icerik/' + ui + '/' + bi + '">' + esc(b) + '<small class="etiket">' + L.length + ' içerik' + (L.length ? ' · %' + y : '') + '</small>' +
+      if (!L.length) return '<div class="tile ic pasif" aria-disabled="true">' + esc(OG.bolumAdi(b, bi)) + '<small class="etiket kalici">Henüz içerik yok</small></div>'; // 4b
+      return '<a class="tile ic" href="#/ogrenci/' + i + '/icerik/' + ui + '/' + bi + '">' + esc(OG.bolumAdi(b, bi)) + '<small class="etiket">' + L.length + ' içerik' + (L.length ? ' · %' + y : '') + '</small>' +
         (L.length ? '<span class="cubuk acik"><i style="width:' + y + '%"></i></span>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="mut">Bu ünitede henüz bölüm yok.</p>');
     cikisBagla();

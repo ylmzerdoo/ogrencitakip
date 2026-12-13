@@ -151,8 +151,8 @@
   function seciciler(g, ekstra) {
     var U = uniteler(g); if (!U.some(function (u) { return u.ad === sec.u; })) sec.u = '';
     var u = U.filter(function (x) { return x.ad === sec.u; })[0]; if (!u || u.bolumler.indexOf(sec.b) < 0) sec.b = '';
-    return '<div class="grid2 no-print"><label>Ünite<select id="su"><option value="">Seç</option>' + U.map(function (x) { return '<option' + (x.ad === sec.u ? ' selected' : '') + '>' + esc(x.ad) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Bölüm<select id="sb"><option value="">Seç</option>' + (u ? u.bolumler.map(function (x) { return '<option' + (x === sec.b ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') : '') + '</select></label>' + (ekstra || '') + '</div>' +
+    return '<div class="grid2 no-print"><label>Ünite<select id="su"><option value="">Seç</option>' + U.map(function (x, xi) { return '<option value="' + esc(x.ad) + '"' + (x.ad === sec.u ? ' selected' : '') + '>' + esc(F.ogrenci.uniteAdi(x.ad, xi)) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Bölüm<select id="sb"><option value="">Seç</option>' + (u ? u.bolumler.map(function (x, xi) { return '<option value="' + esc(x) + '"' + (x === sec.b ? ' selected' : '') + '>' + esc(F.ogrenci.bolumAdi(x, xi)) + '</option>'; }).join('') : '') + '</select></label>' + (ekstra || '') + '</div>' +
       (U.length ? '' : '<div class="note">Bu sınıf için ünite/bölüm tanımlı değil. <a href="#/panel/icerik/' + g + '">Ders içerikleri</a> sayfasından ekleyebilirsin.</div>');
   }
   function seciciBagla(yenile) {
@@ -388,7 +388,7 @@
     app.innerHTML = '<div class="btns"><a class="btn x" href="#/panel/sinif/' + g + '">← ' + g + '. Sınıf</a></div><h1>' + g + '. Sınıf · Ders içerikleri</h1>' +
       '<div class="panel"><h2 style="margin-top:0">İçerik ekle</h2><form id="ef">' +
       '<div class="grid2"><label>Tür<select id="eT">' + Object.keys(TUR).map(function (k) { return '<option value="' + k + '">' + TUR[k] + '</option>'; }).join('') + '</select></label>' +
-      '<label>Ünite<select id="eU" required><option value="">Seç</option>' + U.map(function (u) { return '<option>' + esc(u.ad) + '</option>'; }).join('') + '<option value="__yeni">+ Yeni ünite…</option></select></label>' +
+      '<label>Ünite<select id="eU" required><option value="">Seç</option>' + U.map(function (u, ui) { return '<option value="' + esc(u.ad) + '">' + esc(F.ogrenci.uniteAdi(u.ad, ui)) + '</option>'; }).join('') + '<option value="__yeni">+ Yeni ünite…</option></select></label>' +
       '<label>Bölüm<select id="eB" required><option value="">Önce ünite seç</option></select></label>' +
       '<label>Başlık<input id="eA" placeholder="Boş bırakılırsa türün adı yazılır"></label></div><div id="eAlan" class="grid2" style="margin-top:12px"></div>' +
       '<div class="btns"><button class="btn o" id="eK">Kaydet</button></div><div id="eD"></div></form></div>' +
@@ -434,7 +434,7 @@
         return;
       }
       var u = U.filter(function (x) { return x.ad === eU.value; })[0];
-      eB.innerHTML = '<option value="">Seç</option>' + (u ? u.bolumler.map(function (b) { return '<option>' + esc(b) + '</option>'; }).join('') : '') + (u ? '<option value="__yeni">+ Yeni bölüm…</option>' : '');
+      eB.innerHTML = '<option value="">Seç</option>' + (u ? u.bolumler.map(function (b, bi) { return '<option value="' + esc(b) + '">' + esc(F.ogrenci.bolumAdi(b, bi)) + '</option>'; }).join('') : '') + (u ? '<option value="__yeni">+ Yeni bölüm…</option>' : '');
     }
     eB.onchange = function () {
       if (eB.value !== '__yeni') return; var ad = (prompt('Yeni bölüm adı:') || '').trim(), un = eU.value; eB.value = ''; if (!ad) return;

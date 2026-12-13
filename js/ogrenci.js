@@ -44,10 +44,21 @@
     return { kartlar: kart, diger: diger };
   }
   // ünite kartındaki ad: "1. Ünite: Gökyüzündeki Komşularımız" (adda zaten numara/ünite yazıyorsa olduğu gibi)
-  function uniteAdi(ad, sira) {
-    ad = String(ad || '').trim();
-    return /^\s*(\d+\s*[.)]|\d+\s*\.?\s*ünite|ünite\s*\d+)/i.test(ad) ? ad : (sira + 1) + '. Ünite: ' + ad;
+  /* "1. Ünite: AD" / "1. Bölüm: AD" (yalnız görünüm; kayıttaki ad değişmez). Adda numara varsa o numara kullanılır:
+     "1. ÜNİTE: AD", "ÜNİTE 3 - AD", "2. TEMA AD", "4) AD" → "N. Ünite: AD" (tema yazıyorsa "N. Tema: AD") */
+  function adBicim(ad, sira, tur) {
+    ad = String(ad || '').trim().replace(/\s+/g, ' '); var m, kel = tur, re = tur === 'Ünite' ? 'ünite|tema' : 'bölüm|konu';
+    var tm = function (k) { return /tema/i.test(k || '') ? 'Tema' : kel; };
+    /* "İ" JavaScript'te /i ile "i" sayılmaz: tanıma Türkçe küçük harfte, kalan ad özgün yazımından */
+    var low = ad.toLocaleLowerCase('tr'), kal = function (r) { return r ? ad.slice(ad.length - r.length) : ''; };
+    if ((m = new RegExp('^(\\d+)\\s*[.)]?\\s*(' + re + ')\\s*[:\\-–.]?\\s*(.*)$').exec(low))) return m[1] + '. ' + tm(m[2]) + (m[3] ? ': ' + kal(m[3]) : '');
+    if ((m = new RegExp('^(' + re + ')\\s*(\\d+)\\s*[:\\-–.]?\\s*(.*)$').exec(low))) return m[2] + '. ' + tm(m[1]) + (m[3] ? ': ' + kal(m[3]) : '');
+    if ((m = /^(\d+)\s*[.)]\s*(?!\d)(.+)$/.exec(ad))) return m[1] + '. ' + kel + ': ' + m[2];
+    if (/^\d+\.\d+/.test(ad)) return ad;
+    return (sira + 1) + '. ' + kel + ': ' + ad;
   }
+  function uniteAdi(ad, sira) { return adBicim(ad, sira, 'Ünite'); }
+  function bolumAdi(ad, sira) { return adBicim(ad, sira, 'Bölüm'); }
 
   /* FAZ 5 quiz görünürlüğü. Eski hata: öğrenci yalnız müfredat listesindeki (units_sections) ünite/bölüm adlarını görüyordu;
      içerik başka bir bölümdeyse ("Genel", öğretmenin elle eklediği bölüm, büyük/küçük harf ya da boşluk farkı) hiç listelenmiyordu.
@@ -163,7 +174,7 @@
   }
   function youtubeId(url) { var m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/); return m ? m[1] : ''; }
 
-  var API = { normAd: normAd, subeKisa: subeKisa, girisEsle: girisEsle, okullar: okullar, bransKartlari: bransKartlari, uniteAdi: uniteAdi, icerikleriYerlestir: icerikleriYerlestir, turDuz: turDuz, quizVeri: quizVeri, erisim: erisim, quizPuanla: quizPuanla, pdfQuiz: pdfQuiz, kirpmaVar: kirpmaVar, siklar: siklar, sonDeneme: sonDeneme,
+  var API = { normAd: normAd, subeKisa: subeKisa, girisEsle: girisEsle, okullar: okullar, bransKartlari: bransKartlari, uniteAdi: uniteAdi, bolumAdi: bolumAdi, icerikleriYerlestir: icerikleriYerlestir, turDuz: turDuz, quizVeri: quizVeri, erisim: erisim, quizPuanla: quizPuanla, pdfQuiz: pdfQuiz, kirpmaVar: kirpmaVar, siklar: siklar, sonDeneme: sonDeneme,
     quizSonuclari: quizSonuclari, etkinlikSonuclari: etkinlikSonuclari, rozet: rozet, kayittan: kayittan, kayda: kayda, bolumYuzde: bolumYuzde, youtubeId: youtubeId };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.FEN = Object.assign(root.FEN || {}, { ogrenci: API });

@@ -330,7 +330,7 @@
       s.innerHTML = '<option value="">Okunuyor...</option>';
       try {
         var a = v.split('|'), L = await uniteler(a[0], a[1]);
-        s.innerHTML = L.length ? '<option value="">Seçin</option>' + L.map(function (u) { var val = u.no + '|' + u.ad; return '<option value="' + esc(val) + '"' + (sec && sec === u.no ? ' selected' : '') + '>' + esc(u.ad) + (/^\s*\d/.test(u.ad) ? '' : ' (' + u.no + '. ünite)') + '</option>'; }).join('')
+        s.innerHTML = L.length ? '<option value="">Seçin</option>' + L.map(function (u) { var val = u.no + '|' + u.ad; return '<option value="' + esc(val) + '"' + (sec && sec === u.no ? ' selected' : '') + '>' + esc(F.ogrenci.uniteAdi(u.ad, u.no - 1)) + '</option>'; }).join('')
           : '<option value="">Bu sınıfta ünite yok (Üniteler / Bölümler kartından ekleyin)</option>';
         s.disabled = !L.length;
       } catch (e) { s.innerHTML = '<option value="">' + esc(e.message) + '</option>'; }
@@ -426,10 +426,10 @@
         '<textarea id="mT" rows="8" style="width:100%" placeholder="1. ÜNİTE: GÖKYÜZÜNDEKİ KOMŞULARIMIZ VE BİZ&#10;1. Gökyüzündeki Komşumuz: Güneş&#10;2. Gökyüzündeki Komşumuz: Ay&#10;2. ÜNİTE: KUVVETİ TANIYALIM&#10;1. Kuvvetin Ölçülmesi"></textarea>' +
         '<div class="btns"><button class="btn x" type="button" id="mTO">Önizle</button><button class="btn o" type="button" id="mTE">Ayır ve ekle</button></div><div id="mTP"></div></div>' +
         (M.U.length ? M.U.map(function (u, ui) {
-          return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>' + esc(u.ad) + '</b><span><button class="btn x" type="button" data-be="' + ui + '">Bölüm ekle</button> <button class="btn r" type="button" data-us="' + ui + '">Üniteyi sil</button></span></div>' +
+          return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>' + esc(F.ogrenci.uniteAdi(u.ad, ui)) + '</b><span><button class="btn x" type="button" data-be="' + ui + '">Bölüm ekle</button> <button class="btn r" type="button" data-us="' + ui + '">Üniteyi sil</button></span></div>' +
             (u.bolumler.length ? '<table class="t2" style="margin-top:8px"><thead><tr><th style="text-align:left">Bölüm</th><th>Rapor metni</th><th style="text-align:left">Ölçekler</th><th></th></tr></thead><tbody>' + u.bolumler.map(function (s, si) {
               var k = ui + ':' + si, rap = esle(M.rp, u.ad, s).filter(function (x) { return x.report_text; })[0], ol = esle(M.ac, u.ad, s);
-              return '<tr><td style="text-align:left">' + esc(s) + '</td><td><button class="btn x" type="button" data-rm="' + k + '" style="padding:3px 10px">' + (rap ? '✓ Düzenle' : 'Ekle') + '</button></td>' +
+              return '<tr><td style="text-align:left">' + esc(F.ogrenci.bolumAdi(s, si)) + '</td><td><button class="btn x" type="button" data-rm="' + k + '" style="padding:3px 10px">' + (rap ? '✓ Düzenle' : 'Ekle') + '</button></td>' +
                 '<td style="text-align:left;font-size:13px"><a href="#" data-eo="' + k + '">' + (ol.length ? ol.length + ' ölçek' : '<span class="mut">yok</span>') + ' → Etkinlik Ölçekleri</a></td>' +
                 '<td><button class="btn r" type="button" data-bs="' + k + '" style="padding:3px 10px">Sil</button></td></tr>' +
                 (acik[k] ? '<tr><td colspan="4" style="text-align:left"><textarea data-rt="' + k + '" rows="5" style="width:100%" placeholder="Bu bölümün rapor metni (öğretmen etkinlik raporunda kullanılır)">' + esc(rap ? rap.report_text : '') + '</textarea><div class="btns"><button class="btn o" type="button" data-rk="' + k + '">Kaydet</button><button class="btn x" type="button" data-rv="' + k + '">Kapat</button></div></td></tr>' : '');
@@ -526,8 +526,8 @@
       });
       var tabanlar = []; M.ac.forEach(function (a) { var t = OG.taban(a.activity_name); if (t && tabanlar.indexOf(t) < 0) tabanlar.push(t); });
       el.innerHTML = (M.bransYok ? '<div class="note">' + esc(BRANS_SQL) + ' Çalıştırana kadar ekleme yapılamaz.</div>' : '') +
-        '<div class="grid2"><label>Ünite<select id="eU">' + M.U.map(function (u) { return '<option' + (u.ad === sec.u ? ' selected' : '') + ' value="' + esc(u.ad) + '">' + esc(u.ad) + ' (' + say(u.ad) + ' ölçek)' + (u.yok ? ' — ünite silinmiş' : '') + '</option>'; }).join('') + '</select></label>' +
-        '<label>Bölüm<select id="eB">' + (uo.bolumler.length ? uo.bolumler.map(function (s) { return '<option' + (s === sec.s ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(s) + ' (' + say(uo.ad, s) + ' ölçek)</option>'; }).join('') : '<option value="">(bölüm yok)</option>') + '</select></label></div>' +
+        '<div class="grid2"><label>Ünite<select id="eU">' + M.U.map(function (u, ui) { return '<option' + (u.ad === sec.u ? ' selected' : '') + ' value="' + esc(u.ad) + '">' + esc(F.ogrenci.uniteAdi(u.ad, ui)) + ' (' + say(u.ad) + ' ölçek)' + (u.yok ? ' — ünite silinmiş' : '') + '</option>'; }).join('') + '</select></label>' +
+        '<label>Bölüm<select id="eB">' + (uo.bolumler.length ? uo.bolumler.map(function (s, si) { return '<option' + (s === sec.s ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(F.ogrenci.bolumAdi(s, si)) + ' (' + say(uo.ad, s) + ' ölçek)</option>'; }).join('') : '<option value="">(bölüm yok)</option>') + '</select></label></div>' +
         (sec.s ? '<h3 style="margin:14px 0 6px">' + esc(sec.s) + ' · ölçekler</h3>' +
           (G.length ? '<p class="mut" style="font-size:13px;margin:0 0 6px">Etkinliğe tıkla: ölçekleri ve ölçütleri açılır; ölçeği düzenleyip silebilir, etkinliğin adını değiştirebilir ya da etkinliği silebilirsin.</p>' +
             '<table class="t2 etk-tablo"><thead><tr><th style="text-align:left">Etkinlik</th><th style="text-align:left">Ölçekler</th><th></th></tr></thead><tbody>' + G.map(function (gr, gi) {
