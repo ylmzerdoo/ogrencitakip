@@ -185,7 +185,7 @@
   /* İdari İşlemler */
   async function idari() {
     // yalnız 4 dönem kartı (2x2); EBA sınav raporu yüklemesi Evrak > Rehberlik > Raporlar kartında, kayıtları dönem listelerinde
-    app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>İdari İşlemler</h1>' + bulutNotu() + bulutUyari() + '<div class="tiles iki-iki" id="dI"><p class="mut">Yükleniyor...</p></div>';
+    app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>İdari İşlemler</h1>' + bulutNotu() + bulutUyari() + '<div class="tiles" id="dI"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) {}
     $('dI').innerHTML = D.DONEMLER.map(function (d) { var n = L.filter(function (k) { return k.donem === d.id && k.bolum !== 'mevzuat'; }).length; return '<a class="tile ic" href="#/evrak/idari/' + d.id + '">' + d.ad + '<small class="etiket">' + (n ? n + ' belge' : 'Belge yok') + '</small></a>'; }).join('');
   }

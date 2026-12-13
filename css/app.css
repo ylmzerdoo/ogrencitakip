@@ -348,7 +348,7 @@ section.adim[hidden], #evSis[hidden], .adim-yolu[hidden] { display: none !import
 .bkart .belge-liste li.belge-satir { padding: 6px 8px; }
 
 /* İdari İşlemler: 4 dönem kartı 2x2 */
-.tiles.iki-iki { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
+.tiles.iki-iki { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } /* kullanılmıyor: İdari kartları standart ızgarada */
 
 @media (max-width: 640px) {
   .belge-liste li.belge-satir { flex-wrap: wrap; row-gap: 6px; }
