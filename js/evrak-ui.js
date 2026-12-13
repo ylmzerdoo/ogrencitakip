@@ -19,7 +19,14 @@
   // öğretmenin şubeleri; tarayıcıda kalmış eski ölçek seçimi (S.sinifSec) yalnız şubesi hiç yoksa eklenir (öğretmende olmayan 5/B görünüyordu)
   function subeler() { var l = (BEN && BEN.subeler && BEN.subeler.length) ? BEN.subeler.slice() : []; var s = S.sinifSec || S.bilgi.sinif; if (s && !l.length) l.push(s); return l; }
   // FAZ 15: FEN.indir.dosya ("PDF İndir" ile tetiklendiyse aynı Word PDF olarak iner)
-  function indir(bytes, ad) { if (F.indir) return F.indir.dosya(bytes, ad, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = F.dosyaAdiUzanti ? F.dosyaAdiUzanti(ad) : ad.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); }
+  /* Evrak düzeltme turu: evrak kartlarında tek "Kaydet" düğmesi. Belge oluşturulur ve kartın belge listesine (Öğretmen Dosyası) kaydedilir,
+     tarayıcıya inmez; PDF/Word indirme listedeki satırdan. Kayıt yeri yoksa (girişsiz) eskisi gibi iner. */
+  function kayitVar() { return !!F.belgeler; }
+  var KAYDET_DUGME = '💾 Kaydet';
+  function bitisYazi(u) { return kayitVar() ? (u ? 'Belge oluşturuldu.' : 'Kaydedildi. Aşağıdaki listeden PDF ya da Word olarak indirebilirsin.') : 'İndirildi.'; }
+  function kdDugme(id, wordYazi) { return '<button class="btn o" id="' + id + '"' + (kayitVar() ? ' data-ikiz="1">' + KAYDET_DUGME : '>' + (wordYazi || '⬇ Word indir')) + '</button>'; }
+  function indir(bytes, ad) { if (kayitVar()) return null; return indirHam(bytes, ad); }
+  function indirHam(bytes, ad) { if (F.indir) return F.indir.dosya(bytes, ad, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = F.dosyaAdiUzanti ? F.dosyaAdiUzanti(ad) : ad.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); }
   function yilBas() { var m = /(20\d\d)/.exec(S.bilgi.yil || ''); if (m) return +m[1]; var d = new Date(); return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; }
   // Sihirbazdan doldurma ekranına geçerken seçilen sınıf seviyesi (adres değişmesin diye oturumda)
   var SEC = (root.FEN_TEST ? 'test_' : '') + 'fen_evrak_sec';
@@ -168,6 +175,11 @@
   }
   // "Oluşturulan Belgelerim" paneli (Öğretmen Dosyası'ndaki kayıtlardan bu karta ait olanlar)
   // 3: genel "Oluşturulan Belgelerim" yok; formun sayfasında yalnız o karta ait belgeler (başlıksız, kartın parçası)
+  function ayTarihten(t) {
+    var m = /(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec(t || '') || /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t || ''), ay;
+    if (!m) return ''; ay = m[3].length === 4 ? +m[2] : +m[2];
+    return ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'][ay] || '';
+  }
   function belgelerimHtml() { return '<section class="panel bkart-sayfa"><h2 style="margin-top:0">Bu karttaki belgeler</h2><div id="evBel" class="mut">Yükleniyor...</div></section>'; }
   function belgelerim(ailer, sab) {
     ailer = [].concat(ailer); var sa = sab && sab.ad ? String(sab.ad).toLocaleLowerCase('tr') : '';
@@ -392,7 +404,7 @@
       try {
         if ((id = t.getAttribute('data-sil'))) { if (!confirm('Bu şablon herkes için silinsin mi?')) return; var u = await F.sablonlar.sil(id); if (u) alert(u); return liste(aid); }
         if ((id = t.getAttribute('data-ad'))) { var s = L.filter(function (x) { return x.id === id; })[0], yeni = prompt('Şablonun adı', s.ad); if (!yeni) return; await F.sablonlar.guncelle(id, { ad: yeni.trim() }); return liste(aid); }
-        if ((id = t.getAttribute('data-ham'))) { var s2 = L.filter(function (x) { return x.id === id; })[0]; indir(new Uint8Array(await F.sablonlar.dosya(s2)), s2.dosyaAdi || s2.ad + '.docx'); }
+        if ((id = t.getAttribute('data-ham'))) { var s2 = L.filter(function (x) { return x.id === id; })[0]; indirHam(new Uint8Array(await F.sablonlar.dosya(s2)), s2.dosyaAdi || s2.ad + '.docx'); }
       } catch (x) { alert(x.message); }
     };
   }
@@ -725,8 +737,7 @@
       if (al.anahtar === 'MUDUR_YRD' && yardimcilar().length > 1) return '<select ' + k + ' style="background:#f1f5f9">' + yardimcilar().map(function (y) { return '<option' + (y === onceki.__yrd ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>';
       if (al.anahtar === 'RAPOR_NO') return '<input inputmode="numeric" ' + k + ' value="' + esc(v) + '" style="background:#f1f5f9" title="Aydan otomatik: Eylül 1 … Haziran 10">';
       if (al.anahtar === 'TOPLANTI_YERI') return '<input ' + k + ' list="evYer" value="' + esc(v) + '" placeholder="Öğretmenler Odası"><datalist id="evYer">' + YERLER.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
-      if (/^ZUMRE_/.test(al.anahtar)) return ''; // zümre üyeleri textarea'dan gelecek
-      if (al.anahtar === 'ZUMRE_UYE_TOPLU') return '<textarea ' + k + ' rows="6" style="width:100%" placeholder="Her satıra bir zümre üyesi yaz&#10;Örnek:&#10;ELVAN KILIÇ&#10;ÜMİT İŞCAN&#10;BARAN KIZMAZ">' + esc(v) + '</textarea>';
+      if (/^ZUMRE_/.test(al.anahtar)) { var ist = /^ZUMRE_UYE_(\d+)$/.exec(al.anahtar), opt2 = ist && +ist[1] > 1 && al.anahtar !== UYE_ILK; return '<input ' + k + ' list="evZum" value="' + esc(v) + '"' + (opt2 ? ' data-istege="1" placeholder="Yoksa boş bırak"' : '') + '>'; }
       // FAZ 6: kayıtlı şubeler varsa elle yazı yok, açılır liste (yarım "5/" yazılamaz)
       // Sınıf / şube her zaman açılır liste: öğretmenin şubeleri; kayıtlı şube yoksa seviye/A–N (yarım "5/" yazılamaz). Tek seçenek kendiliğinden seçili.
       if (al.tur === 'sinif') {
@@ -756,11 +767,11 @@
     tarihAdlari(AL, aid);
     /* zümre üyeleri: şablonda olan üye işaretleri sırayla "Zümre üyesi 1, 2…" (Fen taslağında yalnız ZUMRE_UYE_2 var: öğretmenin kendisi üye sayılır) */
     var UYE_ILK = '';
-    if (aid === 'zumre') {
-      AL.push({ anahtar: 'ZUMRE_UYE_TOPLU', ad: 'Zümre üyeleri (her satıra bir isim)', tur: 'metin' });
-    }
     AL.filter(function (a) { return /^ZUMRE_UYE_\d+$/.test(a.anahtar); }).sort(function (a, b) { return +a.anahtar.split('_').pop() - +b.anahtar.split('_').pop(); })
       .forEach(function (a, i, L) { if (!i) UYE_ILK = a.anahtar; a.ad = L.length === 1 ? 'Zümre üyesi (diğer öğretmen)' : 'Zümre üyesi ' + (i + 1); });
+    /* zümre: üyeler tek kutuda, her satır bir üye (15-20 kişi olabilir); satırlar şablondaki üye yerlerine sırayla, fazlası Word'de çoğaltılır */
+    var UYELER = aid === 'zumre' ? AL.filter(function (a) { return /^ZUMRE_UYE_\d+$/.test(a.anahtar); }).map(function (a) { return a.anahtar; }).sort(function (a, b) { return +a.split('_').pop() - +b.split('_').pop(); }) : [];
+    function uyeSatirlar() { var g = {}; return $('evUye') ? $('evUye').value.split(/\r?\n/).map(function (x) { return x.replace(/^\s*\d+[.)-]\s*/, '').trim(); }).filter(function (x) { var k = x.toLocaleLowerCase('tr'); if (!x || g[k]) return false; g[k] = 1; return true; }) : []; }
     // 4: zümrede sınav tarihi girilmez: ortak sınav tarihleri Öğretmen Dosyası'ndaki "Çalışma Takvimi" PDF'inden (sarı işaretli günler)
     var TKV = null;
     if (aid === 'zumre' && F.takvim && AL.some(function (a) { return /^SINAV_\d_\d$/.test(a.anahtar); })) { try { TKV = await F.takvim.sinavTarihleri(); } catch (e) { TKV = { hata: e.message }; } if (gitti()) return; }
@@ -790,7 +801,7 @@
     function perfUygula() { var p = $('evPerf'); if (!p) return; app.querySelectorAll('[data-not="PERFORMANS_3"]').forEach(function (x) { x.style.display = p.value === '2' ? 'none' : ''; }); }
     // Bilgiler: öğretmenin doldurması gerekenler üstte; okul, müdür, öğretmen, yıl gibi sistemden dolu gelenler katlanır kutuda (özet satırıyla)
     function bilgilerHtml() {
-      var gor = AL.filter(function (al) { return !notTablo || al.tur !== 'not'; }), sis = [], dol = [];
+      var gor = AL.filter(function (al) { return (!notTablo || al.tur !== 'not') && !(UYELER.length && UYELER.indexOf(al.anahtar) >= 0); }), sis = [], dol = [];
       // kendiliğinden dolan alanlar (seçilen kulübün adı, aydan rapor no) da sistem kutusuna: öğretmen yalnız gerekeni görsün
       var oto = function (al) { return (al.anahtar === 'KULUP_ADI' && klp) || al.anahtar === 'RAPOR_NO' || (al.anahtar === 'OGRENCI_SAYISI' && uyeSayiOto); };
       gor.forEach(function (al) { var v = deger(al); if (al.anahtar === 'OGRENCI_SAYISI' && (uyeSayiOto || sinifSayiOto)) { sis.push(al); return; }
@@ -798,7 +809,10 @@
         if (al.anahtar === 'MUDUR_YRD' && yardimcilar().length > 1) dol.push(al); else if ((al.tur === 'sistem' || al.anahtar === 'MUDUR_YRD' || oto(al) || (al.anahtar === 'REHBER' && AYR.rehber)) && (v || (al.anahtar === 'MUDUR_YRD' && yardimcilar().length))) sis.push(al); else dol.push(al); });
       var kutu = function (L) { return L.map(function (al) { return '<label>' + esc(al.ad) + bag(al) + girdi(al) + '</label>'; }).join(''); };
       var tkvNot = TKV ? (TKV.tarihler ? '<p class="takvim-not" style="color:#64748b;font-size:13px;margin:0 0 8px">Ortak sınav tarihleri "' + esc(TKV.kaynak || 'Çalışma Takvimi') + '" belgesinden alındı.</p>' : '<p class="note takvim-not">Sınav tarihleri: ' + esc(TKV.hata || 'bulunamadı') + '</p>') : '';
-      return '<div class="panel"><h2 style="margin-top:0">Bilgiler</h2>' + tkvNot + (dol.length ? '<div class="grid2" id="evForm">' + kutu(dol) + '</div>' : '<div id="evForm"></div>') +
+      var uyeKutu = UYELER.length ? '<label class="uye-kutu" style="display:block;margin-top:10px">Zümre üyeleri (her satıra bir öğretmen)' +
+        '<textarea id="evUye" rows="8" style="width:100%" placeholder="Ayşe KAYA&#10;Ali DEMİR&#10;Can YILMAZ">' + esc(onceki.__uyeler != null ? onceki.__uyeler : UYELER.map(function (k) { return onceki[k] || ''; }).filter(Boolean).join('\n')) + '</textarea>' +
+        '<small id="evUyeS" class="mut"></small></label>' : '';
+      return '<div class="panel"><h2 style="margin-top:0">Bilgiler</h2>' + tkvNot + (dol.length ? '<div class="grid2" id="evForm">' + kutu(dol) + '</div>' : '<div id="evForm"></div>') + uyeKutu +
         (sis.length ? '<div id="evSis" class="grid2" hidden>' + kutu(sis) + '</div>' : '') +
         '<datalist id="evZum"></datalist>';
     }
@@ -820,7 +834,7 @@
       (inc.isaretler.length || TP ? '' : '<div class="note">Bu taslakta işaret yok; olduğu gibi iner.</div>') +
       '<ol class="adim-yolu" id="evYol"></ol>' +
       ADIM.map(function (x, i) { return '<section class="adim" data-i="' + i + '" data-ad="' + esc(x[0]) + '">' + x[1] + '</section>'; }).join('') +
-      '<div class="panel adim-alt" id="evAlt"><div class="btns" style="margin-top:0"><button class="btn x" type="button" id="evGeri">← Geri</button><button class="btn o" type="button" id="evIleri">İleri →</button><button class="btn o" id="evIndir">Kaydet</button></div><div id="evSon"></div></div>' + belgelerimHtml();
+      '<div class="panel adim-alt" id="evAlt"><div class="btns" style="margin-top:0"><button class="btn x" type="button" id="evGeri">← Geri</button><button class="btn o" type="button" id="evIleri">İleri →</button>' + kdDugme('evIndir') + '</div><div id="evSon"></div></div>' + belgelerimHtml();
     // adım geçişleri: boş kalan adım (ör. içinde ayar olmayan tablo paneli) atlanır
     var adimNo = 0;
     function adimlar() { return [].filter.call(app.querySelectorAll('section.adim'), function (x) { return x.querySelector('input, select, textarea, table, button'); }); }
@@ -836,6 +850,7 @@
       var L = adimlar(), sec = L[adimNo], bos = [];
       if (!sec) return bos;
       if (sec.querySelector('#evKat') && !katOku().length) bos.push($('evKat'));
+      if (sec.querySelector('#evUye') && !uyeSatirlar().length) bos.push($('evUye'));
       sec.querySelectorAll('input[data-k], select[data-k]').forEach(function (i) { if (i.closest('[hidden]') || i.offsetParent === null) return; i.style.outline = ''; if (i.hasAttribute('data-istege')) return; if (!String(i.value || '').trim()) bos.push(i); });
       return bos;
     }
@@ -883,7 +898,12 @@
     if (ayI && noI) { var noYaz = function () { var n = E.raporNo(ayI.value); if (n) noI.value = n; }; ayI.addEventListener('change', noYaz); noYaz(); }
     var yerI = app.querySelector('[data-k="TOPLANTI_YERI"]');
     if (yerI && $('evYerOn')) { var yerYaz = function () { $('evYerOn').textContent = yerI.value.trim() ? 'Metinde: "… okulumuzun ' + E.bulunma(yerI.value) + ' …"' : ''; }; yerI.addEventListener('input', yerYaz); yerYaz(); }
-    if (app.querySelector('[data-k^="ZUMRE_"]')) bransArkadaslari().then(function (L) { $('evZum').innerHTML = L.map(function (x) { return '<option value="' + esc(x) + '">'; }).join(''); }).catch(function () {});
+    if (app.querySelector('[data-k^="ZUMRE_"]') || $('evUye')) bransArkadaslari().then(function (L) {
+      if ($('evZum')) $('evZum').innerHTML = L.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+      var ue = $('evUye'); if (ue && !ue.value.trim() && L.length) { var bI = qk('ZUMRE_BASKANI'), bA = bI ? bI.value.trim().toLocaleLowerCase('tr') : ''; ue.value = L.filter(function (x) { return x.toLocaleLowerCase('tr') !== bA; }).join('\n'); uyeSay(); }
+    }).catch(function () {});
+    function uyeSay() { var s = $('evUyeS'); if (s) { var n = uyeSatirlar().length; s.textContent = n ? n + ' üye' : ''; } }
+    if ($('evUye')) { $('evUye').addEventListener('input', uyeSay); uyeSay(); }
     // sınıf değişince öğrenci listesi ve öğrenci sayısı
     async function sinifDegisti() {
       var si = app.querySelector('[data-k="SINIF"]'); if (!si) return; var L = [];
@@ -933,11 +953,12 @@
     $('evIndir').onclick = async function () {
       var form = {}, d = $('evSon'), b = this;
       app.querySelectorAll('input[data-k], select[data-k], textarea[data-k]').forEach(function (i) { form[i.getAttribute('data-k')] = String(i.value || '').trim(); i.style.outline = ''; });
-      // Zümre üyeleri: textarea'daki her satır bir üye
-      if (form.ZUMRE_UYE_TOPLU) {
-        var uyeler = form.ZUMRE_UYE_TOPLU.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
-        uyeler.forEach(function (ad, i) { form['ZUMRE_UYE_' + (i + 1)] = ad; });
-        delete form.ZUMRE_UYE_TOPLU;
+      if (UYELER.length) {
+        var us = uyeSatirlar(), bk = String(form.ZUMRE_BASKANI || '').toLocaleLowerCase('tr'), enB = +UYELER[UYELER.length - 1].split('_').pop();
+        us = us.filter(function (x) { return x.toLocaleLowerCase('tr') !== bk; }); /* başkan üye listesinde de yazılmışsa iki kez sayılmaz */
+        if (!us.length) { var ue = $('evUye'); ue.style.outline = '2px solid #dc2626'; ue.focus(); d.className = 'bad'; d.textContent = 'Zümre üyelerini yaz (her satıra bir öğretmen).'; return; }
+        UYELER.forEach(function (k, i) { form[k] = us[i] || ''; });
+        us.slice(UYELER.length).forEach(function (x, i) { form['ZUMRE_UYE_' + (enB + i + 1)] = x; });
       }
       if (uyeSayiOto && klp && 'OGRENCI_SAYISI' in form) { var hu = ((hafiza().ortak || {}).kulupUye || {})[klp.id] || []; if (hu.length) form.OGRENCI_SAYISI = String(hu.length); else if (!form.OGRENCI_SAYISI) { d.className = 'bad'; d.textContent = 'Üyeler adımında kulübün öğrencilerini ekle.'; return; } }
       // FAZ 16: 8. sınıf belgesinde Sosyal Bilgiler → T.C. İnkılap Tarihi ve Atatürkçülük (sınıf alanından, yoksa seçilen seviyeden)
@@ -952,6 +973,7 @@
       // hatırla: kalıcı alanlar herkes için, diğerleri bu şablon için
       AL.forEach(function (al) { if (al.tur === 'kalici' && form[al.anahtar]) H.ortak[al.anahtar] = form[al.anahtar]; });
       var kayit = {}; AL.forEach(function (al) { if (al.tur !== 'sistem' && al.tur !== 'kalici') kayit[al.anahtar] = form[al.anahtar]; });
+      if ($('evUye')) kayit.__uyeler = $('evUye').value;
       if ($('evKat')) H.ortak[katKey] = $('evKat').value; if ($('evYaz')) kayit.__yazman = $('evYaz').value; if (form.MUDUR_YRD) kayit.__yrd = form.MUDUR_YRD;
       var perf2 = $('evPerf') && $('evPerf').value === '2'; if ($('evPerf')) kayit.__perf = +$('evPerf').value;
       if (perf2) delete form.PERFORMANS_3;
@@ -972,7 +994,7 @@
           dBuf = ra.buf; ekUyari = ra.uyari || []; ekBilgi = ra.bilgi || '';
         }
         if (kulupVeri && kulupVeri.ay) kulupVeri.haftalar = await ayHaftalari(gD, kulupVeri.ay);
-        var r = await F.evrakDocx.doldur(dBuf, form, { katilimcilar: katOku(), yazman: $('evYaz') ? $('evYaz').value : '', ogrenciler: inc.tablolar.indexOf('ogrenciListe') >= 0 ? (app._og || []) : [], tablo: tv ? tv.veri : null, aile: aid, kulup: kulupVeri, satirSil: perf2 ? ['PERFORMANS_3'] : [] });
+        var r = await F.evrakDocx.doldur(dBuf, form, { katilimcilar: katOku(), yazman: $('evYaz') ? $('evYaz').value : '', ogrenciler: inc.tablolar.indexOf('ogrenciListe') >= 0 ? (app._og || []) : [], tablo: tv ? tv.veri : null, aile: aid, kulup: kulupVeri, satirSil: perf2 ? ['PERFORMANS_3'] : [], tekSayfa: aid === 'rehberlik' && /^(donem|yilsonu|aylik)$/.test(E.evrakTur(s, 'rehberlik')) });
         if (r.hata) {
           var adlar = r.eksik.map(function (k) { var t = E.taban(k).taban; if (/^SINIF_/.test(t)) t = 'SINIF'; if (t === 'DERS_OGRETMENI') t = 'DERS_ADI'; var i = app.querySelector('[data-k="' + t + '"]'); if (i) { i.style.outline = '2px solid #dc2626'; var dt = i.closest('details'); if (dt) dt.open = true; var sg = i.closest('#evSis'); if (sg) sg.hidden = false; } var a = AL.filter(function (x) { return x.anahtar === t; })[0]; return a ? a.ad : (E.alan ? (E.alan(t) || {}).ad || t : t); });
           d.className = 'bad'; d.textContent = r.hata + (adlar.length ? ' Doldur: ' + adlar.filter(function (x, i) { return adlar.indexOf(x) === i; }).join(', ') : '') + ' (dosya indirilmedi)'; return;
@@ -989,10 +1011,11 @@
         var ozet = (ekBilgi ? '<br><span class="mut">' + esc(ekBilgi) + '</span>' : '') + (ekUyari.length ? '<br><span class="bad">' + ekUyari.map(esc).join('<br>') + '</span>' : ''); /* yalnız uyarılar gösterilir */
         if (r.tablo) { var tr = {}; r.tablo.rapor.forEach(function (x) { tr[x.tur] = tr[x.tur] || { satir: x.satir, adet: 0 }; tr[x.tur].adet++; });
           void tr; if (r.tablo.uyari.length) ozet += '<br><span class="bad">' + r.tablo.uyari.filter(function (x, i, a) { return a.indexOf(x) === i; }).map(esc).join('<br>') + '</span>'; }
-        d.className = 'ok'; d.innerHTML = 'İndirildi.' + ozet;
+        d.className = 'ok'; d.innerHTML = bitisYazi('') + ozet;
         if (F.belgeler) {
-          var ayAd = form.AY || form.AY_ADI || '', u = await F.belgeler.uretilen({ aile: aid, sablonAd: s.ad + (ayAd ? ' ' + ayAd : ''), ad: onEk.replace(/^(\d)-/, '$1/') + bAd + (ayAd ? ' (' + ayAd + ')' : ''), ay: ayAd, sinif: form.SINIF || '', ders: form.DERS_ADI || (BEN && BEN.ders) || '', dosyaAdi: dosAd }, r.bytes);
-          d.innerHTML = u ? d.innerHTML + '<br><span class="bad">' + F.belgeler.uyariHtml(u) + '</span>' : d.innerHTML.replace(/^İndirildi\./, 'İndirildi ve kaydedildi.');
+          /* AY alanı olmayan aylık raporlar (DYK aylık: "TARIH_1 - TARIH_2 arasında") ayı ilk tarihten alır; yoksa her ay aynı adla eskisinin üstüne yazılıyordu */
+          var ayAd = form.AY || form.AY_ADI || (/aylık/i.test(s.ad || '') ? ayTarihten(form.TARIH_1 || form.TOPLANTI_TARIHI || form.DILEKCE_TARIHI) : ''), u = await F.belgeler.uretilen({ aile: aid, sablonAd: s.ad + (ayAd ? ' ' + ayAd : ''), ad: onEk.replace(/^(\d)-/, '$1/') + bAd + (ayAd ? ' (' + ayAd + ')' : ''), ay: ayAd, sinif: form.SINIF || '', ders: form.DERS_ADI || (BEN && BEN.ders) || '', dosyaAdi: dosAd }, r.bytes);
+          if (u) d.innerHTML = bitisYazi(u) + ozet + '<br><span class="bad">' + F.belgeler.uyariHtml(u) + '</span>';
           belgelerim(aid, s);
         }
       } catch (e) { d.className = 'bad'; d.textContent = 'Oluşturulamadı: ' + e.message; } finally { b.disabled = false; if (d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); }
@@ -1044,7 +1067,7 @@
     // FAZ 18: yalnız Excel (PDF/Word düğmesi ve açıklama yok)
     app.innerHTML = geriHtml() + '<h1>Yıllık Plan</h1><div class="panel">' +
       '<div class="grid2">' + sinifSecHtml(g) + '<label>Onay tarihi<input id="plT" type="date"></label></div>' +
-      '<div class="btns"><button class="btn g excel-tek" id="plI" data-tur="excel">Excel İndir</button></div><div id="plD"></div></div>' + belgelerimHtml();
+      '<div class="btns"><button class="btn g excel-tek" id="plI" data-tur="excel">' + (kayitVar() ? KAYDET_DUGME : 'Excel İndir') + '</button></div><div id="plD"></div></div>' + belgelerimHtml();
     belgelerim('yillik');
     // FAZ 15: aynı plan PDF (yatay), Word ya da Excel olarak iner; Öğretmen Dosyası'na Excel kaydedilir
     Array.prototype.forEach.call(document.querySelectorAll('[data-tur]'), function (bt) { bt.onclick = yillikIndir; });
@@ -1054,10 +1077,10 @@
         var id = cerId(sv), buf = await cerceveBuf(id), dAd = dersAdi(id);
         var r = await F.yillikExcel.uret(buf, { JSZip: root.JSZip, sinif: sv, okul: B.okul || S.bilgi.okul || '', yil: B.yil || S.bilgi.yil || '', ders: dAd, ogretmen: B.ogretmen || S.bilgi.ogretmen || '', mudur: B.mudur || S.bilgi.mudur || '', tarih: $('plT').value });
         var gor = sv + '. Sınıf ' + dAd + ' Yıllık Plan.xlsx', ad = F.dosyaAdiUzanti(gor), mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', a = document.createElement('a');
-        if (tur === 'excel') { if (F.indir && F.indir.blob) F.indir.blob(r.bytes, ad, mime); else { a.href = URL.createObjectURL(new Blob([r.bytes], { type: mime })); a.download = ad; document.body.appendChild(a); a.click(); a.remove(); } } // FAZ 19: kayıttan sonra iner
+        if (tur === 'excel' && kayitVar()) { /* kaydet: listeden indirilir */ } else if (tur === 'excel') { if (F.indir && F.indir.blob) F.indir.blob(r.bytes, ad, mime); else { a.href = URL.createObjectURL(new Blob([r.bytes], { type: mime })); a.download = ad; document.body.appendChild(a); a.click(); a.remove(); } } // FAZ 19: kayıttan sonra iner
         else ad = (await F.indir.excelCevir(r.bytes, tur, gor)).ad;
         var uy = F.belgeler ? await F.belgeler.uretilen({ aile: 'yillik', ad: gor.replace(/\.xlsx$/, ''), sablonAd: 'yıllık plan', sinif: sv, ders: dAd, mime: mime, dosyaAdi: F.dosyaAdiUzanti(gor) }, r.bytes) : 'Öğretmen Dosyası açık değil.';
-        d.innerHTML = '<p class="ok">' + esc(ad) + ' indirildi (çerçeve sayfası: ' + esc(r.sayfa) + ').' + (uy ? '' : ' Öğretmen Dosyası &gt; İdari evrak\'a ve bu kartın listesine kaydedildi.') + '</p>' + (uy ? '<p class="bad">' + F.belgeler.uyariHtml(uy) + '</p>' : '');
+        d.innerHTML = '<p class="ok">' + esc(gor.replace(/\.xlsx$/, '')) + ': ' + bitisYazi(uy) + ' (çerçeve sayfası: ' + esc(r.sayfa) + ').' + '</p>' + (uy ? '<p class="bad">' + F.belgeler.uyariHtml(uy) + '</p>' : '');
         belgelerim('yillik');
       } catch (e) { d.innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; }
       bitti();
@@ -1072,7 +1095,7 @@
       '<div class="grid2">' + sinifSecHtml(g) +
       (bep ? '<label>Şube<select id="plSb"></select></label><label>Öğrenci<select id="plO"><option value="">Önce şube seç</option></select></label><label>Rehber öğretmen<input id="plR" value="' + esc(H.ortak.REHBER || '') + '"></label>' : '') +
       '<label>Onay tarihi<input id="plT" type="date"></label></div><div id="plOD" class="mut" style="font-size:13px"></div>' +
-      '<div class="btns"><button class="btn o" id="plI">' + '⬇ Word indir' + '</button></div><div id="plD"></div></div>' + belgelerimHtml();
+      '<div class="btns">' + kdDugme('plI') + '</div><div id="plD"></div></div>' + belgelerimHtml();
     belgelerim(aid, { ad: bep ? 'bep planı' : 'dyk yıllık plan' });
     var OL = [];
     async function ogr() {
@@ -1105,7 +1128,7 @@
         } else { bytes = await F.planDocx.dykYillikDocx(bilgi, haftalar, root.JSZip); gor = sv + '. Sınıf ' + dAd + ' DYK Yıllık Planı'; }
         indir(bytes, gor + '.docx');
         var uy = F.belgeler ? await F.belgeler.uretilen({ aile: aid, ad: gor, sablonAd: bep ? 'bep planı' : 'dyk yıllık plan', sinif: bep ? $('plSb').value : sv, ders: dAd, dosyaAdi: F.dosyaAdiUzanti(gor + '.docx') }, bytes) : 'Öğretmen Dosyası açık değil.';
-        d.innerHTML = '<p class="ok">' + esc(gor) + ' indirildi (' + haftalar.filter(function (w) { return !w.tatil; }).length + ' hafta, çerçeve sayfası ' + esc(sa) + ').' + (uy ? '' : ' Öğretmen Dosyası &gt; İdari evrak\'a ve bu kartın listesine kaydedildi.') + '</p>' + (uy ? '<p class="bad">' + F.belgeler.uyariHtml(uy) + '</p>' : '');
+        d.innerHTML = '<p class="ok">' + esc(gor) + ': ' + bitisYazi(uy) + ' (' + haftalar.filter(function (w) { return !w.tatil; }).length + ' hafta, çerçeve sayfası ' + esc(sa) + ').' + '</p>' + (uy ? '<p class="bad">' + F.belgeler.uyariHtml(uy) + '</p>' : '');
         belgelerim(aid, { ad: bep ? 'bep planı' : 'dyk yıllık plan' });
       } catch (e) { d.innerHTML = '<p class="bad">Oluşturulamadı: ' + esc(e.message) + '</p>'; }
       bitti();
@@ -1122,7 +1145,7 @@
       '<label>Ay<select id="nAy">' + ayS.map(function (a) { return '<option' + (a === varsayilanAy ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label></div>' +
       (function () { var t = H.nobetTatil || '29.10 Cumhuriyet Bayramı\n1.1 Yılbaşı\n23.4 Ulusal Egemenlik ve Çocuk Bayramı\n1.5 Emek ve Dayanışma Günü\n19.5 Atatürk\'ü Anma, Gençlik ve Spor Bayramı', n = t.split('\n').filter(function (x) { return x.trim(); }).length;
         return '<details class="sistem-bilgi" style="margin-top:12px"><summary><span>Resmi tatil günleri</span><small>' + n + ' gün · dinî bayramları buraya ekleyin</small><b>Değiştir</b></summary><label>Her satıra bir gün (ör. 29.10 Cumhuriyet Bayramı)<textarea id="nTat" rows="6" style="width:100%">' + esc(t) + '</textarea></label></details>'; })() +
-      '<div class="btns"><button class="btn x" id="nOn">Önizle</button><button class="btn o" id="nIn">⬇ Word indir</button></div><div id="nD"></div></div><div id="nOnz"></div>' + belgelerimHtml();
+      '<div class="btns"><button class="btn x" id="nOn">Önizle</button>' + kdDugme('nIn') + '</div><div id="nD"></div></div><div id="nOnz"></div>' + belgelerimHtml();
     belgelerim('nobet');
     async function hazirla() {
       var sube = $('nSb').value.replace(/\s+/g, ''), ay = $('nAy').value, n = E.ayNo(ay), d = $('nD'); d.className = 'mut'; d.textContent = 'Hazırlanıyor...';
@@ -1157,8 +1180,8 @@
         H.nobet[x.anah] = H.nobet[x.anah] || {}; var sonrakiler = Object.keys(H.nobet[x.anah]).filter(function (a) { return /^\d+$/.test(a) && E.aySira(+a) > E.aySira(x.n); });
         H.nobet[x.anah][x.n] = x.sonraki; hafizaYaz(H);
         indir(bytes, x.sube.replace('/', '-') + ' ' + x.ay + ' Nöbet Listesi.docx');
-        $('nD').className = 'ok'; $('nD').textContent = 'İndirildi.' + (sonrakiler.length ? ' Sonraki aylar daha önce oluşturulmuş: sıra kaymasın diye onları da yeniden oluştur.' : '');
-        if (F.belgeler) { var u = await F.belgeler.uretilen({ aile: 'nobet', sablonAd: x.ay + ' nöbet listesi', ad: x.sube + ' ' + x.ay + ' nöbet listesi', ay: x.ay, sinif: x.sube, dosyaAdi: x.sube.replace('/', '-') + ' ' + x.ay + ' Nöbet Listesi.docx' }, bytes); if (u) $('nD').innerHTML += ' <span class="bad">' + F.belgeler.uyariHtml(u) + '</span>'; else $('nD').textContent += ' Öğretmen Dosyası\'na kaydedildi.'; belgelerim('nobet'); }
+        $('nD').className = 'ok'; $('nD').textContent = bitisYazi('') + (sonrakiler.length ? ' Sonraki aylar daha önce oluşturulmuş: sıra kaymasın diye onları da yeniden oluştur.' : '');
+        if (F.belgeler) { var u = await F.belgeler.uretilen({ aile: 'nobet', sablonAd: x.ay + ' nöbet listesi', ad: x.sube + ' ' + x.ay + ' nöbet listesi', ay: x.ay, sinif: x.sube, dosyaAdi: x.sube.replace('/', '-') + ' ' + x.ay + ' Nöbet Listesi.docx' }, bytes); if (u) $('nD').innerHTML += ' <span class="bad">' + F.belgeler.uyariHtml(u) + '</span>';  belgelerim('nobet'); }
       } catch (e) { $('nD').className = 'bad'; $('nD').textContent = e.message; }
     };
   }
@@ -1179,7 +1202,7 @@
     app.innerHTML = rehberUst('Oturma Planı') + '<div class="panel">' +
       '<div class="grid2"><label>Sınıf / şube' + sbSecim('oSb') + '</label></div>' +
       '<div class="btns"><button class="btn x" id="oNo">Numara sırasıyla yerleştir</button><button class="btn x" id="oKar">Karışık yerleştir</button><button class="btn x" id="oTem">Temizle</button></div>' +
-      '<div id="oPano" class="mut">Öğrenciler okunuyor...</div><div class="btns"><button class="btn o" id="oIn">⬇ Word indir</button></div><div id="oD"></div></div>' + belgelerimHtml();
+      '<div id="oPano" class="mut">Öğrenciler okunuyor...</div><div class="btns">' + kdDugme('oIn') + '</div><div id="oD"></div></div>' + belgelerimHtml();
     belgelerim('oturma');
     var og = [], satir = 4, yer = [], sube = '';
     function kaydet() { H.oturma[sube] = { satir: satir, yer: yer.map(function (o) { return o ? String(o.no) : ''; }) }; hafizaYaz(H); }
@@ -1214,7 +1237,7 @@
       try {
         var bytes = await RB.oturmaDocx({ yil: S.bilgi.yil, okul: S.bilgi.okul, ogretmen: S.bilgi.ogretmen, sinif: sube }, yer, satir), ad = sube + ' Oturma Planı', dosya = F.dosyaAdiUzanti(sube + ' Oturma Planı.docx');
         indir(bytes, dosya); var u = await belgeKaydet('oturma', ad, sube, dosya, bytes);
-        d.className = u ? 'bad' : 'ok'; d.textContent = u ? 'İndirildi. ' + u : 'İndirildi ve kaydedildi.';
+        d.className = u ? 'bad' : 'ok'; d.textContent = bitisYazi(u) + (u ? ' ' + u : '');
       } catch (e) { d.className = 'bad'; d.textContent = e.message; } finally { b.disabled = false; }
     };
     yukle();
@@ -1226,7 +1249,7 @@
     var RB = F.rehberBelge, bugun = new Date(), iso = bugun.getFullYear() + '-' + String(bugun.getMonth() + 1).padStart(2, '0') + '-' + String(bugun.getDate()).padStart(2, '0');
     app.innerHTML = rehberUst('Seçim / Tutanak İşlemleri') + '<div class="panel">' +
       '<div class="grid2"><label>Sınıf / şube' + sbSecim('sSb') + '</label><label>Seçim tarihi<input type="date" id="sTar" value="' + iso + '"></label></div>' +
-      '<div id="sBlok" class="mut" style="margin-top:10px">Öğrenciler okunuyor...</div><div class="btns"><button class="btn o" id="sIn">⬇ Tutanağı Word indir</button></div><div id="sD"></div></div>' + belgelerimHtml();
+      '<div id="sBlok" class="mut" style="margin-top:10px">Öğrenciler okunuyor...</div><div class="btns">' + kdDugme('sIn', '⬇ Tutanağı Word indir') + '</div><div id="sD"></div></div>' + belgelerimHtml();
     belgelerim('secim');
     var og = [], sube = '', D = { baskan: [{}], yardimci: [{}], temsilci: [{}] };
     function ciz() {
@@ -1260,7 +1283,7 @@
         var r = await RB.secimDocx({ yil: S.bilgi.yil, okul: S.bilgi.okul, ogretmen: S.bilgi.ogretmen, sinif: sube, tarih: $('sTar').value }, D);
         var ad = sube + ' Seçim Tutanağı', dosya = F.dosyaAdiUzanti(sube + ' Seçim Tutanağı.docx');
         indir(r.bytes, dosya); var u = await belgeKaydet('secim', ad, sube, dosya, r.bytes);
-        d.className = r.uyari.length || u ? 'bad' : 'ok'; d.innerHTML = 'İndirildi.' + (r.uyari.length ? '<br>' + r.uyari.map(esc).join('<br>') : '') + (u ? '<br>' + F.belgeler.uyariHtml(u) : '');
+        d.className = r.uyari.length || u ? 'bad' : 'ok'; d.innerHTML = bitisYazi(u) + (r.uyari.length ? '<br>' + r.uyari.map(esc).join('<br>') : '') + (u ? '<br>' + F.belgeler.uyariHtml(u) : '');
       } catch (e) { d.className = 'bad'; d.textContent = e.message; } finally { b.disabled = false; }
     };
     yukle();

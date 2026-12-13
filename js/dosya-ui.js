@@ -118,7 +118,22 @@
       var t = e.target.closest('[data-ac],[data-sil]'); if (!t) return; // FAZ 19: Taşı yok
       var id = t.getAttribute('data-ac') || t.getAttribute('data-sil'), k = L.filter(function (x) { return x.id === id; })[0]; if (!k) return;
       if (t.hasAttribute('data-ac')) return ac(k, t, t.getAttribute('data-mod'));
-      if (t.hasAttribute('data-sil')) { if (!confirm('"' + k.ad + '" silinsin mi? Öğretmen Dosyası ve İdari İşlemler\'den de kalkar. Geri alınamaz.')) return; t.disabled = true; var u = await belgeler.sil(id); if (u) alert(u); return yenile(); }
+      /* Sil: telefonda confirm() penceresi bazı tarayıcı/uygulama görünümlerinde açılmıyor ya da geç açılıyordu.
+         Artık iki dokunuş: ilki düğmeyi "Emin misin?" yapar (4 sn), ikincisi siler. Satır hemen listeden kalkar,
+         bulut işlemi arkada sürer; hata olursa uyarı verilir ve liste yeniden çizilir. */
+      if (t.hasAttribute('data-sil')) {
+        if (!t.classList.contains('sil-onay')) {
+          kutu.querySelectorAll('.sil-onay').forEach(function (b) { b.classList.remove('sil-onay'); var s = b.querySelector('span'); if (s) s.textContent = 'Sil'; });
+          t.classList.add('sil-onay'); var sp = t.querySelector('span'); if (sp) sp.textContent = 'Emin misin?'; t.setAttribute('aria-label', '"' + k.ad + '" silinsin mi? Onaylamak için yeniden dokun');
+          clearTimeout(t._z); t._z = setTimeout(function () { t.classList.remove('sil-onay'); if (sp) sp.textContent = 'Sil'; }, 4000);
+          return;
+        }
+        clearTimeout(t._z); t.disabled = true;
+        var satir = t.closest('li, tr'); if (satir) { satir.style.transition = 'opacity .15s'; satir.style.opacity = '0'; setTimeout(function () { satir.remove(); }, 160); }
+        L = L.filter(function (x) { return x.id !== id; });
+        var u = await belgeler.sil(id); if (u) { alert(u); return yenile(); }
+        return;
+      }
     };
   }
   // "Tekrar dene": buluta yazılamayan kayıtları yeniden yükler, sonra sayfayı yeniden çizer

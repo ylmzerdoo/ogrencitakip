@@ -65,6 +65,13 @@
     if (opt.aile === 'zumre' && ZU && !konusmaVar) {
       var zk = [], gor = {}; ['ZUMRE_BASKANI'].concat(Object.keys(form).filter(function (k) { return /^ZUMRE_UYE_\d+$/.test(k); }).sort(function (a, b) { return +a.split('_').pop() - +b.split('_').pop(); }))
         .forEach(function (k) { var ad = String(form[k] || '').trim(); if (ad && !gor[ad.toLocaleLowerCase('tr')]) { gor[ad.toLocaleLowerCase('tr')] = 1; zk.push({ ad: ad, rol: k }); } });
+      /* toplu üye kutusu: şablonda yeri olmayan fazla üyeler için son üye satırı çoğaltılır */
+      if (ZU.uyeCogalt) {
+        var tumT = D.paragraflar(d.xml['word/document.xml']).map(function (p) { return D.metin(p.xml); }).join('\n'), varmi = function (k) { return new RegExp('\\{\\{' + k + '(_KARMA|_BUYUK)?\\}\\}').test(tumT); };
+        var uyK = Object.keys(form).filter(function (k) { return /^ZUMRE_UYE_\d+$/.test(k); }).sort(function (a, b) { return +a.split('_').pop() - +b.split('_').pop(); });
+        var vr = uyK.filter(varmi), ekK = uyK.filter(function (k) { return !varmi(k) && String(form[k] || '').trim(); });
+        if (vr.length && ekK.length) d.xml['word/document.xml'] = ZU.uyeCogalt(d.xml['word/document.xml'], vr[vr.length - 1], ekK);
+      }
       var bosUye = Object.keys(form).filter(function (k) { return /^ZUMRE_UYE_\d+$/.test(k) && +k.split('_').pop() > 1 && !String(form[k] || '').trim(); });
       if (bosUye.length && ZU.uyeSil) d.xml['word/document.xml'] = ZU.uyeSil(d.xml['word/document.xml'], bosUye); /* boş bırakılan üye satırları */
       if (zk.length > 1 || (zk.length && /\{\{KONUSMACI_ZUMRE\}\}/.test(d.xml['word/document.xml']))) { var zr = ZU.dagit(d.xml['word/document.xml'], zk); d.xml['word/document.xml'] = zr.xml; atama = zr.atama; sayilar = zr.sayilar; }
@@ -80,7 +87,8 @@
     var adSon = {}; /* doldurulan kişi adlarının son kelimesi: "Ayşe Kaya’ın" → "Kaya’nın" */
     Object.keys(form).filter(function (k) { return /^(OGRETMEN|MUDUR|MUDUR_YRD|REHBER|YAZMAN|ZUMRE_BASKANI|ZUMRE_UYE_\d+|DANISMAN)$/.test(k); }).map(function (k) { return form[k]; })
       .concat((opt.katilimcilar || []).map(function (k) { return k && k.ad; })).forEach(function (v) { var w = String(v || '').trim().split(/\s+/).pop(); if (w && w.length > 1) adSon[w.toLocaleLowerCase('tr')] = 1; });
-    d.xml['word/document.xml'] = dizgi(imzaBirlikte(imzaSekme(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml']), adSon)))); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
+    d.xml['word/document.xml'] = dizgi(imzaBirlikte(imzaSekme(imzaDuzen(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml']), adSon))))); /* imzaDuzen: imza bölgesi kenarlıksız tablo */
+    if (opt.tekSayfa && d.zip.file('word/styles.xml')) d.xml['word/document.xml'] = sikilastir(d.xml['word/document.xml'], await d.zip.file('word/styles.xml').async('string')); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
   }
   /* FAZ 19: gövdenin üst düzey öğelerinde art arda zorunlu sayfa sonu ve aralarındaki boş paragraf yığınları boş sayfa bırakır.
@@ -184,17 +192,18 @@
   function imzaSekme(xml) {
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
     var sec = xml.slice(xml.lastIndexOf('<w:sectPr', b1)), num = function (re, v) { var m = re.exec(sec); return m ? +m[1] : v; };
-    var pos = Math.round((num(/<w:pgSz\b[^>]*\bw:w="(\d+)"/, 11906) - num(/<w:pgMar\b[^>]*\bw:left="(\d+)"/, 1417) - num(/<w:pgMar\b[^>]*\bw:right="(\d+)"/, 1417)) * 0.55);
+    var pos = Math.round((num(/<w:pgSz\b[^>]*\bw:w="(\d+)"/, 11906) - num(/<w:pgMar\b[^>]*\bw:left="(\d+)"/, 1417) - num(/<w:pgMar\b[^>]*\bw:right="(\d+)"/, 1417)) * 0.6);
     if (!(pos > 1500)) return xml;
-    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false;
-    var TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g, AC = '<w:t xml:space="preserve">';
+    // taslakta aradaki boşluk sekmelerle karışık olabilir ("Danışman Öğretmen⇥⇥⇥⇥   Deneme MÜDÜR"): sekme tek karakter sayılır
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false, TRE = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g, AC = '<w:t xml:space="preserve">';
     L.forEach(function (s, i) {
       if (!/^<w:p\b/.test(s) || /<w:tabs>|<w:sectPr\b|<w:numPr>|<w:txbx|<w:drawing|<w:pict/.test(s) || /<w:jc w:val="(center|right|end|both|distribute)"/.test(s)) return;
       var T = '', mm; TRE.lastIndex = 0; while ((mm = TRE.exec(s))) T += mm[1] == null ? '\t' : mm[1];
       var m = /^( *)([^\s].*?[^\s]|[^\s])([ \t]{2,})([^\s].*?)\s*$/.exec(T);
-      if (!m || m[2].length > 40 || m[4].length > 40 || /:$/.test(m[2]) || /^[:;.,]/.test(m[4])) return;
-      if ((m[3].match(/\t/g) || []).length * 4 + (m[3].match(/ /g) || []).length < 5) return;
+      if (!m || /\t| {4,}/.test(m[2]) || /\t| {4,}/.test(m[4]) || m[2].length > 50 || m[4].length > 50 || /:$/.test(m[2]) || /^[:;.,]/.test(m[4])) return;
+      if ((m[3].match(/\t/g) || []).length * 4 + (m[3].match(/ /g) || []).length < 8) return;
       var g0 = m[1].length + m[2].length, g1 = g0 + m[3].length, o = 0, kondu = false;
+      // boşluk dizisi birden çok yazı parçasına bölünmüş olabilir: hepsinden silinir, sekme dizinin başladığı parçaya konur
       var y = s.replace(TRE, function (all, ic) {
         if (ic == null) { var t0 = o; o++; if (t0 < g0 || t0 >= g1) return all; if (!kondu && t0 === g0) { kondu = true; return all; } return ''; }
         var a = o, b = o + ic.length; o = b;
@@ -206,15 +215,174 @@
       if (!kondu) return;
       var tab = '<w:tabs><w:tab w:val="left" w:pos="' + pos + '"/></w:tabs>';
       if (/<w:pPr\/>/.test(y)) y = y.replace('<w:pPr/>', '<w:pPr>' + tab + '</w:pPr>');
-      else if (/<w:pPr(?:\s[^>]*)?>/.test(y)) y = y.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1' + tab);
-      else y = y.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr>' + tab + '</w:pPr>');
-      // İmza isimlerinin üstüne boşluk + satır kırılmasını engelle
-      if (!/<w:spacing\b[^>]*w:before=/.test(y)) {
-        y = y.replace(/<w:pPr(?:\s[^>]*)?>/, '$&<w:spacing w:before="160" w:after="0"/><w:keepLines/>');
-      }
+      else if (/<w:pPr(?:\s[^>]*)?>/.test(y)) {
+        var p0 = y.search(/<w:pPr(?:\s[^>]*)?>/), p1 = y.indexOf('</w:pPr>', p0), ic = y.slice(p0, p1), en = -1;
+        PPR_SONRA.forEach(function (n) { var k = ic.search(new RegExp('<w:' + n + '\\b')); if (k > 0 && (en < 0 || k < en)) en = k; });
+        y = en > 0 ? y.slice(0, p0 + en) + tab + y.slice(p0 + en) : y.slice(0, p1) + tab + y.slice(p1);
+      } else y = y.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr>' + tab + '</w:pPr>');
       L[i] = y; degisti = true;
     });
     return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
+  }
+  /* İMZA DÜZENİ (Evrak düzeltme turu): taslaklarda imzalar boşluk/sekme dizileriyle hizalı; ad uzayınca, yazı tipi değişince ya da
+     PDF'te kayıyor, adın üstünde imza yeri kalmıyor, tarih ortadan sağa kayıyordu. İmza bölgesi (iki ya da üç sütunlu ad/unvan
+     satırları + üstlerindeki tarih + alttaki müdür onayı) kenarlıksız bir tabloya çevrilir: her imzacı kendi sütununda ortalı,
+     adın üstünde imza boşluğu, tarih ve UYGUNDUR kendi sütununda. Sütun: satırdaki sıraya ve baştaki boşluğa göre (sol/orta/sağ).
+     Tek sütunlu ortalı onay bloklarında (UYGUNDUR / tarih / ad / unvan) yalnız adın üstüne imza boşluğu konur. */
+  var IMZA_UNV = /(müdürü|müdür\s*yrd\.?|müdür\s*yardımcısı|öğretmeni|öğretmen|başkanı|başkan\s*yrd\.?|üyesi|sekreteri?|saymanı?|velisi|veli|danışmanı?)\s*$/;
+  function imzaTur(t) {
+    var k = t.toLocaleLowerCase('tr').trim();
+    if (/^(uygundur|olur|onaylanmıştır)\.?$/.test(k)) return 'onay';
+    if (k.length <= 22 && /^[\d.…\s\/-]+$/.test(k) && /[\/.…]/.test(k) && /\d|…|\.\./.test(k)) return 'tarih';
+    if (IMZA_UNV.test(k)) return 'unvan';
+    return 'ad';
+  }
+  function imzaSatir(s) {
+    /* bölüm sonu paragrafı (sectPr): yazısı okunur, bölüm bilgisi r.bolum'da taşınır (bölge burada biter, tabloya çevrilirse boş paragrafta korunur) */
+    var bm = typeof s === 'string' && /<w:sectPr\b[\s\S]*?<\/w:sectPr>/.exec(s);
+    if (bm) { var r0 = imzaSatir(s.replace(bm[0], '')); if (r0) r0.bolum = bm[0]; return r0; }
+    if (!/^<w:p\b/.test(s) || /<w:numPr>|<w:txbx|<w:drawing|<w:pict|<w:fldChar|<w:instrText|<w:object/.test(s)) return null;
+    var T = '', R = [], rx = /<w:r\b[^>]*>([\s\S]*?)<\/w:r>/g, m;
+    while ((m = rx.exec(s))) {
+      var body = m[1], rp = (/<w:rPr>[\s\S]*?<\/w:rPr>/.exec(body) || [''])[0], tx = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:br\/>/g, k;
+      while ((k = tx.exec(body))) { var c = k[1] != null ? k[1] : '\t'; for (var i = 0; i < c.length; i++) R.push(rp); T += c; }
+    }
+    var jc = (/<w:jc w:val="(\w+)"/.exec(s) || [])[1] || '', bos = !T.replace(/[\s ]/g, '');
+    if (bos) return { bos: true };
+    var lead = /^[ \t ]*/.exec(T)[0], ld = lead.replace(/\t/g, '').length + (lead.match(/\t/g) || []).length * 8;
+    var P = [], pr = /[^\t ]+(?: {1,2}[^\t ]+)*/g, x;
+    while ((x = pr.exec(T))) P.push({ t: x[0], rp: R[x.index] || '', tur: imzaTur(x[0]) });
+    var top = T.trim().length;
+    var uygun = P.length >= 1 && P.length <= 4 && top <= 140 && P.every(function (p) { return p.t.length <= 50 && p.t.indexOf(':') < 0 && !(p.t.length > 15 && /[.;,]$/.test(p.t)); });
+    return { P: P, jc: jc, ld: ld, uygun: uygun };
+  }
+  function imzaPara(it, son) {
+    var rp = it.rp || '', prp = rp ? rp.replace(/^<w:rPr>/, '<w:rPr>').replace(/<w:rStyle\b[^>]*\/>/, '') : '';
+    return '<w:p><w:pPr>' + (son ? '' : '<w:keepNext/>') + '<w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/>' + prp + '</w:pPr><w:r>' + rp + '<w:t xml:space="preserve">' + it.t + '</w:t></w:r></w:p>';
+  }
+  var IMZA_YER = '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0" w:line="480" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr></w:p>';
+  function sutunPara(items) {
+    var o = '';
+    items.forEach(function (it) { if (it.tur === 'bosluk') o += '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>'; else { if (it.tur === 'ad') o += IMZA_YER; o += imzaPara(it); } });
+    return o || '<w:p><w:pPr><w:keepNext/></w:pPr></w:p>';
+  }
+  function genislik(L, j, xml) {
+    var s = null; for (var k = j; k < L.length && !s; k++) { var m = /<w:sectPr\b[\s\S]*?<\/w:sectPr>/.exec(L[k]); if (m) s = m[0]; }
+    if (!s) s = (/<w:sectPr\b[\s\S]*?<\/w:sectPr>(?![\s\S]*<w:sectPr\b)/.exec(xml) || [''])[0];
+    var n = function (re, v) { var m = re.exec(s); return m ? +m[1] : v; };
+    var w = n(/<w:pgSz\b[^>]*\bw:w="(\d+)"/, 11906) - n(/<w:pgMar\b[^>]*\bw:left="(\d+)"/, 1417) - n(/<w:pgMar\b[^>]*\bw:right="(\d+)"/, 1417);
+    return w > 2000 ? w : 9000;
+  }
+  function imzaDuzen(xml) {
+    var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), S = L.map(function (s) { return /^<w:p\b/.test(s) ? imzaSatir(s) : null; }), degisti = false;
+    var bolgeler = [], i = 0;
+    while (i < L.length) {
+      if (!S[i] || S[i].bos || !S[i].uygun || S[i].bolum) { i++; continue; }
+      var sat = [], j = i, bos = 0;
+      while (j < L.length && S[j] && (S[j].bos ? bos < 2 && !S[j].bolum : S[j].uygun)) { if (S[j].bos) bos++; else { bos = 0; sat.push(j); } j++; if (S[j - 1].bolum) break; }
+      bolgeler.push(sat); i = j;
+    }
+    var yeni = {}; // başlangıç indeksi → { son, xml }
+    bolgeler.forEach(function (sat) {
+      if (!sat.some(function (k) { return S[k].P.some(function (p) { return p.tur === 'unvan'; }); })) return;
+      // yuva: L / C / R ; O = ortalı tek satır (müdür onay bloğu)
+      var yuva = function (k) { var s = S[k], n = s.P.length;
+        if (n >= 3) return s.P.map(function (p, x) { return x === 0 ? 'L' : x === n - 1 ? 'R' : 'C'; });
+        if (n === 2) return s.ld >= 15 && s.P[0].tur === 'ad' && s.P[1].tur === 'unvan' ? ['R', 'R'] : ['L', 'R']; /* DYK: "      Müdür BEY ⇥⇥ Okul Müdürü" sağ sütunda alt alta */
+        return [(s.jc === 'right' || s.jc === 'end' || s.ld >= 15) ? 'R' : s.jc === 'center' ? 'O' : 'L']; };
+      var cok = sat.filter(function (k) { var y = yuva(k); return y.length >= 2 && y[0] !== y[y.length - 1]; });
+      if (!cok.length) { /* tek sağ imza (DYK aylık, 8. sınıf rehberlik planı): ad + unvan sağda */
+        var sag = sat.filter(function (k) { return yuva(k).every(function (y) { return y === 'R'; }); });
+        if (!sag.some(function (k) { return S[k].P.some(function (p) { return p.tur === 'ad'; }); }) || !sag.some(function (k) { return S[k].P.some(function (p) { return p.tur === 'unvan'; }); })) return;
+        cok = [sag[0]];
+      }
+      // sütunlu bant: ilk çok parçalı satırdan önceki sağ/sol tek parçalar (tarih) dahil; ortalı tek satırlar (O) bandı bitirir
+      var ilk = sat.indexOf(cok[0]), bas = ilk;
+      while (bas > 0) { var kk = sat[bas - 1]; if (yuva(kk)[0] === 'O' || !S[kk].P.every(function (p) { return /tarih|onay/.test(p.tur); })) break; bas--; }
+      var bit = ilk; while (bit + 1 < sat.length && yuva(sat[bit + 1])[0] !== 'O') bit++;
+      var altSon = bit; while (altSon + 1 < sat.length && yuva(sat[altSon + 1])[0] === 'O') altSon++;
+      sat = sat.slice(0, altSon + 1);
+      var uc = sat.slice(bas, bit + 1).some(function (k) { return S[k].P.length >= 3; });
+      var K = uc ? { L: [], C: [], R: [] } : { L: [], R: [] };
+      sat.slice(bas, bit + 1).forEach(function (k) { yuva(k).forEach(function (y, x) { (K[y] || K.R).push(S[k].P[x]); }); });
+      var alt = sat.slice(bit + 1).map(function (k) { return S[k].P[0]; }).concat(), cols = Object.keys(K).filter(function (c) { return K[c].length; });
+      if (cols.length === 1 && cols[0] === 'R') cols = ['L', 'R'];
+      if (cols.length < 2) return;
+      // alttaki ortalı bloğun ilk öğesi unvansa ve tek bir sütun adla bitiyorsa o sütuna (8. sınıf rehberlik: "Okul Müdürü")
+      if (alt.length && alt[0].tur === 'unvan') { var ab = cols.filter(function (c) { return K[c][K[c].length - 1].tur === 'ad'; }); if (ab.length === 1) K[ab[0]].push(alt.shift()); }
+      // sütun sonundaki UYGUNDUR/tarih altta müdür bloğu varsa ona geçer
+      if (alt.length) cols.forEach(function (c) { var t = []; while (K[c].length > 1 && /onay|tarih/.test(K[c][K[c].length - 1].tur)) t.unshift(K[c].pop()); alt = t.concat(alt); });
+      // adlar aynı hizada: ilk addan önceki öğe sayısı eşitlenir
+      var once = function (c) { var x = K[c].map(function (p) { return p.tur; }).indexOf('ad'); return x < 0 ? K[c].length : x; }, mx = Math.max.apply(null, cols.map(once));
+      cols.forEach(function (c) { if (K[c].some(function (p) { return p.tur === 'ad'; })) for (var z = once(c); z < mx; z++) K[c].unshift({ tur: 'bosluk' }); });
+      var W = genislik(L, sat[sat.length - 1], xml), w = Math.floor(W / cols.length);
+      var tbl = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>'
+        + cols.map(function () { return '<w:gridCol w:w="' + w + '"/>'; }).join('') + '</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'
+        + cols.map(function (c) { return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/></w:tcPr>' + sutunPara(K[c]) + '</w:tc>'; }).join('') + '</w:tr></w:tbl>';
+      var altXml = '';
+      alt.forEach(function (it, x) { if (it.tur === 'ad') altXml += IMZA_YER; altXml += imzaPara(it, x === alt.length - 1); });
+      var son = sat[sat.length - 1], sonra = L[son + 1] || '';
+      /* bölgenin son satırı bölüm sonuysa bölüm bilgisi tablonun altındaki küçük boş paragrafta kalır */
+      var bolumP = S[son].bolum;
+      if (bolumP) altXml += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>' + bolumP + '</w:pPr></w:p>';
+      else if (!altXml && !/^<w:p\b/.test(sonra)) altXml = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
+      yeni[sat[bas]] = { son: son, xml: tbl + altXml };
+    });
+    var out = [], k = 0;
+    while (k < L.length) {
+      if (yeni[k]) {
+        // imzadan hemen önceki tablo: son satırı ve aradaki boşlar imzayla birlikte (tablo sayfayı doldurunca imza tek başına düşmesin)
+        /* imza boşluğu artık tabloda: taslağın imza üstündeki boş satırlarından yalnız biri kalır (yer açılır, tek sayfalık rapor taşmaz) */
+        var bosS = function (s) { return /^<w:p\b/.test(s) && !D.metin(s).replace(/[\s ]/g, '') && !/<w:sectPr\b|<w:br w:type="page"|<w:drawing|<w:pict|w:pageBreakBefore/.test(s); };
+        while (out.length > 1 && bosS(out[out.length - 1]) && bosS(out[out.length - 2])) out.splice(out.length - 2, 1);
+        if (out.length > 1 && bosS(out[out.length - 1]) && /^<w:tbl\b/.test(out[out.length - 2])) out.pop(); /* tablonun altında: boşluk imza tablosunun içinde */
+        var o = out.length - 1; while (o >= 0 && bosS(out[o])) { out[o] = pprEkle(out[o], 'keepNext'); o--; }
+        if (o >= 0 && /^<w:tbl\b/.test(out[o])) out[o] = sonSatirTut(out[o]);
+        out.push(yeni[k].xml); k = yeni[k].son + 1; degisti = true; continue;
+      }
+      out.push(L[k]); k++;
+    }
+    // tek sütunlu onay blokları: tarih/UYGUNDUR'un hemen altındaki ad (altında unvan) → adın üstüne imza boşluğu
+    for (var q = 1; q < out.length - 1; q++) {
+      if (!/^<w:p\b/.test(out[q])) continue;
+      /* unvan satırı bölüm sonu paragrafı olabilir (ŞÖK dilekçesi: "Okul Müdürü" + sectPr): yalnız okumak için sectPr atılır, paragrafa dokunulmaz */
+      var a = imzaSatir(out[q]), u = /^<w:p\b/.test(out[q + 1]) ? imzaSatir(out[q + 1].replace(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/, '')) : null, o2 = /^<w:p\b/.test(out[q - 1]) ? imzaSatir(out[q - 1]) : null;
+      if (!a || a.bos || !a.uygun || a.P.length !== 1 || a.P[0].tur !== 'ad' || !u || u.bos || !u.uygun || u.P.length !== 1 || u.P[0].tur !== 'unvan') continue;
+      if (!o2 || o2.bos || o2.P.length !== 1 || !/tarih|onay/.test(o2.P[0].tur)) continue;
+      out.splice(q, 0, IMZA_YER); q++; degisti = true;
+    }
+    return degisti ? xml.slice(0, b0 + 8) + out.join('') + xml.slice(b1) : xml;
+  }
+  /* Tek sayfalık raporlar (rehberlik dönem/yıl sonu/aylık): imza bloğuna yer açılsın diye tablo hücrelerindeki paragraflar
+     Normal stilin geniş "sonra" aralığını (10 nk) değil 3 nk aralığı alır. Kendi aralığı yazılı paragraflara dokunulmaz. */
+  function spacingEkle(p, at) {
+    var m = /^<w:p\b[^>]*>/.exec(p); if (!m || /\/>$/.test(m[0]) || /<w:spacing\b/.test(p.slice(0, (p.indexOf('</w:pPr>') + 1) || 0))) return p;
+    var bas = m[0], geri = p.slice(bas.length), el = '<w:spacing ' + at + '/>';
+    if (/^<w:pPr\/>/.test(geri)) return bas + '<w:pPr>' + el + '</w:pPr>' + geri.slice(8);
+    var o = /^<w:pPr(?:\s[^>]*)?>/.exec(geri); if (!o) return bas + '<w:pPr>' + el + '</w:pPr>' + geri;
+    var ic = geri.slice(o[0].length), kapa = ic.indexOf('</w:pPr>'); if (kapa < 0) return p;
+    var pp = ic.slice(0, kapa), en = -1;
+    ['ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection', 'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange'].forEach(function (n) { var k = pp.search(new RegExp('<w:' + n + '\\b')); if (k >= 0 && (en < 0 || k < en)) en = k; });
+    if (en < 0) en = pp.length;
+    return bas + o[0] + pp.slice(0, en) + el + pp.slice(en) + ic.slice(kapa);
+  }
+  function sikilastir(xml, stil) {
+    var nm = /<w:style\b(?=[^>]*w:type="paragraph")(?=[^>]*w:default="1")[^>]*>[\s\S]*?<\/w:style>/.exec(stil || '') || [''], sp = /<w:spacing\b[^>]*w:after="(\d+)"/.exec(nm[0]);
+    if (!sp || +sp[1] < 120) return xml;
+    var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), deg = false;
+    L.forEach(function (s, i) {
+      if (!/^<w:tbl\b/.test(s) || /w:line="480" w:lineRule="exact"/.test(s)) return; /* imza tablosu hariç */
+      var y = s.replace(/<w:p\b(?:[^>]*[^\/])?>(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, function (p) { return /<w:pStyle\b/.test(p) ? p : spacingEkle(p, 'w:after="60"'); });
+      if (y !== s) { L[i] = y; deg = true; }
+    });
+    return deg ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
+  }
+  function sonSatirTut(tb) {
+    var r0 = Math.max(tb.lastIndexOf('<w:tr '), tb.lastIndexOf('<w:tr>')); if (r0 < 0) return tb;
+    var son = tb.slice(r0); if (/<w:tbl\b/.test(son)) return tb;
+    return tb.slice(0, r0) + son.replace(/<w:p\b(?:[^>]*[^\/])?>(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, function (p) { return pprEkle(p, 'keepNext'); });
   }
   /* Kesme işaretinden sonraki ek doldurulan ada uymaz: taslakta "{{OGRETMEN_KARMA}}’ dır" → "Deneme FEN’ dır". Ek ünlü ve ünsüz
      uyumuyla yeniden yazılır, araya giren boşluk atılır ("Deneme FEN’dir", "Ayşe KAYA’dır", "Ahmet ÖZTÜRK’tür"). Yazı birden çok
@@ -274,26 +442,47 @@
   }
   function imzaBirlikte(xml) {
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
-    var L = ustOgeler(xml.slice(b0 + 8, b1)), degisti = false;
-    function keep(p) {
-      if (/<w:keepNext\b/.test(p)) return p;
-      if (/<w:pPr\/>/.test(p)) return p.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>');
-      if (/<w:pPr(?:\s[^>]*)?>/.test(p)) return p.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
-      return p.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>');
-    }
-    for (var i = 0; i < L.length; i++) {
-      var s = L[i];
-      if (!/^<w:p\b/.test(s)) continue;
-      var T = (s.match(/<w:t[^>]*>([^<]*)<\/w:t>/g) || []).map(function (t) { return t.replace(/<[^>]+>/g, ''); }).join('').trim();
-      if (/UYGUNDUR|ONAYLANMIŞTIR|Uygundur/i.test(T) || (/Müdür|Öğretmeni|Danışman|Başkan|Yrd/.test(T) && T.length < 50)) {
-        for (var k = 0; k < 5 && i + k < L.length; k++) {
-          if (/^<w:p\b/.test(L[i + k])) {
-            var y = keep(L[i + k]);
-            if (y !== L[i + k]) { L[i + k] = y; degisti = true; }
-          }
+    var L = ustOgeler(xml.slice(b0 + 8, b1)), P = [], degisti = false;
+    L.forEach(function (s, i) { if (/^<w:p\b/.test(s) && !/<w:sectPr\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:tbl\b/.test(s)) P.push({ i: i, tablo: true }); });
+    var UNVAN = /(müdürü|müdür\s*yardımcısı|müdür\s*yrd\.?|danışman\s+öğretmen|rehber\s+öğretmen|zümre\s+başkanı|sınıf\s+öğretmeni|öğretmeni|başkanı)\s*$/i;
+    function tut(k) { var s = L[k]; if (/<w:keepNext\b/.test(s)) return; degisti = true;
+      if (/^<w:p\b[^>]*>\s*<w:pPr\/>/.test(s)) { L[k] = s.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>'); return; }
+      if (/<w:pPr>/.test(s) || /<w:pPr\s/.test(s)) L[k] = /<w:pStyle\b[^>]*\/>/.test(s) ? s.replace(/(<w:pStyle\b[^>]*\/>)/, '$1<w:keepNext/>') : s.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
+      else L[k] = s.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>'); }
+    P.forEach(function (x, j) {
+      if (x.tablo || !x.t || x.t.length > 90) return;
+      if (/UYGUNDUR|ONAYLANMIŞTIR/i.test(x.t)) {
+        var u = j - 1; while (u >= 0 && !P[u].tablo && !P[u].t) u--;
+        if (u >= 0 && !P[u].tablo && P[u].t.length < 40 && /\/\s*20\d\d|\.{2,}\s*\/|\b\d{1,2}[.\/]\d{1,2}[.\/]20\d\d\b/.test(P[u].t)) {
+          /* İnceleme turu (Gezi yönetmelik): tarihin üstündeki imza (Danışman Öğretmen) da onay bloğuyla birlikte: sayfaya sığmazsa
+             "Uygundur / Müdür" yeni sayfaya tek başına düşmesin, imzalar birlikte geçsin. */
+          var w = u - 1; while (w >= 0 && w > u - 4 && !P[w].tablo && !P[w].t) w--;
+          if (w >= 0 && !P[w].tablo && w > u - 4 && UNVAN.test(P[w].t)) u = w;
+          for (var a = u; a < j; a++) tut(P[a].i);
         }
+        for (var k = j, n = 0; k < P.length - 1 && n < 6; k++) { if (P[k].tablo) break; if (P[k].t) n++; if (k > j && /müdür/i.test(P[k].t)) break; if (P[k + 1].tablo || (P[k + 1].t || '').length > 90) break; tut(P[k].i); }
+      } else if (UNVAN.test(x.t)) {
+        // nokta ile biten cümle ("olmasına karar verilmiştir.") imzanın parçası değil: zincire girerse tablonun son satırını da çekiyordu
+        for (var v = j - 1, m = 0; v >= 0 && m < 2; v--) { if (P[v].tablo || P[v].t.length > 60 || (P[v].t.length > 15 && /[.:;]$/.test(P[v].t))) break; tut(P[v].i); if (P[v].t) m++; }
       }
-    }
+    });
+    /* Tablonun hemen altındaki imza: tablo sayfayı doldurunca imza sonraki sayfaya tek başına düşüyordu (kulüp yıl sonu).
+       Tablonun son satırı ve aradaki boş satırlar da "sonrakiyle birlikte" olur: son satır imzayla birlikte geçer. */
+    P.forEach(function (x, j) {
+      if (!x.tablo) return;
+      var k = j + 1; while (k < P.length && !P[k].tablo && !P[k].t) k++;
+      if (k >= P.length || P[k].tablo || P[k].t.length > 60 || !/<w:keepNext\b/.test(L[P[k].i])) return;
+      for (var b = j + 1; b < k; b++) tut(P[b].i);
+      var tb = L[x.i], r0 = tb.lastIndexOf('<w:tr '), r1 = tb.lastIndexOf('<w:tr>'); r0 = Math.max(r0, r1); if (r0 < 0) return;
+      var son = tb.slice(r0); if (/<w:tbl\b/.test(son)) return; // iç içe tablo: dokunma
+      var y = son.replace(/<w:p\b(?:[^>]*[^\/])?>(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, function (p) {
+        if (/<w:keepNext\b/.test(p)) return p;
+        if (/<w:pPr\/>/.test(p)) return p.replace('<w:pPr/>', '<w:pPr><w:keepNext/></w:pPr>');
+        if (/<w:pPr>|<w:pPr\s/.test(p)) return /<w:pStyle\b[^>]*\/>/.test(p) ? p.replace(/(<w:pStyle\b[^>]*\/>)/, '$1<w:keepNext/>') : p.replace(/(<w:pPr(?:\s[^>]*)?>)/, '$1<w:keepNext/>');
+        return p.replace(/^(<w:p\b[^>]*>)/, '$1<w:pPr><w:keepNext/></w:pPr>');
+      });
+      if (y !== son) { L[x.i] = tb.slice(0, r0) + y; degisti = true; }
+    });
     return degisti ? xml.slice(0, b0 + 8) + L.join('') + xml.slice(b1) : xml;
   }
   /* Kural 4 + 6 (bütün üretilen Word belgeleri):
@@ -315,17 +504,10 @@
   function dizgi(xml) {
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
     var g = xml.slice(b0 + 8, b1).replace(/<w:cantSplit\b[^>]*\/>/g, '');
-    // Tablo satırlarına daha güçlü cantSplit
-    g = g.replace(/<w:tr\b([^>]*)>/g, function (a, at) {
+    g = g.replace(/<w:tr\b([^>]*)>(\s*<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?(\s*<w:trPr\/>|\s*<w:trPr>)?/g, function (a, at, ex, tp) {
       if (/\/$/.test(at)) return a;
-      return '<w:tr' + at + '><w:trPr><w:cantSplit/></w:trPr>';
+      return '<w:tr' + at + '>' + (ex || '') + (tp && !/\/>/.test(tp) ? '<w:trPr><w:cantSplit/>' : '<w:trPr><w:cantSplit/></w:trPr>');
     });
-    // Çok satırlı tablolarda aralıkları sıkılaştır
-    var satirSayisi = (g.match(/<w:tr\b/g) || []).length;
-    if (satirSayisi > 10) {
-      g = g.replace(/<w:spacing\b[^>]*w:after="\d+"/g, '<w:spacing w:after="20"/>');
-      g = g.replace(/<w:spacing\b[^>]*w:before="\d+"/g, '<w:spacing w:before="10"/>');
-    }
     var L = ustOgeler(g), P = [];
     L.forEach(function (s, i) { if (/^<w:p\b/.test(s)) P.push({ i: i, t: D.metin(s).replace(/\s+/g, ' ').trim() }); else if (/^<w:(tbl|sdt)\b/.test(s)) P.push({ i: i, tablo: true }); });
     var KES = /<w:br\b[^>]*w:type="page"|<w:sectPr\b|<w:pageBreakBefore(?![^>]*w:val="(?:0|false)")/;
@@ -340,14 +522,6 @@
         var sonraki = k < P.length ? P[k] : null, kesik = sonraki && !sonraki.tablo && KES.test(L[sonraki.i]);
         var birlikte = sonraki && !kesik && (k - j <= 3) && (maddeMi(t, s) ? (sonraki.tablo || govdeMi(sonraki.t)) : guclu(t, s));
         if (birlikte) { s = pprEkle(s, 'keepNext'); for (var b = j + 1; b < k; b++) L[P[b].i] = pprEkle(L[P[b].i], 'keepNext'); }
-      }
-      // İmza ve tarih satırlarına ekstra koruma
-      if (t && t.length < 80 && /UYGUNDUR|Müdür|Öğretmeni|Danışman|Başkan|Tarih|\d{1,2}[.\/]\d{1,2}[.\/]20|SINIF ÖĞRETMENİ|OKUL/.test(t)) {
-        s = pprEkle(s, 'keepNext');
-        if (!/<w:keepLines\b/.test(s)) s = s.replace(/<w:pPr(?:\s[^>]*)?>/, '$&<w:keepLines/>');
-        if (!/<w:spacing\b[^>]*w:before=/.test(s)) {
-          s = s.replace(/<w:pPr(?:\s[^>]*)?>/, '$&<w:spacing w:before="140" w:after="0"/>');
-        }
       }
       L[x.i] = s;
     });
@@ -411,6 +585,6 @@
     z.file('word/document.xml', dizgi('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1134" w:bottom="850" w:left="1134" w:header="400" w:footer="400"/></w:sectPr></w:body></w:document>'));
     return z.generateAsync({ type: 'uint8array' });
   }
-  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle, imzaBirlikte: imzaBirlikte, dizgi: dizgi, imzaSekme: imzaSekme, ekUyumu: ekUyumu, pdfKirilma: pdfKirilma };
+  var API = { incele: incele, doldur: doldur, elleCevir: elleCevir, donustur: donustur, kulupCoz: kulupCoz, nobetDocx: nobetDocx, satirSil: satirSil, sayfaSonuTemizle: sayfaSonuTemizle, imzaBirlikte: imzaBirlikte, dizgi: dizgi, imzaSekme: imzaSekme, imzaDuzen: imzaDuzen, sikilastir: sikilastir, ekUyumu: ekUyumu, pdfKirilma: pdfKirilma };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { evrakDocx: API });
 })(typeof window !== 'undefined' ? window : globalThis);

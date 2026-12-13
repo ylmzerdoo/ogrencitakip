@@ -87,6 +87,9 @@
       var ilk = rs[B.bl[0].bas], son = rs[B.bl[B.bl.length - 1].son];
       var tYeni = t.xml.slice(0, ilk.start) + yeni + t.xml.slice(son.end);
       sonuc.xml = xml.slice(0, t.start) + tYeni + xml.slice(t.end);
+      /* Evrak düzeltme turu: rapor imzasıyla birlikte tek sayfa olmalı. 5 haftalı ayda (bir blok fazla) bütün satırların en az
+         yüksekliği kısaltılır: yazı boyu değişmez, yalnız boş satırların yüksekliği azalır (Word'de imza 2. sayfaya düşüyordu). */
+      if (hs.length > 4) sonuc.xml = sonuc.xml.replace(/<w:trHeight w:val="(\d+)"(?![^>]*w:hRule="exact")/g, function (m, v) { return '<w:trHeight w:val="' + Math.round(+v * (hs.length > 5 ? 0.66 : 0.78)) + '"'; });
       sonuc.adet = hs.length; sonuc.madde = (ls || []).length;
       return sonuc;
     }

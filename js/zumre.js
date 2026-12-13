@@ -299,6 +299,46 @@
     ps.forEach(function (p, j) { out += xml.slice(son, p.start) + (j in yeni ? yeni[j] : p.xml); son = p.end; }); out += xml.slice(son);
     return out;
   }
-  var api = { coz: coz, ozet: ozet, dagit: dagit, dagitYer: dagitYer, bosluk: bosluk, uyeSil: uyeSil, yapistir: yapistir, bol: bol, benzer: benzer };
+  /* Şablondaki üye yeri yetmezse (15-20 kişilik zümre): son üye işaretinin bulunduğu kısa satır (katılımcı/imza listesi) ya da
+     tablo satırı her yeni üye için biçimiyle kopyalanır, kopyada işaret yeni anahtarla değişir. Cümle içindeki işaret kopyalanmaz. */
+  function anahtarDegis(frag, kaynak, yeni) {
+    var re = new RegExp('\\{\\{' + kaynak + '(?=[}_])', 'g'), ps = D.paragraflar(frag), out = '', son = 0;
+    ps.forEach(function (p) {
+      var t = D.metin(p.xml), px = p.xml, ops = [], m; re.lastIndex = 0;
+      while ((m = re.exec(t))) ops.push(m.index + 2);
+      ops.reverse().forEach(function (i) { px = D.degistir(px, i, i + kaynak.length, yeni); });
+      out += frag.slice(son, p.start) + px; son = p.end;
+    });
+    return out + frag.slice(son);
+  }
+  function uyeCogalt(xml, kaynak, yeniler) {
+    if (!yeniler || !yeniler.length) return xml;
+    var re = new RegExp('\\{\\{' + kaynak + '(_KARMA|_BUYUK)?\\}\\}'), ps = D.paragraflar(xml), ekle = [], satirIci = {};
+    function kisa(t) { return t.replace(re, '').replace(/\{\{[^}]*\}\}/g, 'X').replace(/\s+/g, ' ').trim().length <= 40; } /* cümle içi değil */
+    function cok(t) { return (t.match(/\{\{[^}]*\}\}/g) || []).length > 1; }
+    /* 1) "Müdür Yrd. – Başkan – Öğretmen – Üye" gibi yan yana liste: yeni üyeler aynı satıra eklenir (satır tekrarlanmaz) */
+    ps.forEach(function (p, j) {
+      var t = D.metin(p.xml), m = re.exec(t); if (!m || !kisa(t) || !cok(t)) return;
+      var ayr = /\s[–-]\s*\{\{/.test(t) || /\}\}\s*[–-]/.test(t) ? ' – ' : ', ', ek = yeniler.map(function (y) { return ayr + '{{' + y + (m[1] || '') + '}}'; }).join('');
+      satirIci[j] = D.degistir(p.xml, m.index + m[0].length, m.index + m[0].length, ek);
+    });
+    if (Object.keys(satirIci).length) { var o = '', s0 = 0; ps.forEach(function (p, j) { o += xml.slice(s0, p.start) + (j in satirIci ? satirIci[j] : p.xml); s0 = p.end; }); xml = o + xml.slice(s0); ps = D.paragraflar(xml); }
+    /* 2) tek başına üye satırı (alt alta liste, imza) ya da tablo satırı: kopyalanır */
+    ps.forEach(function (p) {
+      var t = D.metin(p.xml), m = re.exec(t); if (!m || !kisa(t) || cok(t)) return;
+      var once = xml.slice(0, p.start), tcA = Math.max(once.lastIndexOf('<w:tc>'), once.lastIndexOf('<w:tc ')), tcK = once.lastIndexOf('</w:tc>');
+      if (tcA > tcK) { /* tablo hücresi: satır kopyalanır */
+        var trA = Math.max(once.lastIndexOf('<w:tr>'), once.lastIndexOf('<w:tr ')), trK = xml.indexOf('</w:tr>', p.end);
+        if (trA < 0 || trK < 0) return; trK += 7;
+        if (!ekle.some(function (e) { return e.bas === trA; })) ekle.push({ bas: trA, son: trK });
+      } else if (!/<w:sectPr/.test(p.xml)) ekle.push({ bas: p.start, son: p.end });
+    });
+    ekle.sort(function (a, b) { return b.bas - a.bas; }).forEach(function (e) {
+      var parca = xml.slice(e.bas, e.son), kop = yeniler.map(function (y) { return anahtarDegis(parca, kaynak, y); }).join('');
+      xml = xml.slice(0, e.son) + kop + xml.slice(e.son);
+    });
+    return xml;
+  }
+  var api = { coz: coz, ozet: ozet, dagit: dagit, dagitYer: dagitYer, bosluk: bosluk, uyeSil: uyeSil, uyeCogalt: uyeCogalt, yapistir: yapistir, bol: bol, benzer: benzer };
   if (nodeda && module.exports) module.exports = api; else root.FEN = Object.assign(root.FEN || {}, { zumre: api });
 })(typeof window !== 'undefined' ? window : globalThis);

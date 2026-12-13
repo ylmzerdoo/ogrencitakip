@@ -41,7 +41,7 @@
       '<label>Sınıf<select id="gSinif">' + siniflar.map(function (n) { return '<option value="' + n + '"' + (n === st.sinif ? ' selected' : '') + '>' + n + '. Sınıf</option>'; }).join('') + '</select></label>' +
       '<label>Hafta<select id="gHafta" disabled><option>Yükleniyor...</option></select></label></div>' +
       '<div id="gDurum"></div>' +
-      '<div class="btns"><button class="btn o" id="gOlustur" disabled>Word İndir</button></div><div id="gSonuc"></div></div>' +
+      '<div class="btns"><button class="btn o" id="gOlustur" disabled' + (F.belgeler ? ' data-ikiz="1">💾 Kaydet' : '>Word İndir') + '</button></div><div id="gSonuc"></div></div>' +
       '<div class="panel"><h2 style="margin-top:0">Günlük Planlarım</h2><div id="gBel" class="mut">Yükleniyor...</div></div>' +
       (yonetici ? '<details class="panel"><summary><b>Yönetici: çerçeve ve öğretim programı yükle</b></summary>' +
         '<div class="grid2" style="margin-top:10px"><div><label>Çerçeve Excel (.xlsx)<input id="gCer" type="file" accept=".xlsx"></label></div>' +
@@ -49,7 +49,8 @@
         '<label style="margin-top:8px"><input type="checkbox" id="gOcr" style="width:auto"> Metin katmanı olmayan PDF\'lerde OCR dene</label>' +
         '<div id="gYukDurum" style="margin-top:8px"></div><h2>Kayıtlı dosyalar</h2><div id="gListe" class="mut"></div></details>' : '');
     var $ = function (id) { return document.getElementById(id); };
-    function belgeListe() { if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('gBel'), function (k) { return k.aile === 'gunluk' && (!st.sinif || String(k.sinif || k.ad || '').indexOf(st.sinif) >= 0); }); else $('gBel').textContent = ''; }
+    function planSinif(k) { if (k.sinif) return String(k.sinif).charAt(0); var m = /^(\d)\./.exec(k.ad || k.dosyaAdi || ''); return m ? m[1] : ''; }
+    function belgeListe() { if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('gBel'), function (k) { return k.aile === 'gunluk' && planSinif(k) === String(st.sinif); }); /* yalnız seçili sınıfın planları */ else $('gBel').textContent = ''; }
     belgeListe();
     async function programlar() { var ks = await depo.liste('program/' + st.dersId + '/' + st.sinif + '/'), out = []; for (var i = 0; i < ks.length; i++) { var p = await depo.oku(ks[i]); if (p) out.push(p); } return out; }
     var SIRA = 0;
@@ -88,9 +89,9 @@
         var dA = dersAd(), r = await F.gunlukUret.uret({ sheets: st.sheets, sinif: st.sinif, programlar: await programlar(), JSZip: root.JSZip, haftaBas: hf, haftaSon: hf,
           bilgi: { okul: b.okul, yil: b.yil, ogretmen: b.ogretmen, mudur: b.mudur, dersAd: dA } });
         var gad = st.sinif + '. Sınıf ' + bas(dA) + ' Günlük Plan ' + hf + '. Hafta', dosya = gad + '.docx';
-        indir(r.bytes, dosya);
+        if (!F.belgeler) indir(r.bytes, dosya); /* Kaydet: listeden PDF/Word indirilir */
         var gu = F.belgeler ? await F.belgeler.uretilen({ aile: 'gunluk', ad: gad, sablonAd: 'günlük plan', sinif: st.sinif, ders: dA, dosyaAdi: dosya }, r.bytes) : '';
-        so.innerHTML = '<div class="ok">İndirildi' + (F.belgeler && !gu ? ' ve kaydedildi.' : '.') + (gu ? ' <span class="bad">' + F.belgeler.uyariHtml(gu) + '</span>' : '') + '</div>' + (r.uyarilar.length ? '<div class="note">' + r.uyarilar.map(esc).join('<br>') + '</div>' : '');
+        so.innerHTML = '<div class="ok">' + (F.belgeler ? (gu ? 'Plan oluşturuldu.' : 'Kaydedildi. Aşağıdaki listeden PDF ya da Word olarak indirebilirsin.') : 'İndirildi.') + (gu ? ' <span class="bad">' + F.belgeler.uyariHtml(gu) + '</span>' : '') + '</div>' + (r.uyarilar.length ? '<div class="note">' + r.uyarilar.map(esc).join('<br>') + '</div>' : '');
         belgeListe();
       } catch (e) { so.innerHTML = '<div class="bad">' + esc(e.message) + '</div>'; }
     };    if (yonetici) {

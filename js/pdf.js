@@ -63,7 +63,7 @@
       ry += rowH;
     });
     // imza
-    var iy = Math.min(H - M - 40, ry + 44); x.font = '24px ' + FONT; x.textAlign = 'center';
+    var iy = Math.min(H - M - 40, ry + 130); x.font = '24px ' + FONT; x.textAlign = 'center'; /* adın üstünde ~1,4 cm imza yeri */
     x.fillText(d.ogretmen || '', W * 0.25, iy); x.fillText('Ders Öğretmeni', W * 0.25, iy + 32);
     x.fillText(d.mudur || '', W * 0.75, iy); x.fillText('Okul Müdürü', W * 0.75, iy + 32);
     if (sayfaSay > 1) { x.font = '18px ' + FONT; x.textAlign = 'right'; x.fillText(sayfaNo + ' / ' + sayfaSay, W - M, H - 22); }
@@ -97,7 +97,7 @@
   // d: {ust1, ust2, notBaslik, gruplar:[{baslik,say}], olcutler:[], satirlar:[{sira,no,ad,v,top}], ogretmen, mudur}
   window.FEN.pdfOlustur = function (d) {
     // Tek sayfaya sığdır: önce satır yüksekliği (44 -> 26), sonra ölçüt başlığı (330 -> 250) ve satır 20'ye kadar küçülür; yine sığmazsa sayfalara böl
-    var N = Math.max(1, d.satirlar.length), ust = M + 124, alt = 100 + M, bos = function (hV) { return H - ust - (84 + hV) - alt; };
+    var N = Math.max(1, d.satirlar.length), ust = M + 124, alt = 186 + M, bos = function (hV) { return H - ust - (84 + hV) - alt; };
     d.hV = 330; d.rowH = Math.min(44, Math.floor(bos(330) / N));
     if (d.rowH < 26) { d.hV = 250; d.rowH = Math.min(26, Math.floor(bos(250) / N)); }
     var perPage = N; if (d.rowH < 20) { d.rowH = 20; perPage = Math.floor(bos(250) / 20); }

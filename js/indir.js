@@ -242,12 +242,34 @@
         if (tg === 'SELECT') { buf += runXml(k.selectedIndex >= 0 ? k.options[k.selectedIndex].text : '', k); return; }
         if (tg === 'TEXTAREA') { buf += runXml(k.value, k); return; }
         if (tg === 'TABLE') { bosalt(); out.push(tabloXml(k, gen)); if (hucre) out.push('<w:p/>'); return; }
+        /* Evrak düzeltme turu: ekranda yan yana duran kutular (flex) Word'de alt alta düşüyordu.
+           İmza kutuları (.imza) → kenarlıksız tablo, her imzacı kendi sütununda, adın üstünde imza boşluğu;
+           kısa öğelerden oluşan yan yana dizi (not kodları "1 ZAYIF  2 …") → tek satır. */
+        if (blokMu(k) && yanYanaMi(k)) {
+          bosalt();
+          var cocuk = Array.prototype.filter.call(k.children, function (c) { return !gizli(c); });
+          if (k.classList.contains('imza') || /müdür|öğretmen|başkan/i.test(k.textContent) && cocuk.length <= 4) { out.push(imzaTablo(cocuk, gen)); return; }
+          var tek = cocuk.map(function (c) { var b = '', eski = buf; buf = ''; yuru(c); b = buf; buf = eski; return b; }).join('<w:r><w:t xml:space="preserve">     </w:t></w:r>');
+          out.push(pXml(tek, jcAl(k) === 'left' && /center/.test(getComputedStyle(k).justifyContent) ? 'center' : jcAl(k), hucre)); return;
+        }
         if (blokMu(k)) { bosalt(); var ic = bloklar(k, hucre, gen); out = out.concat(ic); return; }
         yuru(k);
       });
     }
     yuru(el); bosalt();
     return out;
+  }
+  function yanYanaMi(k) {
+    var cs = getComputedStyle(k); if (!/flex/.test(cs.display) || /column/.test(cs.flexDirection)) return false;
+    var c = Array.prototype.filter.call(k.children, function (e) { return !gizli(e); });
+    return c.length >= 2 && c.length <= 8 && !k.querySelector('table, img, input, select, textarea') && c.every(function (e) { return e.textContent.replace(/\s+/g, ' ').trim().length <= 80; });
+  }
+  function imzaTablo(cocuk, gen) {
+    var n = cocuk.length, w = Math.floor(gen / n), bos = '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0" w:line="560" w:lineRule="exact"/></w:pPr></w:p>';
+    var nil = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function (s) { return '<w:' + s + ' w:val="nil"/>'; }).join('');
+    return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0"/></w:pPr></w:p><w:tbl><w:tblPr><w:tblW w:w="' + (w * n) + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>' + nil + '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' +
+      cocuk.map(function () { return '<w:gridCol w:w="' + w + '"/>'; }).join('') + '</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>' +
+      cocuk.map(function (c) { var ic = bloklar(c, true, w).map(function (p) { return p.replace(/<w:jc w:val="\w+"\/>/, '<w:jc w:val="center"/>'); }).join(''); return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/></w:tcPr>' + bos + (ic || '<w:p/>') + '</w:tc>'; }).join('') + '</w:tr></w:tbl><w:p/>';
   }
   function tabloXml(tb, gen) {
     var rows = Array.prototype.filter.call(tb.rows, function (r) { return !gizli(r) && !(r.closest('table') !== tb); });
@@ -871,7 +893,11 @@
     var k = /calibri|carlito/i.test(ff) ? 1.22 : /cambria|candara|corbel|constantia|segoe/i.test(ff) ? 1.17 : 1.15;
     var carp = function (v) { return /^\s*[\d.]+\s*$/.test(v || '') ? String(Math.round(parseFloat(v) * k * 1000) / 1000) : null; };
     Array.prototype.forEach.call(fd.styleSheets, function (sh) { var rs; try { rs = sh.cssRules; } catch (e) { return; }
-      Array.prototype.forEach.call(rs || [], function (r) { if (r.style && r.style.lineHeight) { var y = carp(r.style.lineHeight); if (y) r.style.lineHeight = y; } }); });
+      var degisti = false;
+      Array.prototype.forEach.call(rs || [], function (r) { if (r.style && r.style.lineHeight) { var y = carp(r.style.lineHeight); if (y) { r.style.lineHeight = y; degisti = true; } } });
+      /* html2canvas belgeyi kopyalarken <style> yazısını kopyalar, CSSOM değişikliğini değil: ölçülen sayfa (aralıklı) ile çizilen sayfa (sık) farklı oluyordu
+         → satırlar üst üste biniyor, kesim satırın ortasına düşüyordu. Değişen kurallar <style> yazısına geri yazılır. */
+      if (degisti && sh.ownerNode && sh.ownerNode.tagName === 'STYLE') { var tx = Array.prototype.map.call(rs, function (r) { return r.cssText; }).join('\n'); sh.ownerNode.textContent = tx; } });
     Array.prototype.forEach.call(ic.querySelectorAll('[style*="line-height"]'), function (e) { var y = carp(e.style.lineHeight); if (y) e.style.lineHeight = y; });
     /* Word'de satır yüksekliğini satırdaki yazılar belirler; HTML'de paragrafın kendi yazı boyu da ("strut") satırı büyütür.
        docx-preview paragrafa stilin boyunu (ör. 12 pt) verir, yazılar 8 pt olsa da satır 12 pt'lik açılıyordu (tablolar uzuyordu).
@@ -941,6 +967,7 @@
             if (son <= uz) ext = son; else K.forEach(function (v) { if (!ext && v > sinir && v <= uz) ext = v; });
             if (ext && e > bas + 4 && ext - e <= 80) { e = ext; s = avail / (e - bas); var hk = root.FEN && root.FEN.indir && root.FEN.indir._olcek; if (hk) hk.push(+s.toFixed(3)); }
           }
+          var hk2 = root.FEN && root.FEN.indir && root.FEN.indir._kes; if (hk2) hk2.push({ bas: bas, e: e, sinir: sinir, son: son, K: K.slice(), tr: Array.prototype.map.call(sec.querySelectorAll('tr'), function (r) { var b = r.getBoundingClientRect(), r0 = sec.getBoundingClientRect().top; return [Math.round(b.top - r0), Math.round(b.bottom - r0), r.textContent.slice(0, 20)]; }) });
           var sayfa = document.createElement('div'), kes = document.createElement('div'), kop = sec.cloneNode(true);
           sayfa.style.cssText = 'position:relative;width:' + Wc + 'px;height:' + H + 'px;overflow:hidden;background:#fff;';
           kes.style.cssText = 'position:absolute;left:0;top:' + ust + 'px;width:' + Wc + 'px;height:' + Math.ceil((e - bas) * s) + 'px;overflow:hidden;';

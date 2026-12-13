@@ -35,7 +35,7 @@ table.sc th{background:#dbeafe}table.sc th.g{background:#bfdbfe}
 table.sc th.v{height:170px;padding:0}table.sc th.v div{writing-mode:vertical-rl;transform:rotate(180deg);margin:0 auto;font-weight:400;font-size:10.5px;line-height:1.1;max-height:165px;overflow:hidden}
 table.sc td.ad{text-align:left;padding-left:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 table.sc td.tp{font-weight:700;background:#f1f5f9}
-.imza{display:flex;justify-content:space-around;margin-top:22px;font-size:13px;text-align:center}
+.imza{display:flex;justify-content:space-around;margin-top:22px;font-size:13px;text-align:center}.imza>div{padding-top:42px}
 @media print{
  @page{size:A4 landscape;margin:10mm} /* varsayılan; dikey alanlarda js/yazdir.js #sayfaYonu ile A4 portrait yapar */
  body{background:#fff}.no-print,.top{display:none!important}main{max-width:none;padding:0}
@@ -331,6 +331,8 @@ section.adim[hidden], #evSis[hidden], .adim-yolu[hidden] { display: none !import
 .belge-liste .bl-ik2:hover { background: #f8fafc; }
 .belge-liste .bl-sil { background: transparent; color: #b91c1c; border: 1px solid transparent; font-weight: 500; }
 .belge-liste .bl-sil:hover { border-color: #fecaca; background: #fef2f2; }
+.belge-liste .bl-sil.sil-onay { background: #dc2626; color: #fff; border-color: #dc2626; font-weight: 600; }
+.belge-liste .bl-sil { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .belge-liste .bl-b svg { flex: none; }
 .bl-tekrar { display: inline; min-height: 0; padding: 0; margin: 0 0 0 4px; border: 0; background: none; color: #1e4e8c; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .bulut-uyari { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; }
