@@ -1,12 +1,16 @@
 /* Belirli Gün ve Haftalar (FEN.belirliGun): Evrak > Belirli Gün ve Haftalar kartı.
-   Liste: Öğretmen Dosyası'ndaki MEB çizelgesi (70 gün/hafta). Seçilen gün için belge KODDAN kurulur (toplanti.js blokları →
-   Word + aynı sayfalamayla PDF): 1) müdürlüğe dilekçe + program akışı + UYGUNDUR, 2) kapak, 3) sunucu metni (akıştaki her madde
-   için davet / teşekkür cümleleri), 4) günün anlam ve önemi konuşması (yazıldıysa), 5) şiir ve yazılar (yazıldıysa), 6) pano başlığı (A4 yatay).
-   Akış satırı: "Şiir (Bu Vatan Kimin?) - 6/A Ali Can"  →  tür, başlık, sınıf, öğrenci. Kayıt: Öğretmen Dosyası (aile 'belirli'). */
+   Liste: Öğretmen Dosyası'ndaki MEB çizelgesi (70 gün/hafta); adla aranır ya da ayla süzülür.
+   Her gün için hazır içerik (belirli-icerik.js; yönetici değiştirirse depo 'belirli/<no>.json' herkes için): program akışı,
+   konuşma, şiir, pano kartları, varsayılan sunucu sayısı (1|2). Öğretmen akıştaki her madde ve sunucular için şube + öğrenci seçer.
+   Belge KODDAN kurulur (toplanti.js blokları → Word + aynı sayfalamayla PDF): 1) müdürlüğe dilekçe + program akışı + UYGUNDUR,
+   2) kapak, 3) sunucu metni (iki sunucuda sırayla "1. Sunucu / 2. Sunucu"), 4) konuşma, 5) şiir ve yazılar (okuyan öğrenciyle),
+   6) pano: başlık sayfası + her kart ayrı A4 yatay sayfa. Akış satırı nesne {tur, baslik, sinif, ogrenci} ya da eski yazı
+   "Şiir (Bu Vatan Kimin?) - 6/A Ali Can". Kayıt: Öğretmen Dosyası (aile 'belirli'). */
 (function (root) {
   var F = root.FEN = root.FEN || {};
   function T() { return F.toplanti; }
   function UP(s) { return String(s == null ? '' : s).toLocaleUpperCase('tr-TR'); }
+  function KU(s) { return String(s == null ? '' : s).toLocaleLowerCase('tr-TR'); }
   function bos(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -40,6 +44,17 @@
   function bul(no) { return LISTE.filter(function (x) { return x.no === +no; })[0] || null; }
   function haftaMi(ad) { return /hafta/i.test(ad); }
   var AKIS_VARSAYILAN = ['Saygı Duruşu ve İstiklal Marşı', 'Günün Anlam ve Önemi Konuşması', 'Şiir ()', 'Yazı ()', 'Şiir ()', 'Kapanış'];
+  var TURLER = ['Saygı Duruşu ve İstiklal Marşı', 'Açılış Konuşması', 'Günün Anlam ve Önemi Konuşması', 'Şiir', 'Yazı', 'Güzel Sözler', 'Sunu', 'Gösteri', 'Koro', 'Drama', 'Video', 'Kapanış'];
+
+  /* arama: Türkçe küçük harf, şapka ve kesme işareti farkı yok */
+  function arNorm(s) { return KU(s).replace(/[âà]/g, 'a').replace(/[îì]/g, 'i').replace(/[ûù]/g, 'u').replace(/[’'`]/g, '').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/\s+/g, ' ').trim(); }
+  function ara(q, ay) {
+    var k = arNorm(q).split(' ').filter(Boolean);
+    return LISTE.filter(function (x) {
+      if (ay !== undefined && ay !== '' && ay !== null && x.ay !== +ay) return false;
+      var m = arNorm(x.ad + ' ' + x.tarih); return k.every(function (s) { return m.indexOf(s) >= 0; });
+    });
+  }
 
   /* "Şiir (Bu Vatan Kimin?) - 6/A Ali Can" → {tur:'Şiir', baslik:'Bu Vatan Kimin?', sinif:'6/A', ogrenci:'Ali Can'} */
   function akisCoz(satir) {
@@ -49,6 +64,11 @@
     var sinif = '', k = /^(\d{1,2}\s*[\/-]?\s*[A-ZÇĞİÖŞÜ])\s+(.+)$/i.exec(kisi); if (k && /\d/.test(k[1])) { sinif = k[1].replace(/\s+/g, '').replace('-', '/'); kisi = bos(k[2]); }
     return { tur: s, baslik: bas, sinif: sinif, ogrenci: kisi, ham: bos(satir) };
   }
+  function satirNorm(a) {
+    if (a == null) return null; if (typeof a === 'string') return akisCoz(a);
+    if (!bos(a.tur)) return null;
+    return { tur: bos(a.tur), baslik: bos(a.baslik), sinif: bos(a.sinif || a.sube).replace('-', '/'), ogrenci: bos(a.ogrenci) };
+  }
   function turTanı(t) {
     var u = UP(t);
     if (/SAYGI|İSTİKLAL|ISTIKLAL/.test(u)) return 'acilis';
@@ -56,9 +76,9 @@
     if (/KAPANIŞ|KAPANIS/.test(u)) return 'kapanis';
     if (/ŞİİR|SIIR/.test(u)) return 'siir';
     if (/GÜZEL SÖZ|SÖZLER/.test(u)) return 'soz';
-    if (/YAZI|KOMPOZİSYON|MAKALE|HİKAYE|HİKÂYE|ÖYKÜ|ANI/.test(u)) return 'yazi';
+    if (/YAZI|KOMPOZİSYON|MAKALE|HİKAYE|HİKÂYE|ÖYKÜ|ANI|OKUMA|HİTABE|MEKTUP/.test(u)) return 'yazi';
     if (/SUNU|SLAYT|SUNUM/.test(u)) return 'sunu';
-    if (/DANS|GÖSTERİ|KORO|ŞARKI|MÜZİK|TÜRKÜ|MARŞ/.test(u)) return 'gosteri';
+    if (/DANS|GÖSTERİ|KORO|ŞARKI|MÜZİK|TÜRKÜ|MARŞ|OYUN/.test(u)) return 'gosteri';
     if (/DRAMA|SKEÇ|TİYATRO|CANLANDIRMA/.test(u)) return 'drama';
     if (/VİDEO|FİLM|BELGESEL/.test(u)) return 'video';
     return 'diger';
@@ -69,8 +89,37 @@
   function tarihYaz(t) { return T().tarihYaz(t); }
   function gunAdi(t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t || ''); if (!m) return ''; return GUNLER[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]; }
   function uzunTarih(t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t || ''); if (!m) return tarihYaz(t); return +m[3] + ' ' + AYLAR[+m[2] - 1] + ' ' + m[1] + ' ' + gunAdi(t); }
+  /* "NEFES" → "Nefes", "SAAT DOKUZU BEŞ GEÇE" → "Saat Dokuzu Beş Geçe" */
+  function basHarf(s) { return bos(s).split(' ').map(function (w) { return w ? UP(w.charAt(0)) + KU(w.slice(1)) : w; }).join(' '); }
 
-  /* D: {okul, yil, mudur, tarih (program), dilekceTarihi, saat ('5. ders' | '10.30'), yer, hazirlayanlar:[ 'Ad SOYAD - Branş' ], akis:[satır], konusma (metin), konusmaci, metinler (şiir/yazı metni), pano (metin), parcalar:{dilekce,kapak,sunucu,pano}} */
+  /* ---------- hazır içerik ---------- */
+  /* ust: yöneticinin herkes için kaydettiği içerik (depo 'belirli/<no>.json') — {akis:[{tur,baslik}], konusma, metinler, pano, sunucu} */
+  function hazir(gun, ust, tarih) {
+    var c = (F.belirliIcerik || {})[gun.no] || {}, o = ust || {};
+    var yil = (/^\d{4}/.exec(tarih || '') || [new Date().getFullYear()])[0], cy = +yil - 1923;
+    function y(s) { return String(s == null ? '' : s).replace(/\{CY\}/g, cy); }
+    var kap = c.k || (c.e === 'anma' ? 'Bu duygu ve düşüncelerle hepinizi saygıyla selamlıyorum.' : 'Bu anlamlı ' + (haftaMi(gun.ad) ? 'hafta' : 'gün') + ' vesilesiyle hepinizi sevgi ve saygıyla selamlıyorum.');
+    var akis = [{ tur: 'Saygı Duruşu ve İstiklal Marşı' }, { tur: 'Günün Anlam ve Önemi Konuşması' }];
+    if (c.siir) akis.push({ tur: 'Şiir', baslik: basHarf(c.siir[0]) });
+    (c.ek || []).forEach(function (e) { akis.push({ tur: e[0], baslik: e[1] }); });
+    if (c.p && c.p.length) akis.push({ tur: 'Güzel Sözler', baslik: basHarf(gun.ad) });
+    akis.push({ tur: 'Kapanış' });
+    var met = c.siir ? c.siir[0] + '\n' + c.siir[1] : '';
+    if (gun.no === 63) met += (met ? '\n\n' : '') + HITABE;
+    return {
+      akis: o.akis && o.akis.length ? o.akis.map(function (a) { return { tur: a.tur, baslik: a.baslik || '' }; }) : akis,
+      konusma: o.konusma != null ? o.konusma : (c.a ? y(c.a.join('\n\n') + '\n\n' + kap) : ''),
+      metinler: o.metinler != null ? o.metinler : y(met),
+      pano: o.pano != null ? o.pano : y([c.s].concat((c.p || []).filter(function (p) { var n = arNorm(p).replace(/[“”"]/g, ''); return arNorm(c.s || '').indexOf(n) < 0 && (!c.z || arNorm(c.z).indexOf(n) < 0); })).concat(c.z && arNorm(c.z).indexOf(arNorm(c.s || '-').replace(/[“”"]/g, '')) < 0 ? [c.z] : []).filter(Boolean).join('\n\n')),
+      sunucu: +(o.sunucu || c.n || 1) === 2 ? 2 : 1,
+      var: !!(c.a || o.konusma)
+    };
+  }
+  var HITABE = 'GENÇLİĞE HİTABE\nEy Türk gençliği! Birinci vazifen, Türk istiklâlini, Türk Cumhuriyetini, ilelebet muhafaza ve müdafaa etmektir.\nMevcudiyetinin ve istikbalinin yegâne temeli budur. Bu temel, senin en kıymetli hazinendir. İstikbalde dahi, seni bu hazineden mahrum etmek isteyecek dahilî ve haricî bedhahların olacaktır. Bir gün, istiklâl ve Cumhuriyeti müdafaa mecburiyetine düşersen, vazifeye atılmak için, içinde bulunacağın vaziyetin imkân ve şeraitini düşünmeyeceksin! Bu imkân ve şerait, çok namüsait bir mahiyette tezahür edebilir. İstiklâl ve Cumhuriyetine kastedecek düşmanlar, bütün dünyada emsali görülmemiş bir galibiyetin mümessili olabilirler. Cebren ve hile ile aziz vatanın bütün kaleleri zapt edilmiş, bütün tersanelerine girilmiş, bütün orduları dağıtılmış ve memleketin her köşesi bilfiil işgal edilmiş olabilir. Bütün bu şeraitten daha elîm ve daha vahim olmak üzere, memleketin dahilinde iktidara sahip olanlar gaflet ve dalâlet ve hatta hıyanet içinde bulunabilirler. Hatta bu iktidar sahipleri şahsî menfaatlerini, müstevlilerin siyasi emelleriyle tevhit edebilirler. Millet, fakr u zaruret içinde harap ve bîtap düşmüş olabilir.\nEy Türk istikbalinin evlâdı! İşte, bu ahval ve şerait içinde dahi vazifen, Türk istiklâl ve Cumhuriyetini kurtarmaktır. Muhtaç olduğun kudret, damarlarındaki asil kanda mevcuttur!\nMustafa Kemal ATATÜRK';
+
+  /* D: {okul, yil, mudur, tarih (program), dilekceTarihi, saat ('5. ders' | '10.30'), yer, hazirlayanlar:[ 'Ad SOYAD - Branş' ],
+        akis:[satır | {tur,baslik,sinif,ogrenci}], sunucuSay (1|2), sunucular:[{sinif, ad}], konusma (metin), konusmaci, metinler, pano (bloklar boş satırla),
+        parcalar:{dilekce,kapak,sunucu,pano}} */
   function bloklar(gun, D) {
     D = D || {}; var P = T().P, H = T().H, butun = T().butun, G = T().SAYFA.icGen, B = [], eksik = [], uyari = [];
     [['okul', 'Okul adı'], ['mudur', 'Okul müdürü'], ['tarih', 'Program tarihi']].forEach(function (k) { if (!bos(D[k[0]])) eksik.push(k[1]); });
@@ -79,7 +128,10 @@
     if (eksik.length) return { bloklar: [], eksik: eksik, uyari: uyari };
     var parca = Object.assign({ dilekce: true, kapak: true, sunucu: true, pano: true }, D.parcalar || {});
     var ad = bos(D.ad || gun.ad), adU = UP(ad), okulU = UP(D.okul), prog = ad + (/program/i.test(ad) ? '' : ' Programı');
-    var akis = (D.akis && D.akis.length ? D.akis : AKIS_VARSAYILAN).map(akisCoz).filter(Boolean);
+    var akis = (D.akis && D.akis.length ? D.akis : AKIS_VARSAYILAN).map(satirNorm).filter(Boolean);
+    var sunSay = +D.sunucuSay === 2 ? 2 : 1, sunucular = (D.sunucular || []).slice(0, sunSay).map(function (s) { return { sinif: bos(s && s.sinif), ad: bos(s && s.ad) }; });
+    while (sunucular.length < sunSay) sunucular.push({ sinif: '', ad: '' });
+    function kisiYaz(k) { return k.ad ? (k.sinif ? k.sinif + ' ' : '') + k.ad : NOK; }
     var kisiler = hz.map(function (s) { var i = s.search(/\s[-–]\s/); return i > 0 ? { ad: bos(s.slice(0, i)), brans: bos(s.slice(i + 3)) } : { ad: s, brans: '' }; });
     function imzalar(o) {
       var n = kisiler.length, sut = Math.min(n, 3), w = G / sut, satir = [];
@@ -103,6 +155,7 @@
       B.push(imzalar());
       B.push(P('PROGRAM AKIŞI', { hiza: 'sol', b: true, once: 18, sonra: 6, birlikte: true }));
       akis.forEach(function (a, i) { B.push(P(a.tur + (a.baslik ? ' (' + a.baslik + ')' : '') + (a.ogrenci ? ' – ' + (a.sinif ? a.sinif + ' ' : '') + a.ogrenci : ''), { asili: { no: (i + 1) + '.', gen: 21.3 }, sonra: 2, satirBirlikte: true })); });
+      if (sunucular.some(function (k) { return k.ad; })) B.push(P((sunSay === 2 ? 'Sunucular: ' : 'Sunucu: ') + sunucular.map(kisiYaz).join(', '), { once: 6, sonra: 2 }));
       B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(tarihYaz(D.dilekceTarihi || D.tarih), { hiza: 'orta' }), P(bos(D.mudur), { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     }
     if (parca.kapak) {
@@ -115,34 +168,39 @@
     }
     if (parca.sunucu) {
       B.push(sayfa(P(okulU, { hiza: 'orta', b: true })));
-      B.push(P(adU + ' PROGRAMI', { hiza: 'orta', b: true, sonra: 14 }));
-      B.push(P('Sayın müdürüm, değerli öğretmenlerim, sevgili öğrenci arkadaşlarım,', { sonra: 6 }));
-      B.push(P('Bugün burada ' + ad + ' programı için toplanmış bulunmaktayız.', { ilk: 35.4, sonra: 6 }));
-      var hiz = akis.length;
+      B.push(P(adU + ' PROGRAMI', { hiza: 'orta', b: true, sonra: sunSay === 2 ? 4 : 14 }));
+      if (sunSay === 2) B.push(P('1. Sunucu: ' + kisiYaz(sunucular[0]) + '     2. Sunucu: ' + kisiYaz(sunucular[1]), { hiza: 'orta', sonra: 12 }));
+      var sira = 0;
+      function sp(m, o) { var p = P(m, o); if (sunSay === 2) p.parca.unshift({ m: (sira % 2 + 1) + '. Sunucu: ', b: true }); return p; }
+      B.push(sp('Sayın müdürüm, değerli öğretmenlerim, sevgili öğrenci arkadaşlarım,', { sonra: 6 }));
+      B.push(sp('Bugün burada ' + ad + ' programı için toplanmış bulunmaktayız.' + (D.slogan ? ' ' + bos(D.slogan) : ''), { ilk: sunSay === 2 ? 0 : 35.4, sonra: 6 }));
+      sira++;
       akis.forEach(function (a) {
-        var tur = turTanı(a.tur), kim = a.ogrenci ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(a.ogrenci, 'i') : (/^(siir|yazi|soz|sunu)$/.test(tur) ? '……. sınıfından ' + NOK + '’i' : '');
-        if (tur === 'acilis') { B.push(P('Şimdi sizleri, başta Türkiye Cumhuriyeti’nin kurucusu Gazi Mustafa Kemal ATATÜRK ve silah arkadaşları olmak üzere, vatanımızın bağımsızlığı ve birliği uğruna canlarını feda eden aziz şehitlerimiz için bir dakikalık saygı duruşuna, ardından İstiklal Marşı’mızı okumaya davet ediyorum.', { ilk: 35.4, sonra: 10 })); return; }
-        if (tur === 'kapanis') { B.push(P('Programımız burada sona ermiştir. Katılımınız ve bizi dinlediğiniz için teşekkür ederiz.', { ilk: 35.4, once: 4, sonra: 6 })); return; }
+        var tur = turTanı(a.tur), ilkG = sunSay === 2 ? 0 : 35.4, kim = a.ogrenci ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(a.ogrenci, 'i') : (/^(siir|yazi|soz|sunu)$/.test(tur) ? '……. sınıfından ' + NOK + '’i' : '');
+        if (tur === 'acilis') { B.push(sp('Şimdi sizleri, başta Türkiye Cumhuriyeti’nin kurucusu Gazi Mustafa Kemal ATATÜRK ve silah arkadaşları olmak üzere, vatanımızın bağımsızlığı ve birliği uğruna canlarını feda eden aziz şehitlerimiz için bir dakikalık saygı duruşuna, ardından İstiklal Marşı’mızı okumaya davet ediyorum.', { ilk: ilkG, sonra: 10 })); sira++; return; }
+        if (tur === 'kapanis') { B.push(sp('Programımız burada sona ermiştir. Katılımınız ve bizi dinlediğiniz için teşekkür ederiz.', { ilk: ilkG, once: 4, sonra: 6 })); sira++; return; }
         if (tur === 'konusma') {
           var kon = bos(a.ogrenci || D.konusmaci);
-          B.push(P('Günün anlam ve önemini belirten konuşmayı yapmak üzere ' + (kon ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(kon, 'i') : NOK + '’i') + ' kürsüye davet ediyorum.', { ilk: 35.4, sonra: 3, birlikte: true }));
-          B.push(P('*** ' + (kon ? ekli(kon, 'e') : NOK + '’e') + ' teşekkür ediyoruz.', { ilk: 35.4, sonra: 10 })); return;
+          B.push(sp('Günün anlam ve önemini belirten konuşmayı yapmak üzere ' + (kon ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(kon, 'i') : NOK + '’i') + ' kürsüye davet ediyorum.', { ilk: ilkG, sonra: 3, birlikte: true }));
+          B.push(sp('*** ' + (kon ? ekli(kon, 'e') : NOK + '’e') + ' teşekkür ediyoruz.', { ilk: ilkG, sonra: 10 })); sira++; return;
         }
         var bas = a.baslik ? '“' + UP(a.baslik) + '” ' : '';
-        if (tur === 'video') B.push(P(bas ? bas + 'adlı videoyu izliyoruz.' : 'Şimdi hazırladığımız videoyu izliyoruz.', { ilk: 35.4, sonra: 10 }));
+        if (tur === 'video') B.push(sp(bas ? bas + 'adlı videoyu izliyoruz.' : 'Şimdi hazırladığımız videoyu izliyoruz.', { ilk: ilkG, sonra: 10 }));
         else {
           var fiil = FIIL[tur] || FIIL.diger; if (!bas) fiil = fiil.replace(/^(adlı|konulu) /, '');
           if (!kim) { kim = 'öğrencilerimizi'; fiil = fiil.replace(/ması$/, 'maları'); }
-          B.push(P(kim + ' ' + bas + fiil + ' için ' + (/^(siir|yazi|soz)$/.test(tur) ? 'kürsüye' : 'sahneye') + ' davet ediyorum.', { ilk: 35.4, sonra: 3, birlikte: true }));
-          B.push(P('*** ' + (kim === 'öğrencilerimizi' ? 'Arkadaşlarımıza' : 'Arkadaşımıza') + ' teşekkür ediyoruz.', { ilk: 35.4, sonra: 10 }));
+          B.push(sp(kim + ' ' + bas + fiil + ' için ' + (/^(siir|yazi|soz)$/.test(tur) ? 'kürsüye' : 'sahneye') + ' davet ediyorum.', { ilk: ilkG, sonra: 3, birlikte: true }));
+          B.push(sp('*** ' + (kim === 'öğrencilerimizi' ? 'Arkadaşlarımıza' : 'Arkadaşımıza') + ' teşekkür ediyoruz.', { ilk: ilkG, sonra: 10 }));
         }
+        sira++;
       });
-      if (!akis.some(function (a) { return turTanı(a.tur) === 'kapanis'; })) B.push(P('Programımız burada sona ermiştir. Katılımınız için teşekkür ederiz.', { ilk: 35.4, once: 4 }));
-      void hiz;
+      if (!akis.some(function (a) { return turTanı(a.tur) === 'kapanis'; })) B.push(sp('Programımız burada sona ermiştir. Katılımınız için teşekkür ederiz.', { ilk: sunSay === 2 ? 0 : 35.4, once: 4 }));
     }
     var kon = String(D.konusma || '').split(/\n\s*\n|\r?\n/).map(bos).filter(Boolean);
     if (kon.length) {
-      B.push(sayfa(P('GÜNÜN ANLAM VE ÖNEMİNİ BELİRTEN KONUŞMA', { hiza: 'orta', b: true, sonra: 12 })));
+      var kr = akis.filter(function (a) { return turTanı(a.tur) === 'konusma' && a.ogrenci; })[0];
+      B.push(sayfa(P('GÜNÜN ANLAM VE ÖNEMİNİ BELİRTEN KONUŞMA', { hiza: 'orta', b: true, sonra: kr ? 6 : 12 })));
+      if (kr) B.push(P('Konuşmayı yapan: ' + (kr.sinif ? kr.sinif + ' ' : '') + kr.ogrenci, { hiza: 'orta', sonra: 8 }));
       B.push(P('Değerli Öğretmenlerim, Sevgili Arkadaşlar!', { sonra: 6 }));
       kon.forEach(function (s) { B.push(P(s, { ilk: 35.4, sonra: 6 })); });
     }
@@ -152,65 +210,150 @@
       met.split(/\n{2,}/).forEach(function (blok) {
         var sat = blok.split('\n').map(function (s) { return s.replace(/\s+$/, ''); }).filter(function (s) { return bos(s); }); if (!sat.length) return;
         var baslikMi = sat.length > 1 && sat[0] === UP(sat[0]) && /[A-ZÇĞİÖŞÜ]/.test(sat[0]);
-        if (baslikMi) { B.push(P(bos(sat[0]), { hiza: 'orta', b: true, once: 10, sonra: 4, birlikte: true })); sat = sat.slice(1); }
-        sat.forEach(function (s, i) { B.push(P(bos(s), { hiza: 'sol', sol: 60, sonra: i === sat.length - 1 ? 8 : 0, satirBirlikte: true })); });
+        if (baslikMi) {
+          var bas0 = bos(sat[0]); B.push(P(bas0, { hiza: 'orta', b: true, once: 10, sonra: 2, birlikte: true })); sat = sat.slice(1);
+          var ok = akis.filter(function (a) { return a.ogrenci && a.baslik && UP(a.baslik) === UP(bas0); })[0];
+          if (ok) B.push(P('Okuyan: ' + (ok.sinif ? ok.sinif + ' ' : '') + ok.ogrenci, { hiza: 'orta', sonra: 6, birlikte: true }));
+        }
+        var uzun = sat.some(function (s) { return s.length > 90; });
+        sat.forEach(function (s, i) { B.push(P(bos(s), uzun ? { ilk: 35.4, sonra: 6 } : { hiza: 'sol', sol: 60, sonra: i === sat.length - 1 ? 8 : 0, satirBirlikte: true })); });
       });
     }
     if (parca.pano) {
-      var pb = P(adU, { hiza: 'orta', b: true, boy: adU.length > 40 ? 40 : 54, once: 90, sonra: 24, bolum: 'yatay' }); sayfa(pb); B.push(pb);
+      var YK = (T().SAYFA_Y && T().SAYFA_Y.icGen) || 770, YY = 560;
+      var pb = P(adU, { hiza: 'orta', b: true, boy: adU.length > 40 ? 40 : 54, once: 110, sonra: 24, bolum: 'yatay' }); sayfa(pb); B.push(pb);
       B.push(P(gun.tarih && /\d/.test(gun.tarih) ? UP(gun.tarih) : uzunTarih(D.tarih).replace(/\s\S+$/, ''), { hiza: 'orta', b: true, boy: 28, sonra: 24 }));
-      String(D.pano || '').split(/\n+/).map(bos).filter(Boolean).forEach(function (s) { B.push(P(s, { hiza: 'orta', boy: 22, sonra: 8 })); });
+      B.push(P(okulU, { hiza: 'orta', boy: 18 }));
+      String(D.pano || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (kart) {
+        var kim = '', m = /\s[—–-]\s([^—–\n]{3,60})$/.exec(kart); if (m && /[A-ZÇĞİÖŞÜ]{3,}|Atasözü/.test(m[1])) { kim = bos(m[1]); kart = kart.slice(0, m.index); }
+        var sat = kart.split(/\s\/\s|\n/).map(bos).filter(Boolean), uz = sat.join(' ').length;
+        var boy = uz <= 40 ? 60 : uz <= 90 ? 46 : uz <= 170 ? 36 : 28, satS = sat.reduce(function (t, s) { return t + Math.max(1, Math.ceil(s.length * boy * 0.5 / YK)); }, 0);
+        var once = Math.max(20, Math.round((YY - satS * boy * 1.2 - (kim ? 40 : 0)) / 2));
+        sat.forEach(function (s, i) { var p = P(s, { hiza: 'orta', b: true, boy: boy, once: i ? 0 : once, sonra: 6, satirBirlikte: true }); if (!i) p.yeniSayfa = true; B.push(p); });
+        if (kim) B.push(P('— ' + kim, { hiza: 'sag', boy: 22, once: 18 }));
+      });
     }
     if (!B.length) eksik.push('En az bir bölüm');
-    if (akis.some(function (a) { return /^(siir|yazi|soz|sunu|gosteri|drama)$/.test(turTanı(a.tur)) && !a.ogrenci; })) uyari.push('Akıştaki bazı maddelerde öğrenci adı yok: sunucu metninde noktalı yer bırakıldı ("Şiir (Başlık) - 6/A Ali Can" biçiminde yazabilirsin).');
+    if (akis.some(function (a) { return /^(siir|yazi|soz|sunu|gosteri|drama|konusma)$/.test(turTanı(a.tur)) && !a.ogrenci; })) uyari.push('Akıştaki bazı maddelerde öğrenci seçilmedi: sunucu metninde noktalı yer bırakıldı.');
+    if (sunucular.some(function (k) { return !k.ad; })) uyari.push('Sunucu seçilmedi: sunucu adı yerine noktalı yer bırakıldı.');
     return { bloklar: B, eksik: eksik, uyari: uyari };
   }
 
   /* ---------- ekran ---------- */
-  var app, S, BEN, KEY = 'fen_belirli_v1';
+  var app, S, BEN, OPT = {}, KEY = 'fen_belirli_v1';
   function $(id) { return document.getElementById(id); }
   function hafiza() { try { return JSON.parse(localStorage.getItem((root.FEN_TEST ? 'test_' : '') + KEY)) || {}; } catch (e) { return {}; } }
   function hafizaYaz(h) { try { localStorage.setItem((root.FEN_TEST ? 'test_' : '') + KEY, JSON.stringify(h)); } catch (e) {} }
   function bugun() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function indirBayt(b, ad) { var u = URL.createObjectURL(new Blob([b])), a = document.createElement('a'); a.href = u; a.download = ad; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
-  function render(el, ctx, args) {
-    app = el; S = ctx.S; BEN = ctx.BEN;
+  function yonetici() { return !!(BEN && BEN.admin); }
+  function ustAnahtar(no) { return 'belirli/' + no + '.json'; }
+  async function ustOku(no) { if (!F.depo) return null; try { var v = await F.depo.oku(ustAnahtar(no)); return v && typeof v === 'object' && !(v instanceof ArrayBuffer) ? v : null; } catch (e) { return null; } }
+
+  function render(el, ctx, args, opt) {
+    app = el; S = ctx.S; BEN = ctx.BEN; OPT = opt || {};
     if (args[0]) return formEkrani(bul(args[0]));
-    var buAy = new Date().getMonth() + 1, html = '<div class="btns no-print"><a class="btn x" href="#/evrak">← Evrak</a></div><h1>Belirli Gün ve Haftalar</h1>';
-    YIL_SIRA.forEach(function (ay) {
-      var L = LISTE.filter(function (x) { return x.ay === ay; }); if (!L.length) return;
-      html += '<section class="panel bg-ay' + (ay === buAy ? ' bu-ay' : '') + '"><h2 style="margin-top:0">' + (ay ? AYLAR[ay - 1] : 'Tarihi değişenler') + '</h2><ul class="bg-liste">' +
-        L.map(function (x) { return '<li><a href="#/evrak/belirli/' + x.no + '"><span class="bg-ad">' + esc(x.ad) + '</span><span class="bg-tarih">' + esc(x.tarih) + '</span></a></li>'; }).join('') + '</ul></section>';
-    });
-    app.innerHTML = html;
-    var bu = app.querySelector('.bu-ay'); if (bu && bu.scrollIntoView) setTimeout(function () { bu.scrollIntoView({ block: 'start' }); }, 0);
+    var buAy = new Date().getMonth() + 1, sAra = sessionStorage.getItem('fen_bg_ara') || '', sAy = sessionStorage.getItem('fen_bg_ay') || '';
+    app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak">← Evrak</a></div><h1>Belirli Gün ve Haftalar</h1>' +
+      '<div class="bg-ara"><input id="bgAra" type="search" placeholder="Ara: Cumhuriyet, öğretmen, su…" value="' + esc(sAra) + '">' +
+      '<select id="bgAyS"><option value="">Bütün aylar</option>' + YIL_SIRA.map(function (a) { return '<option value="' + a + '"' + (String(a) === sAy ? ' selected' : '') + '>' + (a ? AYLAR[a - 1] : 'Tarihi değişenler') + '</option>'; }).join('') + '</select></div><div id="bgL"></div>';
+    function ciz(kaydir) {
+      var q = $('bgAra').value, ay = $('bgAyS').value, L = ara(q, ay), html = '';
+      sessionStorage.setItem('fen_bg_ara', q); sessionStorage.setItem('fen_bg_ay', ay);
+      YIL_SIRA.forEach(function (a) {
+        var G = L.filter(function (x) { return x.ay === a; }); if (!G.length) return;
+        html += '<section class="panel bg-ay' + (a === buAy ? ' bu-ay' : '') + '"><h2 style="margin-top:0">' + (a ? AYLAR[a - 1] : 'Tarihi değişenler') + '</h2><ul class="bg-liste">' +
+          G.map(function (x) { return '<li><a href="#/evrak/belirli/' + x.no + '"><span class="bg-ad">' + esc(x.ad) + '</span><span class="bg-tarih">' + esc(x.tarih) + '</span></a></li>'; }).join('') + '</ul></section>';
+      });
+      $('bgL').innerHTML = html || '<p class="mut">Bulunamadı.</p>';
+      if (kaydir) { var bu = app.querySelector('.bu-ay'); if (bu && bu.scrollIntoView) setTimeout(function () { bu.scrollIntoView({ block: 'start' }); }, 0); }
+    }
+    $('bgAra').oninput = function () { ciz(false); }; $('bgAyS').onchange = function () { ciz(false); };
+    ciz(!sAra && !sAy);
   }
-  function formEkrani(gun) {
+
+  /* öğrenci listeleri (şube → [{no, ad}]) */
+  var OGR = {};
+  function subeNorm(s) { return bos(s).replace(/\s+/g, '').replace('-', '/').toLocaleUpperCase('tr-TR'); }
+  async function ogrYukle(sube) {
+    sube = subeNorm(sube); if (!sube || !/^\d{1,2}\/[A-ZÇĞİÖŞÜ]$/.test(sube)) return null;
+    if (!OGR[sube]) { OGR[sube] = OPT.ogrenciler ? OPT.ogrenciler(sube).catch(function () { return []; }) : Promise.resolve([]); }
+    var L = await OGR[sube], id = 'bgOg-' + sube.replace('/', '-');
+    if (!$(id)) { var dl = document.createElement('datalist'); dl.id = id; dl.innerHTML = (L || []).map(function (o) { return '<option value="' + esc(o.ad) + '">' + esc(o.no || '') + '</option>'; }).join(''); app.appendChild(dl); }
+    return id;
+  }
+  function kisiHtml(cls, k, ph) {
+    return '<input class="bg-sb" data-f="sinif" list="bgSubeL" placeholder="Şube" value="' + esc(k.sinif || '') + '"><input class="bg-og" data-f="ogrenci" placeholder="' + (ph || 'Öğrenci') + '" value="' + esc(k.ogrenci || k.ad || '') + '">';
+  }
+  function satirHtml(a) {
+    return '<div class="bg-sat"><input class="bg-tur" data-f="tur" list="bgTurL" value="' + esc(a.tur || '') + '" placeholder="Tür"><input class="bg-bas" data-f="baslik" value="' + esc(a.baslik || '') + '" placeholder="Başlık">' +
+      kisiHtml('', a) + '<button type="button" class="btn x bg-sil" title="Maddeyi sil" aria-label="Maddeyi sil">✕</button></div>';
+  }
+  function bagla(kap) {
+    kap.querySelectorAll('.bg-sb').forEach(function (sb) {
+      var og = sb.nextElementSibling;
+      async function guncel() { var id = await ogrYukle(sb.value); if (id) og.setAttribute('list', id); else og.removeAttribute('list'); }
+      sb.onchange = guncel; if (sb.value) guncel();
+    });
+    kap.querySelectorAll('.bg-sil').forEach(function (b) { b.onclick = function () { b.closest('.bg-sat').remove(); }; });
+  }
+
+  async function formEkrani(gun) {
     if (!gun) { location.hash = '#/evrak/belirli'; return; }
-    var h = hafiza(), k = h[gun.no] || {}, ben = (S && S.bilgi) || {};
+    app.innerHTML = '<p class="mut">Yükleniyor...</p>';
+    var hash = location.hash, ust = await ustOku(gun.no); if (location.hash !== hash) return;
+    var h = hafiza(), k = h[gun.no] || {}, ben = (S && S.bilgi) || {}, hz0 = hazir(gun, ust, k.tarih || bugun());
     var hzV = k.hazirlayanlar || h.hazirlayanlar || ((ben.ogretmen || (BEN && BEN.ogretmen) || '') + (BEN && BEN.ders ? ' - ' + BEN.ders : ''));
+    var akis = (k.akis && k.akis.length ? k.akis : hz0.akis).map(satirNorm).filter(Boolean);
+    var sunSay = +(k.sunucuSay || hz0.sunucu) === 2 ? 2 : 1, sun = (k.sunucular || []).concat([{}, {}]).slice(0, 2);
+    var subeL = (OPT.subeler ? OPT.subeler() : []).filter(Boolean);
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak/belirli">← Belirli Gün ve Haftalar</a></div>' +
       '<h1>' + esc(gun.ad) + '</h1><p class="mut">' + esc(gun.tarih) + '</p>' +
+      '<datalist id="bgSubeL">' + subeL.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' +
+      '<datalist id="bgTurL">' + TURLER.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' +
       '<section class="panel"><div class="grid2">' +
       '<label>Program tarihi <input type="date" id="bgT" value="' + esc(k.tarih || bugun()) + '"></label>' +
       '<label>Saat / ders <input id="bgS" value="' + esc(k.saat || '') + '" placeholder="5. ders ya da 10.30"></label>' +
       '<label>Yer <input id="bgY" value="' + esc(k.yer || '') + '" placeholder="Okul bahçesi"></label>' +
       '<label>Dilekçe tarihi <input type="date" id="bgD" value="' + esc(k.dilekceTarihi || bugun()) + '"></label></div>' +
-      '<label>Hazırlayan öğretmenler (her satıra: Ad SOYAD - Branş) <textarea id="bgH" rows="3">' + esc(hzV) + '</textarea></label>' +
-      '<label>Program akışı (her satır bir madde: Şiir (Başlık) - 6/A Öğrenci Adı) <textarea id="bgA" rows="8">' + esc((k.akis || AKIS_VARSAYILAN).join('\n')) + '</textarea></label>' +
-      '<label>Günün anlam ve önemi konuşması (isteğe bağlı) <textarea id="bgK" rows="6" placeholder="Konuşma metnini buraya yaz ya da yapıştır.">' + esc(k.konusma || '') + '</textarea></label>' +
-      '<label>Şiir ve yazılar (isteğe bağlı; başlık BÜYÜK harfle, aralarda boş satır) <textarea id="bgM" rows="6">' + esc(k.metinler || '') + '</textarea></label>' +
-      '<label>Pano yazısı (isteğe bağlı; her satır ayrı) <textarea id="bgP" rows="3">' + esc(k.pano || '') + '</textarea></label>' +
-      '<fieldset class="bg-parca"><legend>Belgede olsun</legend>' + [['dilekce', 'Dilekçe ve program akışı'], ['kapak', 'Kapak'], ['sunucu', 'Sunucu metni'], ['pano', 'Pano başlığı (yatay)']].map(function (p) {
+      '<label>Hazırlayan öğretmenler (her satıra: Ad SOYAD - Branş) <textarea id="bgH" rows="3">' + esc(hzV) + '</textarea></label></section>' +
+      '<section class="panel"><h2 style="margin-top:0">Sunucu</h2><label class="bg-ss">Sunucu sayısı <select id="bgSS"><option value="1"' + (sunSay === 1 ? ' selected' : '') + '>1 sunucu</option><option value="2"' + (sunSay === 2 ? ' selected' : '') + '>2 sunucu</option></select></label>' +
+      '<div id="bgSun">' + [0, 1].map(function (i) { return '<div class="bg-sat bg-sun" data-i="' + i + '"' + (i >= sunSay ? ' hidden' : '') + '><b class="bg-no">' + (i + 1) + '. sunucu</b>' + kisiHtml('', sun[i] || {}, 'Sunucu öğrenci') + '</div>'; }).join('') + '</div></section>' +
+      '<section class="panel"><h2 style="margin-top:0">Program akışı</h2><div class="bg-bas-sat mut"><span>Tür</span><span>Başlık</span><span>Şube</span><span>Öğrenci</span></div><div id="bgAk">' + akis.map(satirHtml).join('') + '</div>' +
+      '<div class="btns"><button type="button" class="btn x" id="bgEk">+ Madde ekle</button></div></section>' +
+      '<section class="panel"><h2 style="margin-top:0">İçerikler</h2>' +
+      '<label>Günün anlam ve önemi konuşması <textarea id="bgK" rows="8">' + esc(k.konusma != null ? k.konusma : hz0.konusma) + '</textarea></label>' +
+      '<label>Şiir ve yazılar (başlık BÜYÜK harfle, aralarda boş satır) <textarea id="bgM" rows="8">' + esc(k.metinler != null ? k.metinler : hz0.metinler) + '</textarea></label>' +
+      '<label>Pano kartları (her kart ayrı sayfa; kartlar arasında boş satır) <textarea id="bgP" rows="6">' + esc(k.pano != null ? k.pano : hz0.pano) + '</textarea></label>' +
+      '<div class="btns"><button type="button" class="btn x" id="bgHz">Hazır içeriğe dön</button>' + (yonetici() ? '<button type="button" class="btn" id="bgOrt">Bu içeriği tüm öğretmenler için kaydet</button>' + (ust ? '<button type="button" class="btn x" id="bgOrtSil">Ortak içeriği sil</button>' : '') : '') + '</div><div id="bgOrtSon"></div></section>' +
+      '<section class="panel"><fieldset class="bg-parca"><legend>Belgede olsun</legend>' + [['dilekce', 'Dilekçe ve program akışı'], ['kapak', 'Kapak'], ['sunucu', 'Sunucu metni'], ['pano', 'Pano (yatay)']].map(function (p) {
         return '<label class="sat"><input type="checkbox" data-parca="' + p[0] + '"' + (!k.parcalar || k.parcalar[p[0]] !== false ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('') + '</fieldset>' +
       '<div class="btns"><button class="btn o" type="button" id="bgKay">' + (F.belgeler ? 'Kaydet' : 'Word ve PDF indir') + '</button></div><div id="bgSon"></div></section>' +
       (F.belgeler ? '<section class="panel bkart-sayfa"><h2 style="margin-top:0">Bu karttaki belgeler</h2><div id="evBel" class="mut">Yükleniyor...</div></section>' : '');
+    bagla(app);
+    $('bgSS').onchange = function () { var n = +$('bgSS').value; app.querySelectorAll('.bg-sun').forEach(function (d) { d.hidden = +d.getAttribute('data-i') >= n; }); };
+    $('bgEk').onclick = function () { var d = document.createElement('div'); d.innerHTML = satirHtml({ tur: 'Şiir' }); var s = d.firstChild; $('bgAk').appendChild(s); bagla(s.parentNode); s.querySelector('.bg-bas').focus(); };
+    $('bgHz').onclick = async function () {
+      var u2 = await ustOku(gun.no), hz = hazir(gun, u2, $('bgT').value);
+      $('bgK').value = hz.konusma; $('bgM').value = hz.metinler; $('bgP').value = hz.pano;
+      var eski = akisOku(), sec = {}; eski.forEach(function (a) { sec[UP(a.tur + '|' + a.baslik)] = a; });
+      $('bgAk').innerHTML = hz.akis.map(function (a) { var e = sec[UP(a.tur + '|' + (a.baslik || ''))]; return satirHtml(e ? Object.assign({}, a, { sinif: e.sinif, ogrenci: e.ogrenci }) : a); }).join(''); bagla($('bgAk'));
+      $('bgSS').value = String(hz.sunucu); $('bgSS').onchange();
+    };
+    function akisOku() { return Array.prototype.map.call($('bgAk').querySelectorAll('.bg-sat'), function (r) { var o = {}; r.querySelectorAll('[data-f]').forEach(function (i) { o[i.getAttribute('data-f')] = bos(i.value); }); return o; }).filter(function (a) { return a.tur; }); }
+    function sunOku() { return Array.prototype.map.call(app.querySelectorAll('.bg-sun'), function (r) { return { sinif: bos(r.querySelector('[data-f=sinif]').value).replace('-', '/'), ad: bos(r.querySelector('[data-f=ogrenci]').value) }; }); }
+    if ($('bgOrt')) $('bgOrt').onclick = async function () {
+      var v = { akis: akisOku().map(function (a) { return { tur: a.tur, baslik: a.baslik }; }), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, sunucu: +$('bgSS').value };
+      try { await F.depo.kaydet(ustAnahtar(gun.no), v); $('bgOrtSon').innerHTML = F.depo.uyari ? '<p class="bad">' + esc(F.depo.uyari) + '</p>' : '<p class="ok">Kaydedildi. Öğretmenler bu günü açınca bu içerik gelir (öğrenci seçimleri kaydedilmez).</p>'; }
+      catch (e) { $('bgOrtSon').innerHTML = '<p class="bad">Kaydedilemedi: ' + esc(e.message) + '</p>'; }
+    };
+    if ($('bgOrtSil')) $('bgOrtSil').onclick = async function () { try { await F.depo.sil(ustAnahtar(gun.no)); $('bgOrtSon').innerHTML = '<p class="ok">Ortak içerik silindi; öğretmenler sistemdeki hazır içeriği görür.</p>'; this.remove(); } catch (e) { $('bgOrtSon').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; } };
     function liste() { if (F.belgeler && F.belgeler.kutu && $('evBel')) F.belgeler.kutu($('evBel'), function (x) { return x.aile === 'belirli' && String(x.sablonAd || '') === 'belirli-' + gun.no; }, ''); }
     liste();
     $('bgKay').onclick = async function () {
       var b = this, son = $('bgSon'), par = {}; app.querySelectorAll('[data-parca]').forEach(function (c) { par[c.getAttribute('data-parca')] = c.checked; });
       var v = { tarih: $('bgT').value, saat: $('bgS').value.trim(), yer: $('bgY').value.trim(), dilekceTarihi: $('bgD').value, hazirlayanlar: $('bgH').value.split('\n').map(bos).filter(Boolean),
-        akis: $('bgA').value.split('\n').map(bos).filter(Boolean), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, parcalar: par };
+        akis: akisOku(), sunucuSay: +$('bgSS').value, sunucular: sunOku(), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, parcalar: par };
       var h2 = hafiza(); h2[gun.no] = v; h2.hazirlayanlar = $('bgH').value; hafizaYaz(h2);
       var D = Object.assign({ okul: ben.okul || '', yil: ben.yil || '', mudur: ben.mudur || '' }, v);
       var R = bloklar(gun, D);
@@ -229,5 +372,5 @@
     };
   }
 
-  F.belirliGun = { LISTE: LISTE, bul: bul, akisCoz: akisCoz, turTani: turTanı, bloklar: bloklar, render: render, AKIS_VARSAYILAN: AKIS_VARSAYILAN };
+  F.belirliGun = { LISTE: LISTE, bul: bul, ara: ara, akisCoz: akisCoz, satirNorm: satirNorm, turTani: turTanı, hazir: hazir, bloklar: bloklar, render: render, AKIS_VARSAYILAN: AKIS_VARSAYILAN, basHarf: basHarf };
 })(typeof window !== 'undefined' ? window : this);
