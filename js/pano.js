@@ -117,27 +117,38 @@
     return svgAc(s + parca.join(''));
   }
 
-  /* ---------- harf kartları: 8 kart bir sayfada, her kartın altında ait olduğu kelime ---------- */
-  function harfler(o, t) {
-    var R = renkler(t, false), kartlar = [];
-    UP(o.baslik).split(/\s+/).filter(Boolean).forEach(function (kel) {
+  /* ---------- harf kartları: pano harfleri gibi HER HARF AYRI DİKEY A4 (beyaz zemin, harf sayfayı doldurur, kenarından kesilir);
+     altta ait olduğu kelime ve sıra no ("DÜNYA · 2/19") ---------- */
+  var DW = 990, DH = 1500;
+  function harfKartlari(baslik) {
+    var kartlar = [];
+    UP(baslik).split(/\s+/).filter(Boolean).forEach(function (kel) {
       var temiz = kel.replace(/[^A-ZÇĞİÖŞÜÂÎÛ0-9’']/g, '');
-      Array.from(temiz).forEach(function (h) { if (/[’']/.test(h) && kartlar.length) { kartlar[kartlar.length - 1].h += '’'; return; } kartlar.push({ h: h, k: kel.replace(/[^A-ZÇĞİÖŞÜÂÎÛ0-9’']/g, '') }); });
+      Array.from(temiz).forEach(function (h) { if (/[’']/.test(h) && kartlar.length) { kartlar[kartlar.length - 1].h += '’'; return; } kartlar.push({ h: h, k: temiz }); });
     });
-    var S = [], kw = 330, kh = 420, gx = (W - 4 * kw) / 5, gy = (H - 2 * kh) / 3;
-    for (var p = 0; p < kartlar.length; p += 8) {
-      var s = '<rect width="' + W + '" height="' + H + '" fill="#fff"/>';
-      kartlar.slice(p, p + 8).forEach(function (k, j) {
-        var x = gx + (j % 4) * (kw + gx), y = gy + Math.floor(j / 4) * (kh + gy), c = R[(p + j) % R.length], hb = k.h.length > 1 ? 230 : 290;
-        s += '<rect x="' + (x - 8) + '" y="' + (y - 8) + '" width="' + (kw + 16) + '" height="' + (kh + 16) + '" rx="44" fill="none" stroke="#b8c0cc" stroke-width="2" stroke-dasharray="10 8"/>';
-        s += '<rect x="' + x + '" y="' + y + '" width="' + kw + '" height="' + kh + '" rx="38" fill="' + c + '"/>';
-        s += '<rect x="' + (x + 14) + '" y="' + (y + 14) + '" width="' + (kw - 28) + '" height="' + (kh - 28) + '" rx="28" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="16 12" opacity=".8"/>';
-        s += '<text x="' + (x + kw / 2) + '" y="' + (y + kh / 2 + hb * 0.36) + '" font-size="' + hb + '" text-anchor="middle" font-family=\'' + FONT + '\' font-weight="900" fill="#fff" stroke="' + koyu(c, .45) + '" stroke-width="14" stroke-linejoin="round" paint-order="stroke">' + esc(k.h) + '</text>';
-        s += '<text x="' + (x + kw / 2) + '" y="' + (y + kh - 34) + '" font-size="26" text-anchor="middle" font-family=\'' + FONT2 + '\' font-weight="700" fill="#fff" opacity=".9">' + esc(k.k) + '</text>';
-      });
-      S.push(svgAc(s));
-    }
-    return S;
+    return kartlar;
+  }
+  // harfin gerçek mürekkep kutusu (Ü noktaları, Ç/Ş çengeli dahil) → sayfaya sığdırma ölçeği
+  function harfOlcu(h) {
+    if (!OLC) { try { OLC = document.createElement('canvas').getContext('2d'); } catch (e) { OLC = null; } }
+    if (!OLC) return { w: h.length * 80, a: 72, d: /[ÇŞ]/.test(h) ? 20 : 0, sol: 0 };
+    OLC.font = '900 100px ' + FONT; var m = OLC.measureText(h);
+    var sol = m.actualBoundingBoxLeft != null ? m.actualBoundingBoxLeft : 0, sag = m.actualBoundingBoxRight != null ? m.actualBoundingBoxRight : m.width;
+    return { w: sol + sag, a: m.actualBoundingBoxAscent || 72, d: m.actualBoundingBoxDescent || 0, sol: sol, sag: sag };
+  }
+  function harfler(o, t) {
+    var R = renkler(t, false), K = harfKartlari(o.baslik);
+    return K.map(function (k, i) {
+      var c = R[i % R.length], m = harfOlcu(k.h), AW = 860, AH = 1170, s = Math.min(AW / m.w, AH / (m.a + m.d)) * 100;
+      var x = DW / 2 + ((m.sol || 0) - (m.sag != null ? m.sag : m.w)) * s / 200, y = 70 + (AH - (m.a + m.d) * s / 100) / 2 + m.a * s / 100, cz = Math.max(14, s * 0.028).toFixed(1);
+      var ort = 'x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + s.toFixed(1) + '" font-family=\'' + FONT + '\' font-weight="900"';
+      var svg = '<rect width="' + DW + '" height="' + DH + '" fill="#fff"/>' +
+        '<text ' + ort.replace('x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '"', 'x="' + (x + s * 0.025).toFixed(1) + '" y="' + (y + s * 0.03).toFixed(1) + '"') + ' fill="' + koyu(c, .55) + '" opacity=".25">' + esc(k.h) + '</text>' +
+        '<text ' + ort + ' fill="' + c + '" stroke="' + koyu(c, .45) + '" stroke-width="' + cz + '" stroke-linejoin="round" paint-order="stroke">' + esc(k.h) + '</text>' +
+        '<text ' + ort + ' fill="none" stroke="#fff" stroke-width="' + (cz * 0.35).toFixed(1) + '" stroke-dasharray="' + (cz * 1.4).toFixed(0) + ' ' + (cz * 1.1).toFixed(0) + '" opacity=".55" transform="translate(0 0)">' + esc(k.h) + '</text>' +
+        '<text x="' + DW / 2 + '" y="' + (DH - 70) + '" font-size="40" text-anchor="middle" font-family=\'' + FONT2 + '\' font-weight="700" fill="#9aa4b2">' + esc(k.k) + ' · ' + (i + 1) + '/' + K.length + '</text>';
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + DW + ' ' + DH + '" width="' + DW + '" height="' + DH + '">' + svg + '</svg>';
+    });
   }
 
   /* ---------- söz kartları ---------- */
@@ -170,7 +181,7 @@
   function svgler(o) {
     var t = tema(o.baslik + ' ' + (o.ad || '')), z = zeminBul(t, o.zemin), p = Object.assign({ afis: true, harf: true, soz: true, sus: true }, o.parca || {}), L = [];
     if (p.afis) L.push({ tur: 'afis', svg: afis(o, t, z) });
-    if (p.harf) harfler(o, t).forEach(function (s) { L.push({ tur: 'harf', svg: s }); });
+    if (p.harf) harfler(o, t).forEach(function (s) { L.push({ tur: 'harf', svg: s, dikey: true }); });
     if (p.soz) sozler(o, t, z).forEach(function (s) { L.push({ tur: 'soz', svg: s }); });
     if (p.sus) susler(o, t).forEach(function (s) { L.push({ tur: 'sus', svg: s }); });
     return L;
@@ -179,10 +190,10 @@
   /* ---------- resme çevirme ---------- */
   function jpeg(c) { return new Promise(function (ok, no) { c.toBlob(function (b) { if (!b) return no(new Error('Pano görseli oluşturulamadı.')); b.arrayBuffer().then(function (a) { ok(new Uint8Array(a)); }, no); }, 'image/jpeg', 0.86); }); }
   function resimYukle(src) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('Görsel okunamadı.')); }; im.src = src; }); }
-  function tuval() { var c = document.createElement('canvas'); c.width = PX; c.height = PY; var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PX, PY); return { c: c, x: x }; }
-  async function svgJpeg(svg) {
+  function tuval(dikey) { var c = document.createElement('canvas'); c.width = dikey ? PY : PX; c.height = dikey ? PX : PY; var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return { c: c, x: x }; }
+  async function svgJpeg(svg, dikey) {
     var u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    try { var im = await resimYukle(u), T = tuval(); T.x.drawImage(im, 0, 0, PX, PY); return await jpeg(T.c); } finally { URL.revokeObjectURL(u); }
+    try { var im = await resimYukle(u), T = tuval(dikey); T.x.drawImage(im, 0, 0, T.c.width, T.c.height); return await jpeg(T.c); } finally { URL.revokeObjectURL(u); }
   }
   // kendi görseli (Blob/File ya da bayt) → beyaz A4 yatay sayfaya oranı korunarak sığdırılmış JPEG
   async function gorselJpeg(g) {
@@ -194,7 +205,8 @@
   }
   async function resimler(o) {
     var L = svgler(o), out = [];
-    for (var i = 0; i < L.length; i++) out.push({ veri: await svgJpeg(L[i].svg), gen: 750, yuk: 495, tur: L[i].tur });
+    // dikey: A4 dikey yazı alanı 481,9 × 728,5 nk içinde aynı oran (990:1500)
+    for (var i = 0; i < L.length; i++) out.push(L[i].dikey ? { veri: await svgJpeg(L[i].svg, true), gen: 470, yuk: 712, dikey: true, tur: L[i].tur } : { veri: await svgJpeg(L[i].svg), gen: 750, yuk: 495, tur: L[i].tur });
     var G = o.gorseller || [];
     for (var j = 0; j < G.length; j++) out.push({ veri: await gorselJpeg(G[j]), gen: 750, yuk: 495, tur: 'gorsel' });
     return out;

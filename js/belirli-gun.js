@@ -282,7 +282,12 @@
       });
     }
     if (parca.pano && D.panoResim) {
-      D.panoResim.forEach(function (r, i) { var rb = { t: 'resim', veri: r.veri, gen: r.gen || 750, yuk: r.yuk || 495 }; if (!i) rb.bolum = 'yatay'; sayfa(rb); B.push(rb); });
+      var yon = null;
+      D.panoResim.forEach(function (r) {
+        var dk = !!r.dikey, rb = { t: 'resim', veri: r.veri, gen: r.gen || (dk ? 470 : 750), yuk: r.yuk || (dk ? 712 : 495) };
+        if (yon !== dk) { rb.bolum = dk ? 'dikey' : 'yatay'; yon = dk; }
+        sayfa(rb); B.push(rb);
+      });
     } else if (parca.pano) {
       var YK = (T().SAYFA_Y && T().SAYFA_Y.icGen) || 770, YY = 560;
       var pb = P(adU, { hiza: 'orta', b: true, boy: adU.length > 40 ? 40 : 54, once: 110, sonra: 24, bolum: 'yatay' }); sayfa(pb); B.push(pb);
@@ -413,7 +418,7 @@
       onZ = setTimeout(function () {
         if (!F.pano || !$('bgOn')) return;
         var L = F.pano.svgler(panoGirdi(gun, { pano: $('bgP').value, panoAyar: panoAyarOku(), okul: ben.okul || '' }));
-        $('bgOn').innerHTML = L.map(function (x) { return '<div class="pano-kucuk">' + x.svg.replace(/ width="1500" height="990"/, '') + '</div>'; }).join('') +
+        $('bgOn').innerHTML = L.map(function (x) { return '<div class="pano-kucuk' + (x.dikey ? ' dikey' : '') + '">' + x.svg.replace(/ width="\d+" height="\d+"/, '') + '</div>'; }).join('') +
           GOR.map(function (g) { return '<div class="pano-kucuk gorsel"><img alt="" src="' + g.url + '"></div>'; }).join('');
       }, 250);
     }
