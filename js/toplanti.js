@@ -650,11 +650,23 @@
     return '<w:sectPr><w:pgSz w:w="' + tw(S.gen) + '" w:h="' + tw(S.yuk) + '"' + (S.gen > S.yuk ? ' w:orient="landscape"' : '') + '/><w:pgMar w:top="' + tw(S.ust) + '" w:right="' + tw(S.sag) + '" w:bottom="' + tw(S.alt) + '" w:left="' + tw(S.sol) + '" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
   }
   function bolumS(v) { return v === 'yatay' ? SAYFA_Y : SAYFA; }
-  function govdeWord(B) {
+  /* resim bloğu {t:'resim', veri: JPEG baytları, gen, yuk (punto)}: ortalı satır içi resim */
+  function resimWord(b, sect, R) {
+    R.push(b.veri);
+    var n = R.length, cx = Math.round(b.gen * 12700), cy = Math.round(b.yuk * 12700);
+    return '<w:p><w:pPr>' + (b.birlikte ? '<w:keepNext/>' : '') + (b.yeniSayfa ? '<w:pageBreakBefore/>' : '') + '<w:spacing w:before="' + tw(b.once || 0) + '" w:after="' + tw(b.sonra || 0) + '" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>' + (sect || '') + '</w:pPr>' +
+      '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + n + '" name="Resim ' + n + '"/>' +
+      '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:nvPicPr><pic:cNvPr id="' + n + '" name="resim' + n + '.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdR' + n + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+  }
+  function govdeWord(B, R) {
     var s = '', cur = SAYFA;
+    R = R || [];
     B.forEach(function (b, i) {
       if (b.bolum) cur = bolumS(b.bolum);
       var sonr = B[i + 1], sect = sonr && sonr.bolum ? sectWord(cur) : ''; // sonraki blok yeni bölüm: bu bölüm burada biter
+      if (b.t === 'resim') { s += resimWord(b, sect, R); return; }
       if (b.t === 'p') { var q = sect ? Object.assign({}, b, { _sect: sect }) : b; s += pWord(q); }
       else {
         if (b.once) s += aralikWord(b.once, true);
@@ -673,12 +685,14 @@
   async function wordYaz(B, JSZip) {
     var Z = JSZip || root.JSZip; if (!Z) throw new Error('JSZip yüklenmedi (sayfayı yenile).');
     var z = new Z();
-    z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>');
+    z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>');
     z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-    z.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>');
     z.file('word/styles.xml', STIL); z.file('word/settings.xml', AYAR);
-    var g = govdeWord(B);
-    z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + g.xml + sectWord(g.son) + '</w:body></w:document>');
+    var R = [], g = govdeWord(B, R);
+    z.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+      R.map(function (v, i) { return '<Relationship Id="rIdR' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/resim' + (i + 1) + '.jpeg"/>'; }).join('') + '</Relationships>');
+    R.forEach(function (v, i) { z.file('word/media/resim' + (i + 1) + '.jpeg', v); });
+    z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>' + g.xml + sectWord(g.son) + '</w:body></w:document>');
     return await z.generateAsync({ type: 'uint8array' });
   }
 

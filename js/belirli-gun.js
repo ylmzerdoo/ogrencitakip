@@ -93,6 +93,68 @@
   function basHarf(s) { return bos(s).split(' ').map(function (w) { return w ? UP(w.charAt(0)) + KU(w.slice(1)) : w; }).join(' '); }
 
   /* ---------- hazır içerik ---------- */
+  /* pano yazısı → kartlar [{sat:[satır], kim}] (kartlar boş satırla ayrılır; " / " satır kırar; sondaki " — Kaynak" ayrı) */
+  function panoKartlar(metin) {
+    return String(metin || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (kart) {
+      var kim = '', m = /\s[—–-]\s([^—–\n]{3,60})$/.exec(kart); if (m && /[A-ZÇĞİÖŞÜ]{3,}|Atasözü/.test(m[1])) { kim = bos(m[1]); kart = kart.slice(0, m.index); }
+      return { sat: kart.split(/\s\/\s|\n/).map(bos).filter(Boolean), kim: kim };
+    });
+  }
+  /* pano görsellerinin girdisi (FEN.pano): ilk kısa kart afişin sloganı olur, söz kartlarında tekrar edilmez */
+  function panoGirdi(gun, D) {
+    var K = panoKartlar(D.pano), ay = D.panoAyar || {}, ilk = K[0], slogan = '';
+    var p = { afis: ay.afis !== false, harf: ay.harf !== false, soz: ay.soz !== false, sus: ay.sus !== false };
+    if (p.afis && ilk && !ilk.kim && ilk.sat.join(' ').length <= 80) { slogan = ilk.sat.join(' '); K = K.slice(1); }
+    return { ad: gun.ad, baslik: gun.ad, tarih: gun.tarih && /^\d/.test(gun.tarih) && gun.tarih.length <= 16 ? gun.tarih : '', slogan: slogan, okul: D.okul || '',
+      kartlar: K, zemin: ay.zemin || 'oto', parca: p, tohum: gun.no, gorseller: D.gorseller || [] };
+  }
+
+  /* ---------- gerçek tarih (yaklaşanlar için) ---------- */
+  var AY_RE = '(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)';
+  function ayNo(s) { for (var i = 0; i < AYLAR.length; i++) if (KU(AYLAR[i]) === KU(s)) return i; return -1; }
+  function gunEkle(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+  function pzt(d) { return gunEkle(d, -((d.getDay() + 6) % 7)); }
+  var SIRA = { ilk: 1, birinci: 1, ikinci: 2, 'üçüncü': 3, son: -1 };
+  function aralik(t, Y) {
+    var m, a, d;
+    if ((m = new RegExp('^(\\d{1,2})\\s+' + AY_RE + '\\s*-\\s*(\\d{1,2})\\s+' + AY_RE, 'i').exec(t))) return [new Date(Y, ayNo(m[2]), +m[1]), new Date(Y, ayNo(m[4]), +m[3])];
+    if ((m = new RegExp('^(\\d{1,2})\\s*-\\s*(\\d{1,2})\\s+' + AY_RE, 'i').exec(t))) return [new Date(Y, ayNo(m[3]), +m[1]), new Date(Y, ayNo(m[3]), +m[2])];
+    if ((m = new RegExp('^(\\d{1,2})\\s+' + AY_RE + '.*içine alan hafta', 'i').exec(t))) { d = pzt(new Date(Y, ayNo(m[2]), +m[1])); return [d, gunEkle(d, 6)]; }
+    if ((m = new RegExp('^(\\d{1,2})\\s+' + AY_RE + '$', 'i').exec(t))) { d = new Date(Y, ayNo(m[2]), +m[1]); return [d, d]; }
+    if ((m = new RegExp(AY_RE + ' ayının son pazartesi', 'i').exec(t))) { a = ayNo(m[1]); d = new Date(Y, a + 1, 0); while (d.getDay() !== 1) d = gunEkle(d, -1); return [d, gunEkle(d, 6)]; }
+    if ((m = new RegExp(AY_RE + ' ayının (ilk|birinci|ikinci|üçüncü|\\d)\\.?\\s*(cumartesi|pazar)', 'i').exec(t))) {
+      a = ayNo(m[1]); var n = SIRA[KU(m[2])] || +m[2], gun = /cumartesi/i.test(m[3]) ? 6 : 0; d = new Date(Y, a, 1);
+      while (d.getDay() !== gun) d = gunEkle(d, 1); d = gunEkle(d, 7 * (n - 1)); return [d, d];
+    }
+    if ((m = new RegExp(AY_RE + ' ayının (ilk|son|\\d)\\.?\\s*haftası', 'i').exec(t))) {
+      a = ayNo(m[1]); var ilk = new Date(Y, a, 1), h1 = pzt(ilk); if ([5, 6, 0].indexOf(ilk.getDay()) >= 0) h1 = gunEkle(h1, 7);
+      d = KU(m[2]) === 'son' ? pzt(new Date(Y, a + 1, 0)) : gunEkle(h1, 7 * ((SIRA[KU(m[2])] || +m[2]) - 1));
+      if (/perşembe/i.test(t)) { d = gunEkle(d, 3); return [d, d]; }
+      return [d, gunEkle(d, 6)];
+    }
+    return null;
+  }
+  // bugünden sonraki (ya da süren) ilk gerçekleşme {bas, son}; tarihi hesaplanamayan gün null
+  function tarihBul(gun, bugunD) {
+    var b = bugunD || new Date(), bg = new Date(b.getFullYear(), b.getMonth(), b.getDate()), r = aralik(gun.tarih, bg.getFullYear());
+    if (!r) return null;
+    if (r[1] < bg) r = aralik(gun.tarih, bg.getFullYear() + 1);
+    return { bas: r[0], son: r[1] };
+  }
+  function rozet(gun, bugunD) {
+    var t = tarihBul(gun, bugunD); if (!t) return null;
+    var b = bugunD || new Date(), bg = new Date(b.getFullYear(), b.getMonth(), b.getDate()), fark = Math.round((t.bas - bg) / 864e5);
+    if (fark <= 0) return { m: t.bas.getTime() === t.son.getTime() ? 'Bugün' : 'Bu hafta', simdi: true, fark: fark };
+    if (fark === 1) return { m: 'Yarın', fark: 1 };
+    if (fark < 14) return { m: fark + ' gün sonra', fark: fark };
+    if (fark < 60) return { m: Math.round(fark / 7) + ' hafta sonra', fark: fark };
+    return { m: '', fark: fark };
+  }
+  function yaklasanlar(bugunD, n) {
+    return LISTE.map(function (x) { var t = tarihBul(x, bugunD); return t ? { x: x, t: t } : null; }).filter(Boolean)
+      .sort(function (a, b) { return a.t.bas - b.t.bas || a.x.no - b.x.no; }).slice(0, n || 8).map(function (a) { return a.x; });
+  }
+
   /* ust: yöneticinin herkes için kaydettiği içerik (depo 'belirli/<no>.json') — {akis:[{tur,baslik}], konusma, metinler, pano, sunucu} */
   function hazir(gun, ust, tarih) {
     var c = (F.belirliIcerik || {})[gun.no] || {}, o = ust || {};
@@ -219,14 +281,15 @@
         sat.forEach(function (s, i) { B.push(P(bos(s), uzun ? { ilk: 35.4, sonra: 6 } : { hiza: 'sol', sol: 60, sonra: i === sat.length - 1 ? 8 : 0, satirBirlikte: true })); });
       });
     }
-    if (parca.pano) {
+    if (parca.pano && D.panoResim) {
+      D.panoResim.forEach(function (r, i) { var rb = { t: 'resim', veri: r.veri, gen: r.gen || 750, yuk: r.yuk || 495 }; if (!i) rb.bolum = 'yatay'; sayfa(rb); B.push(rb); });
+    } else if (parca.pano) {
       var YK = (T().SAYFA_Y && T().SAYFA_Y.icGen) || 770, YY = 560;
       var pb = P(adU, { hiza: 'orta', b: true, boy: adU.length > 40 ? 40 : 54, once: 110, sonra: 24, bolum: 'yatay' }); sayfa(pb); B.push(pb);
       B.push(P(gun.tarih && /\d/.test(gun.tarih) ? UP(gun.tarih) : uzunTarih(D.tarih).replace(/\s\S+$/, ''), { hiza: 'orta', b: true, boy: 28, sonra: 24 }));
       B.push(P(okulU, { hiza: 'orta', boy: 18 }));
-      String(D.pano || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (kart) {
-        var kim = '', m = /\s[—–-]\s([^—–\n]{3,60})$/.exec(kart); if (m && /[A-ZÇĞİÖŞÜ]{3,}|Atasözü/.test(m[1])) { kim = bos(m[1]); kart = kart.slice(0, m.index); }
-        var sat = kart.split(/\s\/\s|\n/).map(bos).filter(Boolean), uz = sat.join(' ').length;
+      panoKartlar(D.pano).forEach(function (pk) {
+        var kim = pk.kim, sat = pk.sat, uz = sat.join(' ').length;
         var boy = uz <= 40 ? 60 : uz <= 90 ? 46 : uz <= 170 ? 36 : 28, satS = sat.reduce(function (t, s) { return t + Math.max(1, Math.ceil(s.length * boy * 0.5 / YK)); }, 0);
         var once = Math.max(20, Math.round((YY - satS * boy * 1.2 - (kim ? 40 : 0)) / 2));
         sat.forEach(function (s, i) { var p = P(s, { hiza: 'orta', b: true, boy: boy, once: i ? 0 : once, sonra: 6, satirBirlikte: true }); if (!i) p.yeniSayfa = true; B.push(p); });
@@ -253,23 +316,29 @@
   function render(el, ctx, args, opt) {
     app = el; S = ctx.S; BEN = ctx.BEN; OPT = opt || {};
     if (args[0]) return formEkrani(bul(args[0]));
-    var buAy = new Date().getMonth() + 1, sAra = sessionStorage.getItem('fen_bg_ara') || '', sAy = sessionStorage.getItem('fen_bg_ay') || '';
+    /* sade liste: arama kutusu + ay düğmeleri; boşken yalnız yaklaşan günler */
+    var sAra = sessionStorage.getItem('fen_bg_ara') || '', sAy = sessionStorage.getItem('fen_bg_ay') || '';
+    if (!/^\d{1,2}$/.test(sAy)) sAy = '';
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak">← Evrak</a></div><h1>Belirli Gün ve Haftalar</h1>' +
-      '<div class="bg-ara"><input id="bgAra" type="search" placeholder="Ara: Cumhuriyet, öğretmen, su…" value="' + esc(sAra) + '">' +
-      '<select id="bgAyS"><option value="">Bütün aylar</option>' + YIL_SIRA.map(function (a) { return '<option value="' + a + '"' + (String(a) === sAy ? ' selected' : '') + '>' + (a ? AYLAR[a - 1] : 'Tarihi değişenler') + '</option>'; }).join('') + '</select></div><div id="bgL"></div>';
-    function ciz(kaydir) {
-      var q = $('bgAra').value, ay = $('bgAyS').value, L = ara(q, ay), html = '';
-      sessionStorage.setItem('fen_bg_ara', q); sessionStorage.setItem('fen_bg_ay', ay);
-      YIL_SIRA.forEach(function (a) {
-        var G = L.filter(function (x) { return x.ay === a; }); if (!G.length) return;
-        html += '<section class="panel bg-ay' + (a === buAy ? ' bu-ay' : '') + '"><h2 style="margin-top:0">' + (a ? AYLAR[a - 1] : 'Tarihi değişenler') + '</h2><ul class="bg-liste">' +
-          G.map(function (x) { return '<li><a href="#/evrak/belirli/' + x.no + '"><span class="bg-ad">' + esc(x.ad) + '</span><span class="bg-tarih">' + esc(x.tarih) + '</span></a></li>'; }).join('') + '</ul></section>';
-      });
-      $('bgL').innerHTML = html || '<p class="mut">Bulunamadı.</p>';
-      if (kaydir) { var bu = app.querySelector('.bu-ay'); if (bu && bu.scrollIntoView) setTimeout(function () { bu.scrollIntoView({ block: 'start' }); }, 0); }
+      '<div class="bg-ara"><input id="bgAra" type="search" placeholder="Gün ya da hafta ara…" autocomplete="off" value="' + esc(sAra) + '"></div>' +
+      '<div class="bg-aylar" id="bgAylar"><button type="button" data-ay="">Yaklaşanlar</button>' + YIL_SIRA.map(function (a) { return '<button type="button" data-ay="' + a + '">' + (a ? AYLAR[a - 1] : 'Diğer') + '</button>'; }).join('') + '</div><div id="bgL"></div>';
+    function satir(x) {
+      var r = rozet(x);
+      return '<li><a href="#/evrak/belirli/' + x.no + '"><span class="bg-ad">' + esc(x.ad) + '</span><span class="bg-tarih">' + esc(x.tarih) + '</span>' +
+        (r && r.m ? '<span class="bg-rozet' + (r.simdi ? ' simdi' : '') + '">' + esc(r.m) + '</span>' : '') + '</a></li>';
     }
-    $('bgAra').oninput = function () { ciz(false); }; $('bgAyS').onchange = function () { ciz(false); };
-    ciz(!sAra && !sAy);
+    function ciz() {
+      var q = $('bgAra').value.trim(), L, bas = '';
+      sessionStorage.setItem('fen_bg_ara', q); sessionStorage.setItem('fen_bg_ay', sAy);
+      app.querySelectorAll('#bgAylar button').forEach(function (b) { b.classList.toggle('sec', b.getAttribute('data-ay') === sAy); });
+      if (q) { L = ara(q, sAy === '' ? undefined : sAy); bas = L.length + ' sonuç'; }
+      else if (sAy === '') { L = yaklasanlar(new Date(), 8); bas = 'Yaklaşan günler'; }
+      else { L = ara('', sAy); bas = +sAy ? AYLAR[+sAy - 1] : 'Tarihi değişen günler'; }
+      $('bgL').innerHTML = L.length ? '<h2 class="bg-bas">' + esc(bas) + '</h2><ul class="bg-satirlar">' + L.map(satir).join('') + '</ul>' : '<p class="mut">Bulunamadı.</p>';
+    }
+    $('bgAra').oninput = ciz;
+    $('bgAylar').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; sAy = b.getAttribute('data-ay'); ciz(); };
+    ciz();
   }
 
   /* öğrenci listeleri (şube → [{no, ad}]) */
@@ -306,7 +375,7 @@
     var hzV = k.hazirlayanlar || h.hazirlayanlar || ((ben.ogretmen || (BEN && BEN.ogretmen) || '') + (BEN && BEN.ders ? ' - ' + BEN.ders : ''));
     var akis = (k.akis && k.akis.length ? k.akis : hz0.akis).map(satirNorm).filter(Boolean);
     var sunSay = +(k.sunucuSay || hz0.sunucu) === 2 ? 2 : 1, sun = (k.sunucular || []).concat([{}, {}]).slice(0, 2);
-    var subeL = (OPT.subeler ? OPT.subeler() : []).filter(Boolean);
+    var subeL = (OPT.subeler ? OPT.subeler() : []).filter(Boolean), pAy = k.panoAyar || {}, GOR = [];
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak/belirli">← Belirli Gün ve Haftalar</a></div>' +
       '<h1>' + esc(gun.ad) + '</h1><p class="mut">' + esc(gun.tarih) + '</p>' +
       '<datalist id="bgSubeL">' + subeL.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' +
@@ -324,18 +393,46 @@
       '<section class="panel"><h2 style="margin-top:0">İçerikler</h2>' +
       '<label>Günün anlam ve önemi konuşması <textarea id="bgK" rows="8">' + esc(k.konusma != null ? k.konusma : hz0.konusma) + '</textarea></label>' +
       '<label>Şiir ve yazılar (başlık BÜYÜK harfle, aralarda boş satır) <textarea id="bgM" rows="8">' + esc(k.metinler != null ? k.metinler : hz0.metinler) + '</textarea></label>' +
-      '<label>Pano kartları (her kart ayrı sayfa; kartlar arasında boş satır) <textarea id="bgP" rows="6">' + esc(k.pano != null ? k.pano : hz0.pano) + '</textarea></label>' +
       '<div class="btns"><button type="button" class="btn x" id="bgHz">Hazır içeriğe dön</button>' + (yonetici() ? '<button type="button" class="btn" id="bgOrt">Bu içeriği tüm öğretmenler için kaydet</button>' + (ust ? '<button type="button" class="btn x" id="bgOrtSil">Ortak içeriği sil</button>' : '') : '') + '</div><div id="bgOrtSon"></div></section>' +
+      '<section class="panel"><h2 style="margin-top:0">Pano</h2>' +
+      '<div class="bg-parca">' + [['afis', 'Afiş'], ['harf', 'Harf kartları'], ['soz', 'Söz kartları'], ['sus', 'Kesme süsleri']].map(function (p) {
+        return '<label class="sat"><input type="checkbox" data-pano="' + p[0] + '"' + (pAy[p[0]] !== false ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('') + '</div>' +
+      '<label class="bg-ss">Zemin <select id="bgZ">' + [['oto', 'Temaya göre'], ['acik', 'Açık'], ['renkli', 'Renkli'], ['koyu', 'Koyu']].map(function (z) { return '<option value="' + z[0] + '"' + ((pAy.zemin || 'oto') === z[0] ? ' selected' : '') + '>' + z[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label>Pano yazıları (ilk kısa yazı afişin sloganı; her kart ayrı sayfa, aralarda boş satır) <textarea id="bgP" rows="6">' + esc(k.pano != null ? k.pano : hz0.pano) + '</textarea></label>' +
+      '<label>Kendi görselini ekle (JPG, PNG) <input type="file" id="bgG" accept="image/jpeg,image/png,image/webp" multiple></label><ul id="bgGL" class="bg-gorsel"></ul>' +
+      '<div id="bgOn" class="pano-onizleme"></div></section>' +
       '<section class="panel"><fieldset class="bg-parca"><legend>Belgede olsun</legend>' + [['dilekce', 'Dilekçe ve program akışı'], ['kapak', 'Kapak'], ['sunucu', 'Sunucu metni'], ['pano', 'Pano (yatay)']].map(function (p) {
         return '<label class="sat"><input type="checkbox" data-parca="' + p[0] + '"' + (!k.parcalar || k.parcalar[p[0]] !== false ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('') + '</fieldset>' +
       '<div class="btns"><button class="btn o" type="button" id="bgKay">' + (F.belgeler ? 'Kaydet' : 'Word ve PDF indir') + '</button></div><div id="bgSon"></div></section>' +
       (F.belgeler ? '<section class="panel bkart-sayfa"><h2 style="margin-top:0">Bu karttaki belgeler</h2><div id="evBel" class="mut">Yükleniyor...</div></section>' : '');
     bagla(app);
+    function panoAyarOku() { var o = { zemin: $('bgZ').value }; app.querySelectorAll('[data-pano]').forEach(function (c) { o[c.getAttribute('data-pano')] = c.checked; }); return o; }
+    var onZ = null;
+    function onizle() {
+      clearTimeout(onZ);
+      onZ = setTimeout(function () {
+        if (!F.pano || !$('bgOn')) return;
+        var L = F.pano.svgler(panoGirdi(gun, { pano: $('bgP').value, panoAyar: panoAyarOku(), okul: ben.okul || '' }));
+        $('bgOn').innerHTML = L.map(function (x) { return '<div class="pano-kucuk">' + x.svg.replace(/ width="1500" height="990"/, '') + '</div>'; }).join('') +
+          GOR.map(function (g) { return '<div class="pano-kucuk gorsel"><img alt="" src="' + g.url + '"></div>'; }).join('');
+      }, 250);
+    }
+    function gorselListe() {
+      $('bgGL').innerHTML = GOR.map(function (g, i) { return '<li><span>' + esc(g.ad) + '</span><button type="button" class="btn x" data-gsil="' + i + '" aria-label="Görseli kaldır">✕</button></li>'; }).join('');
+      onizle();
+    }
+    $('bgG').onchange = function () {
+      Array.prototype.forEach.call(this.files || [], function (f) { if (/^image\//.test(f.type) && f.size <= 15e6) GOR.push({ ad: f.name, dosya: f, url: URL.createObjectURL(f) }); });
+      this.value = ''; gorselListe();
+    };
+    $('bgGL').onclick = function (e) { var b = e.target.closest('[data-gsil]'); if (!b) return; var g = GOR.splice(+b.getAttribute('data-gsil'), 1)[0]; if (g) URL.revokeObjectURL(g.url); gorselListe(); };
+    $('bgP').oninput = onizle; $('bgZ').onchange = onizle; app.querySelectorAll('[data-pano]').forEach(function (c) { c.onchange = onizle; });
+    onizle();
     $('bgSS').onchange = function () { var n = +$('bgSS').value; app.querySelectorAll('.bg-sun').forEach(function (d) { d.hidden = +d.getAttribute('data-i') >= n; }); };
     $('bgEk').onclick = function () { var d = document.createElement('div'); d.innerHTML = satirHtml({ tur: 'Şiir' }); var s = d.firstChild; $('bgAk').appendChild(s); bagla(s.parentNode); s.querySelector('.bg-bas').focus(); };
     $('bgHz').onclick = async function () {
       var u2 = await ustOku(gun.no), hz = hazir(gun, u2, $('bgT').value);
-      $('bgK').value = hz.konusma; $('bgM').value = hz.metinler; $('bgP').value = hz.pano;
+      $('bgK').value = hz.konusma; $('bgM').value = hz.metinler; $('bgP').value = hz.pano; onizle();
       var eski = akisOku(), sec = {}; eski.forEach(function (a) { sec[UP(a.tur + '|' + a.baslik)] = a; });
       $('bgAk').innerHTML = hz.akis.map(function (a) { var e = sec[UP(a.tur + '|' + (a.baslik || ''))]; return satirHtml(e ? Object.assign({}, a, { sinif: e.sinif, ogrenci: e.ogrenci }) : a); }).join(''); bagla($('bgAk'));
       $('bgSS').value = String(hz.sunucu); $('bgSS').onchange();
@@ -353,13 +450,18 @@
     $('bgKay').onclick = async function () {
       var b = this, son = $('bgSon'), par = {}; app.querySelectorAll('[data-parca]').forEach(function (c) { par[c.getAttribute('data-parca')] = c.checked; });
       var v = { tarih: $('bgT').value, saat: $('bgS').value.trim(), yer: $('bgY').value.trim(), dilekceTarihi: $('bgD').value, hazirlayanlar: $('bgH').value.split('\n').map(bos).filter(Boolean),
-        akis: akisOku(), sunucuSay: +$('bgSS').value, sunucular: sunOku(), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, parcalar: par };
+        akis: akisOku(), sunucuSay: +$('bgSS').value, sunucular: sunOku(), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, parcalar: par, panoAyar: panoAyarOku() };
       var h2 = hafiza(); h2[gun.no] = v; h2.hazirlayanlar = $('bgH').value; hafizaYaz(h2);
       var D = Object.assign({ okul: ben.okul || '', yil: ben.yil || '', mudur: ben.mudur || '' }, v);
       var R = bloklar(gun, D);
       if (R.eksik.length) { son.innerHTML = '<p class="bad">Doldur: ' + esc(R.eksik.join(', ')) + '</p>'; return; }
       b.disabled = true; son.innerHTML = '<p class="mut">Hazırlanıyor...</p>';
       try {
+        if (par.pano !== false && F.pano) {
+          D.gorseller = GOR.map(function (g) { return g.dosya; });
+          D.panoResim = await F.pano.resimler(panoGirdi(gun, D));
+          R = bloklar(gun, D);
+        }
         var word = await T().wordYaz(R.bloklar), pdf = null;
         try { pdf = F.toplantiPdf ? (await F.toplantiPdf.yaz(R.bloklar)).bayt : null; } catch (e) { pdf = null; }
         var ad = gun.ad + ' Programı', uy = R.uyari.length ? '<p class="uyari">' + esc(R.uyari.join(' ')) + '</p>' : '';
@@ -372,5 +474,6 @@
     };
   }
 
-  F.belirliGun = { LISTE: LISTE, bul: bul, ara: ara, akisCoz: akisCoz, satirNorm: satirNorm, turTani: turTanı, hazir: hazir, bloklar: bloklar, render: render, AKIS_VARSAYILAN: AKIS_VARSAYILAN, basHarf: basHarf };
+  F.belirliGun = { LISTE: LISTE, bul: bul, ara: ara, akisCoz: akisCoz, satirNorm: satirNorm, turTani: turTanı, hazir: hazir, bloklar: bloklar, render: render, AKIS_VARSAYILAN: AKIS_VARSAYILAN, basHarf: basHarf,
+    panoKartlar: panoKartlar, panoGirdi: panoGirdi, tarihBul: tarihBul, rozet: rozet, yaklasanlar: yaklasanlar };
 })(typeof window !== 'undefined' ? window : this);

@@ -423,7 +423,21 @@ body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;paddin
 .bg-ad{font-weight:600}.bg-tarih{font-size:.85em;color:#5b6676}
 .bg-ay.bu-ay{border-left:4px solid #e07b1a}
 .bg-parca{border:1px solid #d6dde8;border-radius:8px;padding:8px 12px;margin:10px 0}.bg-parca .sat{display:inline-flex;align-items:center;gap:6px;margin-right:16px}
-.bg-ara{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.bg-ara input{flex:1 1 240px;min-width:0}.bg-ara select{flex:0 1 200px}
+.bg-ara{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.bg-ara input{flex:1 1 240px;min-width:0;font-size:1.05em;padding:12px 14px;border-radius:12px}.bg-ara select{flex:0 1 200px}
+.bg-aylar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:0 0 6px;scrollbar-width:thin}
+.bg-aylar button{flex:0 0 auto;width:auto;margin:0;border:1px solid #d6dde8;background:#fff;color:inherit;border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;font:inherit}
+.bg-aylar button.sec{background:#1e4e8c;color:#fff;border-color:#1e4e8c}
+.bg-bas{font-size:1em;color:#5b6676;margin:8px 0 6px}
+.bg-satirlar{list-style:none;margin:0;padding:0;border:1px solid #d6dde8;border-radius:12px;background:#fff;overflow:hidden}
+.bg-satirlar li+li{border-top:1px solid #eef1f5}
+.bg-satirlar a{display:flex;align-items:center;gap:12px;padding:12px 14px;text-decoration:none;color:inherit;min-height:52px}
+.bg-satirlar a:hover{background:#f3f7fc}.bg-satirlar .bg-ad{flex:1 1 auto}.bg-satirlar .bg-tarih{white-space:nowrap}
+.bg-rozet{font-size:.8em;padding:3px 9px;border-radius:999px;background:#fff1e0;color:#a85400;white-space:nowrap}.bg-rozet.simdi{background:#e3f6e8;color:#1c7a3a}
+@media (max-width:640px){.bg-satirlar a{flex-wrap:wrap;gap:4px 10px}.bg-satirlar .bg-ad{flex:1 1 100%}}
+.pano-onizleme{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
+.pano-kucuk{border:1px solid #d6dde8;border-radius:8px;overflow:hidden;aspect-ratio:1500/990;background:#fff}
+.pano-kucuk svg,.pano-kucuk img{width:100%;height:100%;display:block;object-fit:contain}
+.bg-gorsel{list-style:none;margin:6px 0;padding:0}.bg-gorsel li{display:flex;align-items:center;gap:8px;margin:4px 0}.bg-gorsel span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bg-sat{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(120px,1.5fr) 80px minmax(130px,1.5fr) 44px;gap:6px;align-items:center;margin:0 0 6px}
 .bg-sat input{min-width:0;width:100%}.bg-sil{min-height:40px;padding:0}
 .bg-sun{grid-template-columns:110px 80px minmax(140px,1fr)}.bg-no{font-weight:600}.bg-ss{max-width:220px;display:block;margin-bottom:8px}

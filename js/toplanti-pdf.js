@@ -70,6 +70,7 @@
   // bir bloğun ölçüsü (satırlar, yükseklik); Word için de bölünmeme kararında kullanılır
   function olcBlok(b, olc, SAY) {
     var HU = F.toplanti.HUCRE;
+    if (b.t === 'resim') { b._y = (b.once || 0) + b.yuk + (b.sonra || 0); return b._y; }
     if (b.t === 'p') { var g = SAY.icGen - (b.sol || 0) - (b.asili ? b.asili.gen : 0); b._s = satirla(b, g, olc); b._g = g; b._y = pYuk(b, b._s.length); }
     else {
         b._r = b.satirlar.map(function (r) {
@@ -98,7 +99,7 @@
     function basSay(b) { var n = 0; while (n < b.satirlar.length - 1 && b.satirlar[n].baslik) n++; return n; }
     // zincir için gereken yükseklik (sonuncunun yalnız başı: tabloda başlık satırları + ilk satır)
     /* 4 satırdan kısa paragraf bölünmez (dul/yetim 2+2): başlığın zinciri onun tamamını ister, yoksa başlık sayfa sonunda yalnız kalır */
-    function bas(b) { if (b.t === 'p') return b.satirBirlikte || b._s.length < 4 ? b._y - (b.satirBirlikte ? 0 : (b.sonra || 0)) : (b.once || 0) + 2 * lhOf(b.boy); if (b.butun) return b._y; var t = b.once || 0; for (var q = 0; q <= basSay(b) && q < b._r.length; q++) t += b._r[q]; return t; }
+    function bas(b) { if (b.t === 'resim') return b._y; if (b.t === 'p') return b.satirBirlikte || b._s.length < 4 ? b._y - (b.satirBirlikte ? 0 : (b.sonra || 0)) : (b.once || 0) + 2 * lhOf(b.boy); if (b.butun) return b._y; var t = b.once || 0; for (var q = 0; q <= basSay(b) && q < b._r.length; q++) t += b._r[q]; return t; }
     function zincir(i) { var t = 0, j = i; while (j < B.length - 1 && B[j].birlikte) { t += B[j]._y; j++; } var s = B[j]; return t + bas(s) - (s.t === 'p' && s.satirBirlikte ? (s.sonra || 0) : 0); }
     for (var i = 0; i < B.length; i++) {
       var b = B[i];
@@ -111,6 +112,10 @@
       function bolunur(x) { return x.t === 'p' && !x.satirBirlikte && x._s.length >= 4 && Math.floor((kalan() - (x.once || 0) + 0.01) / lhOf(x.boy)) >= 2; }
       if (!(onceki && onceki.birlikte)) { var z = zincir(i); if (z > kalan() + 0.01 && y > 0 && !(b.birlikte && bolunur(b))) yeni(); }
       yerler.push({ blok: i, sayfa: sayfalar.length });
+      if (b.t === 'resim') {
+        if (y > 0 && b._y > kalan() + 0.01) { yeni(); yerler[yerler.length - 1].sayfa = sayfalar.length; }
+        sayfalar[sayfalar.length - 1].push({ t: 'i', b: b, y: y + (b.once || 0) }); y += b._y; continue;
+      }
       if (b.t === 'p') {
         var once = y === 0 && sayfalar.length > 1 && !b.yeniSayfa ? 0 : (b.once || 0), lh = lhOf(b.boy), n = b._s.length, top = once + n * lh + (b.sonra || 0);
         // keepNext + bölünebilir: bütün paragraf sığsa da sonraki bloğun başı sığmıyorsa son satırlar (en az 2) onunla yeni sayfaya
@@ -181,10 +186,13 @@
         });
       }
     }
+    var resimler = [];
+    for (var si0 = 0; si0 < y.sayfalar.length; si0++) for (var oi = 0; oi < y.sayfalar[si0].length; oi++) { var oo = y.sayfalar[si0][oi]; if (oo.t === 'i' && !oo.b._pdf) { oo.b._pdf = await doc.embedJpg(oo.b.veri); resimler.push(oo.b); } }
     y.sayfalar.forEach(function (ogeler, si) {
       SAY = y.sayfaS[si] || T.SAYFA; /* paragrafCiz de bu sayfanın boyunu kullanır */
       var pg = doc.addPage([SAY.gen, SAY.yuk]);
       ogeler.forEach(function (o) {
+        if (o.t === 'i') return pg.drawImage(o.b._pdf, { x: SAY.sol + (SAY.icGen - o.b.gen) / 2, y: SAY.yuk - SAY.ust - o.y - o.b.yuk, width: o.b.gen, height: o.b.yuk });
         if (o.t === 'p') return paragrafCiz(pg, o.b, SAY.sol, SAY.ust + o.y, o.s0, o.s1);
         var b = o.b, r = b.satirlar[o.r], ry = b._r[o.r], top = b.gen.reduce(function (a, v) { return a + v; }, 0), x = SAY.sol + (SAY.icGen - top) / 2, ust = SAY.ust + o.y;
         r._h.forEach(function (h) {
@@ -196,6 +204,7 @@
         });
       });
     });
+    resimler.forEach(function (b) { delete b._pdf; });
     var bayt = await doc.save();
     return { bayt: bayt, sayfa: y.sayfalar.length, yerler: y.yerler };
   }
