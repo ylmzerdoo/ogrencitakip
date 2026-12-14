@@ -415,7 +415,8 @@
         var k = (gor[r] || []).filter(function (o) { return o && bos(o.ad); });
         R.push({ h: [H(hp(r, { b: true })), H(k.length ? k.map(function (o) { return hp(bos(o.sinif), { hiza: 'orta' }); }) : [hp('')]), H(k.length ? k.map(function (o) { return hp(UP(o.ad)); }) : [hp('')])] });
       });
-      return tablo([170, 70, G() - 240], R, { butun: true, sonra: 6 });
+      /* bölünebilir: sığmazsa satır satır geçer, başlık satırı yeni sayfada tekrarlanır (bütün tablo atlanıp yarım sayfa boş kalmaz) */
+      return tablo([170, 70, G() - 240], R, { sonra: 6 });
     }
   }
 

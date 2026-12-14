@@ -97,7 +97,8 @@
     var olS = SAY0; B.forEach(function (b) { if (b.bolum) olS = bolumS(b.bolum); olcBlok(b, olc, olS); });
     function basSay(b) { var n = 0; while (n < b.satirlar.length - 1 && b.satirlar[n].baslik) n++; return n; }
     // zincir için gereken yükseklik (sonuncunun yalnız başı: tabloda başlık satırları + ilk satır)
-    function bas(b) { if (b.t === 'p') return b.satirBirlikte ? b._y : (b.once || 0) + Math.min(2, b._s.length) * lhOf(b.boy); if (b.butun) return b._y; var t = b.once || 0; for (var q = 0; q <= basSay(b) && q < b._r.length; q++) t += b._r[q]; return t; }
+    /* 4 satırdan kısa paragraf bölünmez (dul/yetim 2+2): başlığın zinciri onun tamamını ister, yoksa başlık sayfa sonunda yalnız kalır */
+    function bas(b) { if (b.t === 'p') return b.satirBirlikte || b._s.length < 4 ? b._y - (b.satirBirlikte ? 0 : (b.sonra || 0)) : (b.once || 0) + 2 * lhOf(b.boy); if (b.butun) return b._y; var t = b.once || 0; for (var q = 0; q <= basSay(b) && q < b._r.length; q++) t += b._r[q]; return t; }
     function zincir(i) { var t = 0, j = i; while (j < B.length - 1 && B[j].birlikte) { t += B[j]._y; j++; } var s = B[j]; return t + bas(s) - (s.t === 'p' && s.satirBirlikte ? (s.sonra || 0) : 0); }
     for (var i = 0; i < B.length; i++) {
       var b = B[i];

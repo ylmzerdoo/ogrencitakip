@@ -351,8 +351,10 @@
       r.satirlar.map(function (s) { return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td>' + rozet(s.quiz) + '</td><td>' + rozet(s.olcek, true) + '</td><td>' + rozet(s.genel) + '</td></tr>'; }).join('') +
       '</tbody></table><p class="mut" style="font-size:12px">Genel = quiz ve ölçek ortalamasının yarı yarıya toplamı (biri yoksa diğeri).</p>' +
       '<div class="dagilim"><span class="rz d">0-45: ' + r.dusuk + '</span><span class="rz o">45-70: ' + r.orta + '</span><span class="rz y">70-100: ' + r.yuksek + '</span></div>' +
-      '<h3>Bölüm sonu değerlendirme</h3><div style="white-space:pre-wrap">' + (metin ? esc(metin) : '<span class="mut">Bu bölüm için rapor metni eklenmemiş.</span>') + '</div>' +
-      imza() + '</div>' +
+      imza() +
+      /* rapor metni ayrı sayfada (PDF/Word/yazdır): ilk sayfa tablo + imza tek sayfaya sığar, metin normal boyda akar */
+      (metin ? '<div class="sayfa-kes"></div><h3>Bölüm sonu değerlendirme</h3><div class="rapor-metni">' + metin.split(/\r?\n/).map(function (s) { return s.trim() ? '<p>' + esc(s) + '</p>' : ''; }).join('') + '</div>'
+        : '<p class="mut no-print">Bu bölüm için rapor metni eklenmemiş.</p>') + '</div>' +
       '<div class="btns no-print"><button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div>';
   }
 

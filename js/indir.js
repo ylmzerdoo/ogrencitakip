@@ -88,18 +88,36 @@
   }
   function ust(el) { return el.getBoundingClientRect().top; }
   // sayfa kesim yerleri: satır ve paragraf altları; .sayfa-kes zorunlu
-  function kesimler(ic, toplam, sayfaH) {
+  /* .tek alanda ilk .sayfa-kes'e kadarki kısım tek sayfaya sığdırılır, sonrası normal akar (bölüm raporu: tablo + rapor metni) */
+  /* kesme .sayfa-kes'in ALTINDAN (kopyada 40 px pay): çizilen SVG düzeni DOM ölçümünden ~20 px aşağı kayabiliyor, imza 1. sayfada kalsın */
+  function ilkKes(ic) { var z = ic.querySelector('.sayfa-kes'); return z ? z.getBoundingClientRect().bottom - ust(ic) : 0; }
+  /* çizilen resimdeki yazısız piksel satırları (ölçek 0,5; 8000 px'lik parçalarla). Döner f(y): y'nin üstündeki 4 px boş mu */
+  async function bosSatirlar(xhtml, W, H, stil) {
+    var S = 0.5, ink = new Uint8Array(Math.ceil(H * S) + 2), P = 8000;
+    for (var y0 = 0; y0 < H; y0 += P) {
+      var h = Math.min(P, H - y0), img = await svgResim(xhtml, W, h, y0, S, stil), c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+      var d = x.getImageData(0, 0, c.width, c.height).data, ofs = Math.round(y0 * S);
+      for (var r = 0; r < c.height; r++) { for (var q = 0; q < c.width; q += 2) { var i = (r * c.width + q) * 4; if (d[i] < 170 || d[i + 1] < 170 || d[i + 2] < 170) { ink[ofs + r] = 1; break; } } }
+    }
+    /* 8 px boşluk: paragraf ve tablo satırı arası (aynı paragrafın iki satırı arası ~5 px, kesim yeri sayılmaz) */
+    return function (y) { var r = Math.floor(y * S); for (var k = r - 4; k <= r; k++) if (k >= 0 && ink[k]) return false; return true; };
+  }
+  function kesimler(ic, toplam, sayfaH, bas, bos) {
     var t0 = ust(ic), aday = [], zor = [];
     Array.prototype.forEach.call(ic.querySelectorAll('tr, p, li, h1, h2, h3, h4, .bas, .dp, .imza, img'), function (e) { var r = e.getBoundingClientRect(); if (r.height) aday.push(r.bottom - t0); });
     Array.prototype.forEach.call(ic.children, function (e) { aday.push(e.getBoundingClientRect().bottom - t0); });
     Array.prototype.forEach.call(ic.querySelectorAll('.sayfa-kes'), function (e) { zor.push(e.getBoundingClientRect().top - t0); });
     aday.sort(function (a, b) { return a - b; }); zor.sort(function (a, b) { return a - b; });
-    var out = [], y0 = 0, g = 0;
+    var out = [], y0 = bas || 0, g = 0;
+    while (zor.length && zor[0] <= y0 + 1) zor.shift();
     while (y0 < toplam - 1 && g++ < 500) {
       var lim = y0 + sayfaH, z = zor.filter(function (v) { return v > y0 + 1 && v < lim; })[0], kes;
       if (z != null) kes = z;
       else if (lim >= toplam) kes = toplam;
       else { var a = aday.filter(function (v) { return v > y0 + sayfaH * 0.25 && v <= lim; }); kes = a.length ? a[a.length - 1] : lim; }
+      /* çizim DOM ölçümünden birkaç px kayabilir: kesimi yukarı doğru ilk yazısız satıra çek (satır ortadan bölünmesin) */
+      if (bos && kes < toplam && !bos(kes)) { for (var yy = Math.floor(kes) - 1; yy > y0 + sayfaH * 0.25; yy--) if (bos(yy)) { kes = yy; break; } }
       out.push([y0, kes]); y0 = kes;
       while (zor.length && zor[0] <= y0 + 1) zor.shift();
     }
@@ -112,17 +130,24 @@
     if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
     var m = sayfa.m, icW = sayfa.w - m.l - m.r, icH = sayfa.h - m.t - m.b;
     var W = Math.max(icW, ic.scrollWidth); if (W > icW + 1) { ic.style.width = W + 'px'; await bekle(0); }
-    var olc = icW / W, H = Math.max(1, ic.scrollHeight), dilim, OLCEK = opt.olcek || OLCEK_V;
-    if (opt.tek === 'zorla' || (opt.tek && H * olc <= icH * 1.35)) { olc = Math.min(olc, icH / H); dilim = [[0, H]]; } // FAZ 17: 'zorla' = her zaman tek sayfa
-    else dilim = kesimler(ic, H, icH / olc);
+    var olc = icW / W, H = Math.max(1, ic.scrollHeight), dilim, OLCEK = opt.olcek || OLCEK_V, olcS = null, z0 = opt.tek === 'zorla' ? ilkKes(ic) : 0;
     var xs = new XMLSerializer(), xhtml = xs.serializeToString(ic), stil = opt.stil == null ? sayfaCss() : opt.stil;
+    var tekSayfa = !(z0 > 1) && (opt.tek === 'zorla' || (opt.tek && H * olc <= icH * 1.35)), cok = z0 > 1 ? H - z0 > icH / olc : !tekSayfa && H > icH / olc;
+    var bos = null; if (cok) { try { bos = await bosSatirlar(xhtml, W, H, stil); } catch (e) { bos = null; } }
+    if (z0 > 1) {
+      /* ilk parça tek sayfaya küçültülür, kalan sayfalar tam genişlikte akar (sayfa başına ölçek) */
+      var o1 = Math.min(olc, icH / z0), kalan = kesimler(ic, H, icH / olc, z0, bos);
+      dilim = [[0, z0]].concat(kalan); olcS = [o1].concat(kalan.map(function () { return olc; }));
+    }
+    else if (tekSayfa) { olc = Math.min(olc, icH / H); dilim = [[0, H]]; } /* FAZ 17: 'zorla' = her zaman tek sayfa */
+    else dilim = kesimler(ic, H, icH / olc, 0, bos);
     var ub = opt.ustBilgi ? { x: xs.serializeToString(opt.ustBilgi.ic), h: opt.ustBilgi.ic.scrollHeight, y: opt.ustBilgi.y } : null;
     var ab = opt.altBilgi ? { x: xs.serializeToString(opt.altBilgi.ic), h: opt.altBilgi.ic.scrollHeight, y: opt.altBilgi.y } : null;
     var out = [];
     for (var i = 0; i < dilim.length; i++) {
       var y0 = dilim[i][0], y1 = dilim[i][1], c = document.createElement('canvas'); c.width = Math.round(sayfa.w * OLCEK); c.height = Math.round(sayfa.h * OLCEK);
       var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-      var img = await svgResim(xhtml, W, Math.max(1, y1 - y0), y0, olc * OLCEK, stil);
+      var img = await svgResim(xhtml, W, Math.max(1, y1 - y0), y0, (olcS ? olcS[i] : olc) * OLCEK, stil);
       x.drawImage(img, m.l * OLCEK, m.t * OLCEK, img.width, img.height);
       if (ub && ub.h) { var u = await svgResim(ub.x, icW, ub.h, 0, OLCEK, stil); x.drawImage(u, m.l * OLCEK, ub.y * OLCEK, u.width, u.height); }
       if (ab && ab.h) { var a = await svgResim(ab.x, icW, ab.h, 0, OLCEK, stil); x.drawImage(a, m.l * OLCEK, (sayfa.h - ab.y - ab.h) * OLCEK, a.width, a.height); }
@@ -160,6 +185,7 @@
     });
     Array.prototype.forEach.call(c.querySelectorAll('.no-print, button, script, [data-indir]'), function (k) { k.remove(); });
     Array.prototype.forEach.call(c.querySelectorAll('.scroll, .tablo-kay'), function (k) { k.style.maxHeight = 'none'; k.style.overflow = 'visible'; });
+    Array.prototype.forEach.call(c.querySelectorAll('.sayfa-kes'), function (k) { k.style.height = '40px'; });
     Array.prototype.forEach.call(c.querySelectorAll('img'), function (k, i) {
       var o = el.querySelectorAll('img')[i];
       try { if (o && o.complete && o.naturalWidth && !/^data:/.test(k.src)) { var cv = document.createElement('canvas'); cv.width = o.naturalWidth; cv.height = o.naturalHeight; cv.getContext('2d').drawImage(o, 0, 0); k.src = cv.toDataURL('image/png'); } } catch (e) { k.remove(); }
@@ -186,7 +212,7 @@
     var W, H, olc;
     for (var i = 0; i < (tek ? SIKI.length : 1); i++) {
       if (i) c.classList.add(SIKI[i]);
-      await bekle(0); W = Math.max(icW, k.ic.scrollWidth); H = Math.max(1, k.ic.scrollHeight); olc = Math.min(icW / W, icH / H);
+      await bekle(0); W = Math.max(icW, k.ic.scrollWidth); H = Math.max(1, (tek && ilkKes(k.ic)) || k.ic.scrollHeight); olc = Math.min(icW / W, icH / H);
       if (olc >= 0.999 && W <= icW + 1) break;
     }
     return { k: k, W: W, H: H, olc: Math.min(icW / W, icH / H), genis: W > icW + 1, sayfa: sayfa };
@@ -236,6 +262,7 @@
         if (k.nodeType === 3) { var t = k.nodeValue.replace(/[ \t\r\n]+/g, ' '); if (t.trim() || (buf && t === ' ')) buf += runXml(t, k.parentNode); return; }
         if (k.nodeType !== 1 || gizli(k)) return;
         var tg = k.tagName;
+        if (k.classList.contains('sayfa-kes')) { bosalt(); out.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'); SIK_HP = 0; return; } /* sonrası (rapor metni) normal yazı boyuyla */
         if (tg === 'BR') { buf += '<w:r><w:br/></w:r>'; return; }
         if (tg === 'IMG') return;
         if (tg === 'INPUT') { buf += runXml(k.type === 'checkbox' || k.type === 'radio' ? (k.checked ? '☑' : '☐') : k.value, k); return; }
@@ -706,7 +733,8 @@
   function sayfaBos(sec) { var b = sec.querySelector('article') || sec; return !b.textContent.replace(/[\s​ ]/g, '') && !b.querySelector('img, svg, canvas, table'); }
   function ptPx(v, yedek) { var m = /([\d.]+)\s*(pt|px)?/.exec(v || ''); if (!m) return yedek; return m[2] === 'px' ? +m[1] : +m[1] * 96 / 72; }
   // sayfadan taşan bölümün kesim yerleri: satır, paragraf, tablo, resim altları (bölüm üstüne göre px)
-  function kesimler(sec) {
+  /* ad: bolumKesimler (eskiden 'kesimler'di ve aynı kapsamdaki ekran alanı kesimler(ic, toplam, sayfaH)'i eziyordu → ekran PDF'i sayfalara bölünemiyordu) */
+  function bolumKesimler(sec) {
     var r0 = sec.getBoundingClientRect().top, out = [];
     Array.prototype.forEach.call(sec.querySelectorAll('article p, article tr, article > table, article img, article > div, article li, article h1, article h2, article h3'), function (e) {
       if (e.closest('tr') && e.tagName !== 'TR') return; // hücre içindeki paragraf satırı bölmesin
@@ -956,7 +984,7 @@
           tum.push(Object.assign({ jpeg: jpeg(pc), pxW: pc.width, pxH: pc.height }, sayfaPt)); continue;
         }
         // taşan bölüm: kesim yerlerinden sayfalara (ilk sayfa üst boşluğuyla, sonrakiler üst kenar boşluğu bırakılarak); alt bilgi her sayfanın altında
-        var K = kesimler(sec), son = top - pb, bas = 0, k = 0;
+        var K = bolumKesimler(sec), son = top - pb, bas = 0, k = 0;
         while (bas < son - 2 && k < 200) {
           var ust = k ? pt : 0, avail = H - pb - ust, sinir = bas + avail, e = 0, s = 1;
           K.forEach(function (v) { if (v > bas + 4 && v <= sinir) e = v; });
