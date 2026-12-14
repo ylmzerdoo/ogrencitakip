@@ -445,6 +445,7 @@
     return { xml: xml, adet: isler.length, eksik: eksik };
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR, haftaTarihleri: haftaTarihleri, aylikTablo: aylikTablo, parantezKapat: parantezKapat };
+  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR, haftaTarihleri: haftaTarihleri, aylikTablo: aylikTablo, parantezKapat: parantezKapat,
+    planHazirla: function (plan, ad) { return parantez(adDuzelt(plan || {}, ad)); } };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { kulup: API });
 })(typeof window !== 'undefined' ? window : globalThis);

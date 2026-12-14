@@ -726,5 +726,6 @@
   F.toplanti = { hazirla: hazirla, bosYer: bosYer, soyletir: soyletir, artikMi: artikMi, SAYFA_Y: SAYFA_Y, SOK_DONEM: SOK_DONEM, SOK_BASLIK: SOK_BASLIK, sokTur: sokTur, normSok: normSok, bransAnahtar: bransAnahtar, benzer: benzer,
     VARSAYILAN_SOK_DILEKCE: VARSAYILAN_SOK_DILEKCE, VARSAYILAN_SOK_GIRIS: VARSAYILAN_SOK_GIRIS,
     TURLER: TURLER, SAYFA: SAYFA, HUCRE: HUCRE, normMetin: normMetin, ayristir: ayristir, denetle: denetle, degerler: degerler, bloklar: bloklar, wordYaz: wordYaz,
-    ekUydur: ekUydur, doldurMetin: doldurMetin, karmaAd: karmaAd, tarihYaz: tarihYaz, VARSAYILAN_DILEKCE: VARSAYILAN_DILEKCE, metin: metin };
+    ekUydur: ekUydur, doldurMetin: doldurMetin, karmaAd: karmaAd, tarihYaz: tarihYaz, VARSAYILAN_DILEKCE: VARSAYILAN_DILEKCE, metin: metin,
+    P: P, H: H, butun: butun };
 })(typeof window !== 'undefined' ? window : globalThis);

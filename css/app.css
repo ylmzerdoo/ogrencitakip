@@ -413,3 +413,11 @@ section.adim[hidden], #evSis[hidden], .adim-yolu[hidden] { display: none !import
 @media(max-width:767px){ .ogr-tablo{display:none} .ogr-kartlar{display:grid} .okul-kart .okul-bas{flex-wrap:wrap} }
 .kulup-sil{min-height:40px;padding:4px 14px;border:1px solid #fca5a5;background:#fff;color:#b91c1c;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.kulup-sil:hover{background:#fef2f2}
 body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:#fff;color:#7c2d12;font:inherit;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}@media(max-width:640px){.gibi-don{padding:6px 8px;font-size:12px}body.gibi-mod #kim .kim-ad{max-width:28vw}}
+
+/* Belirli Gün ve Haftalar (belirli-gun.js) */
+.bg-liste{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.bg-liste a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #d6dde8;border-radius:10px;text-decoration:none;color:inherit;background:#fff;min-height:48px}
+.bg-liste a:hover{border-color:#1e4e8c;background:#f3f7fc}
+.bg-ad{font-weight:600}.bg-tarih{font-size:.85em;color:#5b6676}
+.bg-ay.bu-ay{border-left:4px solid #e07b1a}
+.bg-parca{border:1px solid #d6dde8;border-radius:8px;padding:8px 12px;margin:10px 0}.bg-parca .sat{display:inline-flex;align-items:center;gap:6px;margin-right:16px}

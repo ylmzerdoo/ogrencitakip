@@ -137,6 +137,7 @@
     if (a === 'nobet') return nobet();
     if (a === 'oturma') return oturma();
     if (a === 'secim') return secim();
+    if (a === 'belirli' && F.belirliGun && F.toplanti) return F.belirliGun.render(el, ctx, args.slice(1));
     if ((a === 'idari' || a === 'dosya' || a === 'eba') && F.dosyaUI) return F.dosyaUI.render(el, ctx, args);
     // FAZ 7: yıllık plan, BEP planı ve DYK yıllık planı şablonsuz (çerçeveden koddan)
     if (a === 'yillik') return yillikEkrani(args[1] === 'sinif' ? args[2] : '');
@@ -175,7 +176,7 @@
       '<a class="tile buyuk k2" href="#/notlar">Ders İçi Katılım ve Proje Ölçekleri<small>E-okul notlarını yapıştır, ölçekleri indir</small></a>' : '';
     return yil + ek + A.map(function (a) {
       return '<a class="tile buyuk ' + KRENK[a.id] + '" href="#/evrak/' + a.id + '">' + esc(a.ad) + '<small>' + esc(KACIK[a.id] || a.aciklama) + '</small></a>';
-    }).join(''); // EBA sınav raporu yüklemesi İdari İşlemler sayfasında
+    }).join('') + (F.belirliGun ? '<a class="tile buyuk k5" href="#/evrak/belirli">Belirli Gün ve Haftalar</a>' : ''); // EBA sınav raporu yüklemesi İdari İşlemler sayfasında
   }
   // "Oluşturulan Belgelerim" paneli (Öğretmen Dosyası'ndaki kayıtlardan bu karta ait olanlar)
   // 3: genel "Oluşturulan Belgelerim" yok; formun sayfasında yalnız o karta ait belgeler (başlıksız, kartın parçası)
@@ -672,7 +673,7 @@
       }
       return { veri: v, kayit: kay };
     }
-    return { html: h, baslat: baslat, veri: veri };
+    return { html: h, baslat: baslat, veri: veri, uyeler: function () { return st.uyeler; } };
   }
 
   /* ---------- doldur ---------- */
@@ -702,6 +703,27 @@
     return on + t;
   }
   function kAd(a) { return E.kulupAdi ? E.kulupAdi(a) : a; }
+  /* Kulüp yönetmeliği şablonla değil koddan kurulur (FEN.kulupYon): Word + PDF aynı sayfalama, kayma yok */
+  async function yonetmelikUret(form, kv, uye, d, s) {
+    var f = function () { for (var i = 0; i < arguments.length; i++) { var v = form[arguments[i]]; if (v != null && String(v).trim()) return String(v).trim(); } return ''; };
+    var D = { okul: f('OKUL', 'OKUL_BUYUK') || (S.bilgi && S.bilgi.okul) || '', yil: f('YIL') || (S.bilgi && S.bilgi.yil) || '', ogretmen: f('OGRETMEN', 'OGRETMEN_BUYUK') || (S.bilgi && S.bilgi.ogretmen) || '',
+      mudur: f('MUDUR', 'MUDUR_KARMA', 'MUDUR_BUYUK') || (S.bilgi && S.bilgi.mudur) || '', tarih: f('TOPLANTI_TARIHI', 'TARIH_1', 'DILEKCE_TARIHI'), dilekceTarihi: f('DILEKCE_TARIHI', 'TARIH_2', 'TOPLANTI_TARIHI', 'TARIH_1'),
+      saat: f('SAAT', 'TOPLANTI_SAATI'), yer: f('TOPLANTI_YERI', 'SINIF', 'TOPLANTI_YERI_DA'), ogrenciSayisi: f('OGRENCI_SAYISI') };
+    if (/^\d{1,2}\/[A-ZÇĞİÖŞÜ]$/i.test(D.yer)) D.yer = D.yer + ' sınıfı';
+    var R = F.kulupYon.bloklar(D, kv || {}, uye || {});
+    if (R.eksik.length) { d.className = 'bad'; d.textContent = 'Doldur: ' + R.eksik.join(', ') + ' (dosya indirilmedi)'; return; }
+    var word = await F.toplanti.wordYaz(R.bloklar), pdf = null;
+    try { pdf = F.toplantiPdf ? (await F.toplantiPdf.yaz(R.bloklar)).bayt : null; } catch (e) { pdf = null; }
+    var bAd = kAd(kv.ad || '') + ' Kulübü Yönetmeliği', dosAd = bAd + '.docx';
+    var ozet = R.uyari.length ? '<br><span class="bad">' + R.uyari.map(esc).join('<br>') + '</span>' : '';
+    indir(word, dosAd);
+    d.className = 'ok'; d.innerHTML = bitisYazi('') + ozet;
+    if (F.belgeler) {
+      var u = await F.belgeler.uretilen({ aile: 'kulup', sablonAd: s.ad, ad: bAd, sinif: '', ders: (BEN && BEN.ders) || '', dosyaAdi: dosAd, pdfBayt: pdf || undefined }, word);
+      if (u) d.innerHTML = bitisYazi(u) + ozet + '<br><span class="bad">' + F.belgeler.uyariHtml(u) + '</span>';
+      belgelerim('kulup', s);
+    }
+  }
   // Tarih alanlarının adları belgedeki yerine göre; belge/rapor tarihi bugünle gelir
   function tarihAdlari(AL, aid) {
     var T = AL.filter(function (a) { return /^TARIH_\d+$/.test(a.anahtar); }), ad = {};
@@ -978,7 +1000,7 @@
         UYELER.forEach(function (k, i) { form[k] = us[i] || ''; });
         us.slice(UYELER.length).forEach(function (x, i) { form['ZUMRE_UYE_' + (enB + i + 1)] = x; });
       }
-      if (uyeSayiOto && klp && 'OGRENCI_SAYISI' in form) { var hu = ((hafiza().ortak || {}).kulupUye || {})[klp.id] || []; if (hu.length) form.OGRENCI_SAYISI = String(hu.length); else if (!form.OGRENCI_SAYISI) { d.className = 'bad'; d.textContent = 'Üyeler adımında kulübün öğrencilerini ekle.'; return; } }
+      if (uyeSayiOto && klp && 'OGRENCI_SAYISI' in form) { var tu = TP && TP.uyeler ? TP.uyeler() : [], hu = tu.length ? tu : (((hafiza().ortak || {}).kulupUye || {})[klp.id] || []); /* ekrandaki liste önce: kayıtta ancak TP.veri yazar */ if (hu.length) form.OGRENCI_SAYISI = String(hu.length); else if (!form.OGRENCI_SAYISI) { d.className = 'bad'; d.textContent = 'Üyeler adımında kulübün öğrencilerini ekle.'; return; } }
       // FAZ 16: 8. sınıf belgesinde Sosyal Bilgiler → T.C. İnkılap Tarihi ve Atatürkçülük (sınıf alanından, yoksa seçilen seviyeden)
       if (sinifSayiOto && form.SINIF) {
         var sn = 0; try { sn = (await ogrenciler(form.SINIF)).length; } catch (e) { sn = 0; }
@@ -1012,6 +1034,7 @@
           dBuf = ra.buf; ekUyari = ra.uyari || []; ekBilgi = ra.bilgi || '';
         }
         if (kulupVeri && kulupVeri.ay) kulupVeri.haftalar = await ayHaftalari(gD, kulupVeri.ay);
+        if (aid === 'kulup' && kTur === 'yonetmelik' && F.kulupYon && F.toplanti) { await yonetmelikUret(form, kulupVeri, tv ? tv.veri.kulup : null, d, s); return; }
         var r = await F.evrakDocx.doldur(dBuf, form, { katilimcilar: katOku(), yazman: $('evYaz') ? $('evYaz').value : '', ogrenciler: inc.tablolar.indexOf('ogrenciListe') >= 0 ? (app._og || []) : [], tablo: tv ? tv.veri : null, aile: aid, kulup: kulupVeri, satirSil: perf2 ? ['PERFORMANS_3'] : [], tekSayfa: aid === 'rehberlik' && /^(donem|yilsonu|aylik)$/.test(E.evrakTur(s, 'rehberlik')) });
         if (r.hata) {
           var adlar = r.eksik.map(function (k) { var t = E.taban(k).taban; if (/^SINIF_/.test(t)) t = 'SINIF'; if (t === 'DERS_OGRETMENI') t = 'DERS_ADI'; var i = app.querySelector('[data-k="' + t + '"]'); if (i) { i.style.outline = '2px solid #dc2626'; var dt = i.closest('details'); if (dt) dt.open = true; var sg = i.closest('#evSis'); if (sg) sg.hidden = false; } var a = AL.filter(function (x) { return x.anahtar === t; })[0]; return a ? a.ad : (E.alan ? (E.alan(t) || {}).ad || t : t); });

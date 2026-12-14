@@ -79,7 +79,7 @@
   var AILE_YER = { zumre: ['idari', 'zumre'], sok: ['idari', 'sok'], bep: ['idari', 'bep'], dyk: ['idari', 'dyk'], yillik: ['idari', 'yillik'], aylik: ['idari', 'yillik'],
     nobet: ['rehber', 'nobet'], diger: ['idari', 'diger'],
     // FAZ 10: günlük plan, ölçekler, sınıf listeleri, oturma/seçim, ders programı
-    gunluk: ['idari', 'gunluk'], olcek: ['idari', 'proje'], siniflar: ['idari', 'siniflar'], sinifListe: ['rehber', 'liste'], oturma: ['rehber', 'oturma'], secim: ['rehber', 'secim'], program: ['idari', 'program'] };
+    gunluk: ['idari', 'gunluk'], olcek: ['idari', 'proje'], siniflar: ['idari', 'siniflar'], sinifListe: ['rehber', 'liste'], oturma: ['rehber', 'oturma'], secim: ['rehber', 'secim'], program: ['idari', 'program'], belirli: ['idari', 'belirli'] };
   function aileYeri(aile, ad) {
     var t = kucuk(ad).replace(/[_\-]+/g, ' ');
     if (aile === 'rehberlik') return { bolum: 'rehber', dilim: /oturma/.test(t) ? 'oturma' : /seçim|secim/.test(t) ? 'secim' : /nöbet|nobet/.test(t) ? 'nobet' : /veli toplant|veli toplanti|veli/.test(t) ? 'velitop' : /sınıf listesi|sinif listesi/.test(t) ? 'liste' : /tanıma|tanima|gözlem|gozlem/.test(t) ? 'tanima' : /aylık|aylik/.test(t) ? 'aylik' : /plan|sene başı|sene basi/.test(t) ? 'yillik' : /dönem|donem|yıl sonu|yil sonu|faaliyet/.test(t) ? 'donem' : 'diger' };

@@ -17,6 +17,7 @@
     kisi: s('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
     grup: s('<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a7 7 0 0 1 4 6.5"/>'),
     pusula: s('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),
+    bayrak: s('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
     yildiz: s('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
     yapboz: s('<path d="M10 3h4v3a2 2 0 1 0 4 0V3h0v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z"/>'),
     kitapArti: s('<path d="M4 4h10a3 3 0 0 1 3 3v14H7a3 3 0 0 1-3-3z"/><path d="M4 18a3 3 0 0 1 3-3h10M10 7v5M7.5 9.5h5"/>'),
@@ -46,7 +47,7 @@
   };
   // başlık (küçük harf) → ikon; özelden genele, ilk eşleşen kazanır
   var KURAL = [
-    [/okullar|öğretmenler/, 'okul'], [/branşlar/, 'katman'], [/yıllık plan/, 'takvim'], [/günlük plan/, 'gun'],
+    [/belirli gün/, 'bayrak'], [/okullar|öğretmenler/, 'okul'], [/branşlar/, 'katman'], [/yıllık plan/, 'takvim'], [/günlük plan/, 'gun'],
     [/ders içi katılım|proje ölçe/, 'olcek'], [/idari/, 'canta'], [/öğretmen dosyası/, 'klasor'], [/bilgilerim/, 'kisi'],
     [/rehberlik/, 'pusula'], [/zümre/, 'grup'], [/kulüp/, 'yildiz'], [/^bep\b|\bbep\b/, 'yapboz'], [/^dyk\b|destekleme/, 'kitapArti'],
     [/nöbet/, 'saat'], [/şök|öğretmenler kurulu/, 'grup'], [/oturma/, 'oturma'], [/seçim|tutanak/, 'secim'],

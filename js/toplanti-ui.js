@@ -83,7 +83,7 @@
 
   function bransSecHtml(d) {
     if (sok()) return '';
-    return '<label class="no-print" style="max-width:340px">Branş <select id="tpBr">' + Object.keys(DERS_AD).map(function (k) { return '<option value="' + k + '"' + (k === d ? ' selected' : '') + '>' + esc(DERS_AD[k]) + '</option>'; }).join('') + '</select></label>';
+    return '<label class="no-print" style="max-width:340px;display:block;margin-bottom:18px">Branş <select id="tpBr">' + Object.keys(DERS_AD).map(function (k) { return '<option value="' + k + '"' + (k === d ? ' selected' : '') + '>' + esc(DERS_AD[k]) + '</option>'; }).join('') + '</select></label>';
   }
   function bransBagla() { var s = $('tpBr'); if (s) s.onchange = function () { try { sessionStorage.setItem(BRANS_SEC, s.value); } catch (e) {} render(app, { S: S, BEN: BEN }, location.hash.split('/').slice(3), Y); }; }
 
