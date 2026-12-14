@@ -35,6 +35,8 @@
     for (var i = 0; i < harfler.length; i++) {
       var re = new RegExp('(^|[\\s])' + harfler[i] + '\\s*[\\)\\.]\\s*', 'g'); re.lastIndex = bas; var m = null, k;
       while ((k = re.exec(metin))) { if (k.index >= bas) { m = k; break; } }
+      /* yedek: A ve B bulunduysa sonraki şık başka yazıya yapışmış olabilir ("ONLINEC)"); yalnız "X)" biçimi, küçük harf/rakam ardı değil */
+      if (!m && i >= 2) { var re2 = new RegExp('([^a-zçğıöşü0-9\\s])' + harfler[i] + '\\)\\s*', 'g'); re2.lastIndex = bas; while ((k = re2.exec(metin))) { if (k.index >= bas) { m = k; break; } } }
       if (!m) break;
       // "A." gibi şık; ancak cümle içindeki "A." (ör. "A. Einstein") için en az B de bulunmalı (aşağıda denetlenir)
       yer.push({ key: harfler[i], i: m.index + m[1].length, son: m.index + m[0].length }); bas = m.index + m[0].length;
@@ -61,7 +63,8 @@
     ayar = ayar || {}; var pay = ayar.pay || 3, enAz = ayar.enAzYukseklik || 36, boslukBirlestir = ayar.birlestir || 14;
     var maske = new Uint8Array(w * h);
     (metinKutular || []).forEach(function (k) {
-      for (var y = Math.max(0, Math.floor(k.y - pay)); y < Math.min(h, Math.ceil(k.y + k.h + pay)); y++)
+      /* alt pay: ğ, y, ş gibi harflerin kuyrukları taban çizgisinin altına iner (yazı boyunun ~%35'i) */
+      for (var y = Math.max(0, Math.floor(k.y - pay)); y < Math.min(h, Math.ceil(k.y + k.h * 1.35 + pay)); y++)
         for (var x = Math.max(0, Math.floor(k.x - pay)); x < Math.min(w, Math.ceil(k.x + k.w + pay)); x++) maske[y * w + x] = 1;
     });
     var satir = new Int32Array(h);
@@ -82,7 +85,20 @@
     var p2 = 6; return { x: Math.max(0, en.x - p2), y: Math.max(0, en.y - p2), w: Math.min(w, en.x + en.w + p2) - Math.max(0, en.x - p2), h: Math.min(h, en.y + en.h + p2) - Math.max(0, en.y - p2) };
   }
 
-  var API = { satirlar: satirlar, ayristir: ayristir, sekilBul: sekilBul };
+  /* yatay yazı mı: çapraz/dikey filigran ("… ONLINE") metne karışmasın; açı 5 dereceden küçükse yatay */
+  function duzMu(tr) { if (!tr) return true; var a = tr[0], b = tr[1]; if (!a && !b) return true; return Math.abs(Math.atan2(b, a)) < 5 * Math.PI / 180; }
+  /* şekil resim olarak alındıysa içindeki yazılar (tablo hücreleri vb.) köke tekrar yazılmaz; şıklar şeklin içindeyse eski şıklar kalır */
+  function sekilsizAyristir(ogeler, sekil) {
+    var tum = ayristir(satirlar(ogeler));
+    if (!sekil) return tum;
+    var dis = (ogeler || []).filter(function (o) { var cx = o.x + o.w / 2, cy = o.y + o.h / 2; return !(cx >= sekil.x && cx <= sekil.x + sekil.w && cy >= sekil.y && cy <= sekil.y + sekil.h); });
+    if (dis.length === (ogeler || []).length) return tum;
+    var y = ayristir(satirlar(dis));
+    if (y.siklar.length < tum.siklar.length) y.siklar = tum.siklar;
+    if (y.numara == null) y.numara = tum.numara;
+    return y;
+  }
+  var API = { satirlar: satirlar, ayristir: ayristir, sekilBul: sekilBul, duzMu: duzMu, sekilsizAyristir: sekilsizAyristir };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
   var F = root.FEN = root.FEN || {};
 
@@ -118,8 +134,8 @@
         c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         var tc = await p.getTextContent(), og = tc.items.map(function (it) {
           var t = lib.Util.transform(vp.transform, it.transform), h = Math.hypot(t[2], t[3]) || Math.abs(t[3]) || 10;
-          return { str: it.str, x: t[4], y: t[5] - h, w: (it.width || 0) * OLCEK, h: h };
-        }).filter(function (o) { return o.str && o.str.trim(); });
+          return { str: it.str, x: t[4], y: t[5] - h, w: (it.width || 0) * OLCEK, h: h, duz: duzMu(it.transform) };
+        }).filter(function (o) { return o.str && o.str.trim() && o.duz; });
         return (sayfalar[n] = { c: c, og: og });
       }
       function ciz(gecici) {
@@ -146,7 +162,9 @@
           var a = ayristir(satirlar(ic)); q.number = a.numara; q.question = a.soru; q.options = a.siklar.length >= 2 ? a.siklar : ['A', 'B', 'C', 'D'].map(function (k) { return { key: k, text: '' }; });
           var px = bolge.getContext('2d').getImageData(0, 0, bolge.width, bolge.height).data, W = bolge.width;
           var mur = function (x, y) { var i = (y * W + x) * 4; return px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11 < 200; };
-          q._sekil = sekilBul(bolge.width, bolge.height, mur, ic.map(function (o) { return { x: o.x - kutu.x, y: o.y - kutu.y, w: o.w, h: o.h }; }), { enAzYukseklik: 18 * OLCEK });
+          var yerel = ic.map(function (o) { return { str: o.str, x: o.x - kutu.x, y: o.y - kutu.y, w: o.w, h: o.h }; });
+          q._sekil = sekilBul(bolge.width, bolge.height, mur, yerel, { enAzYukseklik: 18 * OLCEK });
+          if (q._sekil) { a = sekilsizAyristir(yerel, q._sekil); q.number = a.numara; q.question = a.soru; if (a.siklar.length >= 2) q.options = a.siklar; }
         }
         await gorselYap(q); return q;
       }
