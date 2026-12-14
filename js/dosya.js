@@ -22,6 +22,7 @@
       { id: 'proje', ad: 'Proje Performans Değerlendirme Ölçeği', k: ['proje ölçek', 'performans değerlendirme', 'performans ölçe', 'ders içi ölçek', 'ölçek', 'olcek', 'ölçeğ', 'olceg'] },
       { id: 'siniflar', ad: 'Dersine Girilen Sınıfların Güncel Listesi', k: ['girilen sınıf', 'girdiği sınıf', 'sınıfların listesi', 'sınıf listeleri', 'siniflarin listesi'] },
       { id: 'belirli', ad: 'İlgili Dönemde Kutlanacak Olan Belirli Gün ve Haftalar Çizelgesi', k: ['belirli gün', 'belirli gun', 'gün ve hafta', 'gun ve hafta'] },
+      { id: 'deger', ad: 'Değerler Eğitimi Raporları', ek: true, k: ['değerler eğitimi', 'degerler egitimi', 'değeri raporu', 'değeri etkinlik'] },
       { id: 'bep', ad: 'BEP (bireyselleştirilmiş eğitim) planları ve raporları', ek: true, k: ['bep', 'bireyselleştirilmiş'] },
       { id: 'dyk', ad: 'DYK (destekleme ve yetiştirme kursu)', ek: true, k: ['dyk', 'destekleme', 'yetiştirme'] },
       { id: 'sinav', ad: 'Sınav raporları (EBA)', ek: true, k: ['sınav analiz', 'sinav analiz', 'sınav rapor', 'sinav rapor', 'eba'] },
@@ -79,7 +80,7 @@
   var AILE_YER = { zumre: ['idari', 'zumre'], sok: ['idari', 'sok'], bep: ['idari', 'bep'], dyk: ['idari', 'dyk'], yillik: ['idari', 'yillik'], aylik: ['idari', 'yillik'],
     nobet: ['rehber', 'nobet'], diger: ['idari', 'diger'],
     // FAZ 10: günlük plan, ölçekler, sınıf listeleri, oturma/seçim, ders programı
-    gunluk: ['idari', 'gunluk'], olcek: ['idari', 'proje'], siniflar: ['idari', 'siniflar'], sinifListe: ['rehber', 'liste'], oturma: ['rehber', 'oturma'], secim: ['rehber', 'secim'], program: ['idari', 'program'], belirli: ['idari', 'belirli'] };
+    gunluk: ['idari', 'gunluk'], olcek: ['idari', 'proje'], siniflar: ['idari', 'siniflar'], sinifListe: ['rehber', 'liste'], oturma: ['rehber', 'oturma'], secim: ['rehber', 'secim'], program: ['idari', 'program'], belirli: ['idari', 'belirli'], deger: ['idari', 'deger'] };
   function aileYeri(aile, ad) {
     var t = kucuk(ad).replace(/[_\-]+/g, ' ');
     if (aile === 'rehberlik') return { bolum: 'rehber', dilim: /oturma/.test(t) ? 'oturma' : /seçim|secim/.test(t) ? 'secim' : /nöbet|nobet/.test(t) ? 'nobet' : /veli toplant|veli toplanti|veli/.test(t) ? 'velitop' : /sınıf listesi|sinif listesi/.test(t) ? 'liste' : /tanıma|tanima|gözlem|gozlem/.test(t) ? 'tanima' : /aylık|aylik/.test(t) ? 'aylik' : /plan|sene başı|sene basi/.test(t) ? 'yillik' : /dönem|donem|yıl sonu|yil sonu|faaliyet/.test(t) ? 'donem' : 'diger' };

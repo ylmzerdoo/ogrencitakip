@@ -445,3 +445,17 @@ body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;paddin
 .bg-sun{grid-template-columns:110px 80px minmax(140px,1fr)}.bg-no{font-weight:600}.bg-ss{max-width:220px;display:block;margin-bottom:8px}
 .bg-bas-sat{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(120px,1.5fr) 80px minmax(130px,1.5fr) 44px;gap:6px;font-size:.85em;margin-bottom:4px}
 @media (max-width:640px){.bg-bas-sat{display:none}.bg-sat{grid-template-columns:1fr 1fr 44px;padding:8px;border:1px solid #d6dde8;border-radius:10px}.bg-sat .bg-bas,.bg-sat .bg-tur{grid-column:1/4}.bg-sat .bg-sb{grid-column:1/2}.bg-sat .bg-og{grid-column:2/3}.bg-sat .bg-sil{grid-column:3/4}.bg-sun{grid-template-columns:1fr 1fr;border:0;padding:0}.bg-sun .bg-no{grid-column:1/3}}
+
+/* DEĞERLER EĞİTİMİ */
+.deger-buay{display:block;text-decoration:none;color:#fff;background:linear-gradient(135deg,#7b2cbf,#e84a8a);border-radius:16px;padding:18px 20px;margin:0 0 14px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.deger-buay .dg-et{display:block;font-size:13px;font-weight:600;opacity:.9;text-transform:uppercase;letter-spacing:.04em}
+.deger-buay b{display:block;font-size:clamp(24px,5vw,34px);margin:2px 0 6px}.deger-buay .dg-t{display:block;font-size:14px;line-height:1.45;opacity:.95}
+.deger-takvim summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dg-takvim{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin:10px 0}.dg-takvim label{font-size:.9em;font-weight:600}.dg-takvim select{width:100%;font-weight:400}
+.deger-tanim{font-size:1.02em;line-height:1.5;background:#f4effb;border-left:4px solid #7b2cbf;padding:10px 14px;border-radius:8px;margin:0 0 12px}
+.dg-haftalar{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.dg-hafta{border:1px solid #d6dde8;border-radius:12px;padding:10px 12px}.dg-hafta h3{margin:0 0 6px;font-size:1em;color:#7b2cbf}
+.dg-et{display:flex !important;gap:8px;align-items:flex-start;margin:0 0 8px;font-weight:400;line-height:1.4;cursor:pointer}.dg-et input{width:auto;min-width:0;margin:3px 0 0;flex:none}
+.dg-kendi{font-size:.88em;display:block;margin-top:4px}.dg-kendi textarea{width:100%}
+.dg-blok{border-top:1px solid #e3e8ef;padding-top:8px;margin-top:8px}.dg-blok:first-child{border-top:0;margin-top:0;padding-top:0}.dg-blok h3{margin:0 0 6px;font-size:1em}
+.dg-metin p{line-height:1.55}.dg-metin summary{cursor:pointer;min-height:40px}.dg-soz{margin:8px 0 0;padding-left:20px}.dg-soz li{margin:3px 0}

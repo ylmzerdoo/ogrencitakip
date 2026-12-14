@@ -43,11 +43,12 @@
     hilal: s('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
     sunum: s('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M10 8l4 2-4 2z"/>'),
     rapor: s('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 17v-3M12 17v-5M15 17v-2"/>'),
-    arti: s('<path d="M12 5v14M5 12h14"/>')
+    arti: s('<path d="M12 5v14M5 12h14"/>'),
+    kalp: s('<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>')
   };
   // başlık (küçük harf) → ikon; özelden genele, ilk eşleşen kazanır
   var KURAL = [
-    [/belirli gün/, 'bayrak'], [/okullar|öğretmenler/, 'okul'], [/branşlar/, 'katman'], [/yıllık plan/, 'takvim'], [/günlük plan/, 'gun'],
+    [/belirli gün/, 'bayrak'], [/değerler/, 'kalp'], [/okullar|öğretmenler/, 'okul'], [/branşlar/, 'katman'], [/yıllık plan/, 'takvim'], [/günlük plan/, 'gun'],
     [/ders içi katılım|proje ölçe/, 'olcek'], [/idari/, 'canta'], [/öğretmen dosyası/, 'klasor'], [/bilgilerim/, 'kisi'],
     [/rehberlik/, 'pusula'], [/zümre/, 'grup'], [/kulüp/, 'yildiz'], [/^bep\b|\bbep\b/, 'yapboz'], [/^dyk\b|destekleme/, 'kitapArti'],
     [/nöbet/, 'saat'], [/şök|öğretmenler kurulu/, 'grup'], [/oturma/, 'oturma'], [/seçim|tutanak/, 'secim'],

@@ -160,6 +160,66 @@
     ucurtma: function (c) { return '<path d="M50 78Q41 86 50 91T47 100" fill="none" stroke="#666" stroke-width="2.5"/><g fill="#ffc61a"><path d="M45 85L52 82L50 90Z"/><path d="M44 95L51 92L50 99Z"/></g><path d="M50 3L85 39L50 78L15 39Z" fill="' + c + '"/><path d="M50 3L85 39H50Z" fill="#fff" opacity=".3"/><path d="M50 39L15 39L50 78Z" fill="#000" opacity=".1"/><path d="M50 3V78M15 39H85" stroke="#fff" stroke-width="3"/>'; },
     gunes2: function (c) { var s = ''; for (var i = 0; i < 12; i++) s += '<path d="M50 2L55 18H45Z" fill="' + c + '" transform="rotate(' + i * 30 + ' 50 50)"/>'; return s + '<circle cx="50" cy="50" r="28" fill="' + c + '"/><circle cx="41" cy="46" r="3.5" fill="#6b4226"/><circle cx="59" cy="46" r="3.5" fill="#6b4226"/><path d="M40 58Q50 68 60 58" fill="none" stroke="#6b4226" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="56" r="4" fill="#f7931e" opacity=".6"/><circle cx="65" cy="56" r="4" fill="#f7931e" opacity=".6"/>'; },
     tekerlekli: function (c) { return '<circle cx="50" cy="50" r="48" fill="' + c + '"/><circle cx="46" cy="20" r="8" fill="#fff"/><path d="M46 32V58H68L76 77" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 44H62" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M38 47A21 21 0 1 0 62 72" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>'; },
+    /* ---- değerler eğitimi sembolleri ---- */
+    karinca: function (c) { return '<path d="M30 32C40 8 72 4 88 12C78 30 52 42 30 32Z" fill="' + c + '"/><path d="M33 31C52 24 70 17 86 13" stroke="#fff" stroke-width="2.5" fill="none"/>' +
+      '<g stroke="#3b2416" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M22 72L12 90M30 74L30 94M44 70L38 90M52 70L60 90M56 66L66 44M78 52Q84 40 92 40M80 54Q90 48 96 54"/></g>' +
+      '<g fill="#5a3825"><ellipse cx="24" cy="66" rx="16" ry="12"/><ellipse cx="48" cy="64" rx="10" ry="8"/><circle cx="72" cy="60" r="12"/></g><circle cx="77" cy="56" r="3.4" fill="#fff"/><circle cx="78" cy="56" r="1.7" fill="#000"/><path d="M72 66Q76 69 80 66" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>'; },
+    ari: function () { return '<g fill="#e6f4ff" stroke="#9fc5e8" stroke-width="2"><ellipse cx="42" cy="26" rx="15" ry="20" transform="rotate(-22 42 26)"/><ellipse cx="64" cy="26" rx="15" ry="20" transform="rotate(22 64 26)"/></g>' +
+      '<ellipse cx="52" cy="62" rx="36" ry="25" fill="#ffc61a"/><g fill="#2b2d42"><path d="M42 39Q35 62 42 86L51 87Q45 62 51 38Z"/><path d="M62 38Q68 62 62 86L71 84Q77 62 71 41Z"/></g><path d="M86 60L99 63L86 69Z" fill="#2b2d42"/>' +
+      '<circle cx="25" cy="56" r="4" fill="#2b2d42"/><circle cx="26" cy="55" r="1.4" fill="#fff"/><path d="M20 67Q26 72 32 67" stroke="#2b2d42" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M24 40Q18 26 10 24M30 38Q28 24 22 16" stroke="#2b2d42" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="10" cy="24" r="3" fill="#2b2d42"/><circle cx="22" cy="16" r="3" fill="#2b2d42"/>'; },
+    elSikis: function (c) { return '<rect x="0" y="44" width="26" height="32" rx="6" fill="' + c + '"/><rect x="74" y="44" width="26" height="32" rx="6" fill="' + koyu(c, 0.3) + '"/>' +
+      '<path d="M76 48H54Q46 50 40 58Q36 66 44 71Q52 75 62 73H76Z" fill="' + TEN + '" stroke="' + TEN2 + '" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M24 48H48L62 56Q66 61 59 64L48 62M24 72H40" fill="' + TEN + '" stroke="' + TEN2 + '" stroke-width="2.5" stroke-linejoin="round"/><path d="M46 63Q51 67 57 66M48 68Q53 71 59 70" stroke="' + TEN2 + '" stroke-width="2" fill="none"/>' +
+      kucuk('<path d="' + KALP + '" fill="#e63946"/>', 38, 8, 0.24); },
+    palet: function (c) { return '<path d="M50 8C22 8 4 28 4 50C4 72 22 92 46 92C56 92 58 84 54 78C50 72 54 66 62 66H74C88 66 96 56 96 44C96 22 76 8 50 8Z" fill="#f3e0c2" stroke="#b5835a" stroke-width="3"/>' +
+      '<circle cx="30" cy="70" r="8" fill="#fff" stroke="#b5835a" stroke-width="2"/><circle cx="26" cy="40" r="8" fill="#e63946"/><circle cx="44" cy="22" r="8" fill="#ffc61a"/><circle cx="66" cy="22" r="8" fill="#3fa9f5"/><circle cx="82" cy="40" r="7" fill="#57c84d"/><circle cx="48" cy="46" r="7" fill="' + c + '"/>' +
+      '<path d="M62 94L88 60" stroke="#8b5a2b" stroke-width="6" stroke-linecap="round"/><path d="M86 62L97 46L93 66Z" fill="' + c + '"/>'; },
+    kumSaati: function (c) { return '<rect x="12" y="8" width="5" height="84" fill="#8b5a2b"/><rect x="83" y="8" width="5" height="84" fill="#8b5a2b"/>' +
+      '<path d="M22 12H78Q78 38 54 50Q78 62 78 88H22Q22 62 46 50Q22 38 22 12Z" fill="#e8f6ff" stroke="#7fb8d8" stroke-width="3"/>' +
+      '<path d="M31 26H69Q65 38 50 46Q35 38 31 26Z" fill="' + c + '"/><path d="M28 86Q50 64 72 86Z" fill="' + c + '"/><path d="M50 50V82" stroke="' + c + '" stroke-width="2.5" stroke-dasharray="3 3"/>' +
+      '<rect x="6" y="4" width="88" height="9" rx="4" fill="#a0522d"/><rect x="6" y="87" width="88" height="9" rx="4" fill="#a0522d"/>'; },
+    fidan: function (c) { return '<path d="M50 62V24" stroke="#3b8a2e" stroke-width="5" stroke-linecap="round"/><path d="M50 42C36 44 22 36 18 22C34 18 48 26 50 42Z" fill="' + c + '"/><path d="M50 32C62 34 78 26 82 10C66 8 52 16 50 32Z" fill="' + koyu(c, 0.2) + '"/>' +
+      '<path d="M30 66H70L64 96H36Z" fill="#c0643c"/><rect x="25" y="58" width="50" height="11" rx="3" fill="#a0522d"/><path d="M38 80H62" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>'; },
+    merdiven: function (c) { return '<path d="M4 96V78H26V60H48V42H70V24H96V96Z" fill="' + c + '"/><path d="M4 78H26M26 60H48M48 42H70M70 24H96" stroke="#fff" stroke-width="3" opacity=".5"/>' +
+      '<path d="M84 24V2" stroke="#2b2d42" stroke-width="3"/><path d="M84 3L99 8L84 13Z" fill="#e63946"/>' +
+      '<g transform="translate(30 30)"><circle cx="8" cy="6" r="6" fill="' + TEN + '"/><path d="M8 12V26M8 16L0 22M8 16L16 12M8 26L2 30M8 26L14 30" stroke="#2b2d42" stroke-width="3.5" stroke-linecap="round" fill="none"/></g>'; },
+    dagBayrak: function (c) { return '<path d="M2 94L38 30L52 50L64 34L98 94Z" fill="' + c + '"/><path d="M2 94L38 30L44 94Z" fill="#fff" opacity=".12"/>' +
+      '<path d="M38 30L48 46L42 44L36 50L30 44Z" fill="#fff"/><path d="M64 34L73 48L67 46L62 50Z" fill="#fff"/><path d="M38 30V5" stroke="#2b2d42" stroke-width="3"/><path d="M38 5L60 12L38 19Z" fill="#e30a17"/>'; },
+    hediye: function (c) { return '<rect x="10" y="42" width="80" height="54" rx="4" fill="' + c + '"/><rect x="6" y="30" width="88" height="17" rx="4" fill="' + koyu(c, 0.15) + '"/><rect x="44" y="30" width="12" height="66" fill="#ffc61a"/>' +
+      '<path d="M50 30C36 8 16 14 25 28C30 33 42 31 50 30C58 31 70 33 75 28C84 14 64 8 50 30Z" fill="#ffc61a" stroke="#c98a00" stroke-width="2"/><circle cx="50" cy="30" r="5" fill="#c98a00"/>'; },
+    pasta: function (c) { return '<path d="M44 58L80 58A36 36 0 1 1 44 22Z" fill="#f6d28b" stroke="#c98a00" stroke-width="3" stroke-linejoin="round"/><path d="M44 58L72 58A28 28 0 1 1 44 30Z" fill="' + c + '"/>' +
+      '<path d="M52 48L52 10A36 36 0 0 1 88 48Z" fill="#f6d28b" stroke="#c98a00" stroke-width="3" stroke-linejoin="round"/><path d="M52 48L52 18A28 28 0 0 1 80 48Z" fill="' + c + '"/>' +
+      '<g fill="#e63946"><circle cx="26" cy="46" r="4"/><circle cx="34" cy="78" r="4"/><circle cx="58" cy="80" r="4"/><circle cx="66" cy="28" r="4"/></g>'; },
+    mektup: function (c) { return '<rect x="6" y="22" width="88" height="60" rx="5" fill="#fffbea" stroke="' + c + '" stroke-width="4"/><path d="M8 26L50 58L92 26" fill="none" stroke="' + c + '" stroke-width="4" stroke-linejoin="round"/>' +
+      '<path d="M8 80L38 52M92 80L62 52" stroke="' + c + '" stroke-width="3" opacity=".5"/>' + kucuk('<path d="' + KALP + '" fill="#e63946"/>', 38, 44, 0.24); },
+    sabun: function (c) { return '<rect x="10" y="52" width="72" height="38" rx="16" fill="' + c + '"/><rect x="18" y="56" width="56" height="12" rx="6" fill="#fff" opacity=".35"/>' +
+      '<g fill="#e8f6ff" stroke="#7fb8d8" stroke-width="2.5"><circle cx="30" cy="36" r="12"/><circle cx="58" cy="26" r="16"/><circle cx="84" cy="44" r="10"/><circle cx="80" cy="12" r="7"/><circle cx="38" cy="12" r="6"/></g>' +
+      '<g fill="#fff"><circle cx="26" cy="32" r="3"/><circle cx="52" cy="20" r="4"/><circle cx="81" cy="41" r="2.5"/></g>'; },
+    copKutusu: function (c) { return '<path d="M20 30H80L74 96H26Z" fill="' + c + '"/><rect x="12" y="20" width="76" height="12" rx="4" fill="' + koyu(c, 0.2) + '"/><rect x="40" y="10" width="20" height="11" rx="3" fill="' + koyu(c, 0.2) + '"/>' +
+      '<g stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"><path d="M37 42L39 86M50 42V86M63 42L61 86"/></g>'; },
+    kafes: function (c) { return '<path d="M14 94V48Q14 14 50 14Q86 14 86 48V94" fill="none" stroke="#c98a00" stroke-width="4"/><g stroke="#c98a00" stroke-width="3"><path d="M32 18V94M50 14V94"/></g>' +
+      '<path d="M68 18V40" stroke="#c98a00" stroke-width="3"/><path d="M86 54L99 44V86L86 92" fill="none" stroke="#c98a00" stroke-width="3"/><rect x="8" y="88" width="84" height="9" rx="3" fill="#c98a00"/><circle cx="50" cy="9" r="5" fill="none" stroke="#c98a00" stroke-width="3"/>' +
+      kucuk(S.kus(c), 54, 40, 0.42); },
+    lutfen: function (c) { return '<path d="M10 14H90Q96 14 96 20V62Q96 68 90 68H44L24 90L28 68H10Q4 68 4 62V20Q4 14 10 14Z" fill="' + c + '"/><text x="50" y="49" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="19" fill="#fff" textLength="76" lengthAdjust="spacingAndGlyphs">LÜTFEN</text>'; },
+    tesekkur: function (c) { return '<path d="M10 14H90Q96 14 96 20V62Q96 68 90 68H72L76 90L56 68H10Q4 68 4 62V20Q4 14 10 14Z" fill="' + c + '"/><text x="50" y="38" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="15" fill="#fff" textLength="80" lengthAdjust="spacingAndGlyphs">TEŞEKKÜR</text><text x="50" y="57" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="13" fill="#fff">EDERİM</text>'; },
+    ayna: function (c) { return '<rect x="44" y="66" width="12" height="32" rx="5" fill="#8b5a2b"/><circle cx="50" cy="38" r="35" fill="' + c + '"/><circle cx="50" cy="38" r="28" fill="#dff3ff"/>' +
+      '<path d="M30 26Q38 14 50 14" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="41" cy="36" r="3.5" fill="#2b2d42"/><circle cx="59" cy="36" r="3.5" fill="#2b2d42"/><path d="M40 46Q50 56 60 46" stroke="#2b2d42" stroke-width="3.5" fill="none" stroke-linecap="round"/>'; },
+    aslan: function (c) { var s = ''; for (var i = 0; i < 12; i++) { var a = i * Math.PI / 6; s += '<circle cx="' + (50 + 33 * Math.cos(a)).toFixed(1) + '" cy="' + (52 + 33 * Math.sin(a)).toFixed(1) + '" r="14" fill="' + c + '"/>'; }
+      return s + '<circle cx="50" cy="52" r="30" fill="' + koyu(c, 0.15) + '"/><circle cx="30" cy="30" r="7" fill="#ffcf5a"/><circle cx="70" cy="30" r="7" fill="#ffcf5a"/><circle cx="50" cy="54" r="26" fill="#ffcf5a"/>' +
+        '<circle cx="40" cy="48" r="4" fill="#2b2d42"/><circle cx="60" cy="48" r="4" fill="#2b2d42"/><ellipse cx="50" cy="65" rx="13" ry="9" fill="#fff3d6"/><path d="M44 58H56L50 65Z" fill="#6b4226"/>' +
+        '<path d="M50 65V69M50 69Q44 74 40 70M50 69Q56 74 60 70" stroke="#6b4226" stroke-width="2.5" fill="none" stroke-linecap="round"/>'; },
+    anahtar: function (c) { return '<circle cx="28" cy="50" r="22" fill="' + c + '"/>' + kucuk('<path d="' + KALP + '" fill="#fff"/>', 17, 40, 0.22) +
+      '<rect x="46" y="44" width="50" height="12" rx="4" fill="' + c + '"/><rect x="72" y="54" width="9" height="16" rx="2" fill="' + c + '"/><rect x="86" y="54" width="9" height="11" rx="2" fill="' + c + '"/>'; },
+    aile: function (c) { return '<path d="M6 46L50 8L94 46" fill="none" stroke="' + c + '" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<rect x="20" y="56" width="22" height="40" rx="11" fill="#3fa9f5"/><circle cx="31" cy="45" r="10" fill="' + TEN + '"/><path d="M21 42Q31 30 41 42" fill="' + SAC + '"/>' +
+      '<rect x="58" y="56" width="22" height="40" rx="11" fill="#e84a8a"/><circle cx="69" cy="45" r="10" fill="' + TEN + '"/><path d="M58 46Q57 32 69 33Q81 32 80 46Q76 38 69 38Q62 38 58 46Z" fill="#8b4513"/>' +
+      '<rect x="42" y="72" width="16" height="24" rx="8" fill="#ffc61a"/><circle cx="50" cy="64" r="8" fill="' + TEN + '"/>' + kucuk('<path d="' + KALP + '" fill="#e63946"/>', 44, 34, 0.12); },
+    kapi: function (c) { return '<rect x="20" y="6" width="60" height="88" rx="4" fill="#8b5a2b"/><rect x="26" y="12" width="48" height="82" fill="#fff3c4"/>' +
+      '<g stroke="#ffc61a" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M62 40L74 34M62 52H76M62 64L74 70"/></g>' +
+      '<path d="M26 12L52 20V88L26 94Z" fill="' + c + '"/><circle cx="46" cy="56" r="3.2" fill="#ffc61a"/><rect x="12" y="92" width="76" height="7" rx="3" fill="' + koyu(c, 0.2) + '"/>'; },
+    basak: function (c) { var s = '<path d="M48 98Q46 60 60 26" stroke="#b5835a" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M47 78Q30 70 26 56Q40 58 47 72" fill="#8bc34a"/>';
+      for (var i = 0; i < 7; i++) { var y = 72 - i * 8, x = 52 + i * 1.8; s += '<ellipse cx="' + (x - 6).toFixed(1) + '" cy="' + y + '" rx="5.5" ry="9" transform="rotate(-35 ' + (x - 6).toFixed(1) + ' ' + y + ')" fill="' + c + '"/><ellipse cx="' + (x + 6).toFixed(1) + '" cy="' + (y - 2) + '" rx="5.5" ry="9" transform="rotate(35 ' + (x + 6).toFixed(1) + ' ' + (y - 2) + ')" fill="' + koyu(c, 0.12) + '"/>'; }
+      return s + '<path d="M60 22Q64 10 72 4M62 24Q70 16 80 14" stroke="' + koyu(c, 0.3) + '" stroke-width="2" fill="none"/>'; },
     isaretEl: function (c) { return '<g fill="' + TEN + '" stroke="' + TEN2 + '" stroke-width="2.5"><rect x="22" y="40" width="56" height="50" rx="20"/><rect x="24" y="8" width="13" height="42" rx="6.5"/><rect x="40" y="3" width="13" height="44" rx="6.5"/><rect x="56" y="10" width="13" height="40" rx="6.5"/><rect x="72" y="26" width="12" height="32" rx="6" transform="rotate(10 78 42)"/><rect x="4" y="48" width="30" height="13" rx="6.5" transform="rotate(-30 19 54)"/></g>' + kucuk('<path d="' + KALP + '" fill="' + c + '"/>', 38, 56, .26); }
   };
 
@@ -241,9 +301,13 @@
   function konu(ad) {
     // "İlk", "İş", "İstiklâl": büyük İ /i ile eşleşmez → Türkçe küçük harfe çevrilip aranır
     var k = String(ad || '').toLocaleLowerCase('tr-TR');
+    for (var e = 0; e < EK.length; e++) if (EK[e][0].test(k)) return { s: EK[e][1], r: EK[e][2], z: EK[e][3], d: EK[e][4] };
     for (var i = 0; i < KONU.length; i++) if (KONU[i][0].test(k)) return { s: KONU[i][1], r: KONU[i][2], z: KONU[i][3], d: KONU[i][4] };
     return null;
   }
 
-  F.panoSembol = { S: S, konu: konu, KONU: KONU, yildiz: yildiz };
+  /* başka modüllerin (değerler) eklediği konular; günlerden önce aranır */
+  var EK = [];
+  function ekle(re, s, r, z, d) { EK.push([re, s, r, z || 'acik', d || 'kahraman']); }
+  F.panoSembol = { S: S, konu: konu, KONU: KONU, yildiz: yildiz, ekle: ekle, EK: EK };
 })(typeof window !== 'undefined' ? window : globalThis);
