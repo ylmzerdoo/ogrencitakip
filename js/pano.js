@@ -57,7 +57,12 @@
     kalem: function (c) { return '<g transform="rotate(45 50 50)"><rect x="40" y="2" width="20" height="14" rx="3" fill="#f4a6b8"/><rect x="40" y="16" width="20" height="6" fill="#bbb"/><rect x="40" y="22" width="20" height="54" fill="' + c + '"/><path d="M40 76L60 76L50 98Z" fill="#f2d2a0"/><path d="M46 90L54 90L50 98Z" fill="#333"/></g>'; },
     cicek: function (c) { var s = '<path d="M50 60Q48 80 52 98" stroke="#2e9e44" stroke-width="4" fill="none"/>'; for (var i = 0; i < 6; i++) s += '<circle cx="50" cy="20" r="15" fill="' + c + '" transform="rotate(' + i * 60 + ' 50 42)"/>'; return s + '<circle cx="50" cy="42" r="13" fill="#ffc61a"/>'; }
   };
-  function ikon(ad, x, y, boy, renk, aci) { var f = IKON[ad] || IKON.yildiz; return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (aci || 0).toFixed(1) + ') scale(' + (boy / 100).toFixed(3) + ') translate(-50 -50)">' + f(renk) + '</g>'; }
+  // güne özel semboller (js/pano-sembol.js) aynı kütüphaneye katılır
+  if (F.panoSembol) Object.keys(F.panoSembol.S).forEach(function (k) { if (!IKON[k]) IKON[k] = F.panoSembol.S[k]; });
+  // stk: çıkartma görünümü (beyaz kontur + hafif gölge; filtre svgAc'ın defs'inde)
+  function ikon(ad, x, y, boy, renk, aci, stk) { var f = IKON[ad] || IKON.yildiz; return '<g' + (stk ? ' filter="url(#stk)"' : '') + ' transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (aci || 0).toFixed(1) + ') scale(' + (boy / 100).toFixed(3) + ') translate(-50 -50)">' + f(renk) + '</g>'; }
+  var STK = '<defs><filter id="stk" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="5" result="d"/><feFlood flood-color="#fff" result="f"/><feComposite in="f" in2="d" operator="in" result="w"/>' +
+    '<feOffset in="d" dx="2" dy="3.5" result="o"/><feComponentTransfer in="o" result="g"><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode in="g"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
 
   /* ---------- yazı ölçüsü ---------- */
   var OLC = null;
@@ -94,10 +99,108 @@
     var golge = koyuZ ? '' : '<text ' + ort.replace('x="' + x + '" y="' + y + '"', 'x="' + (x + boy * 0.05) + '" y="' + (y + boy * 0.06) + '"') + ' fill="#000" opacity=".16" stroke="#000" stroke-width="' + (boy * 0.14).toFixed(1) + '" stroke-linejoin="round">' + esc(s) + '</text>';
     return golge + '<text ' + ort + ' stroke="#fff" stroke-width="' + (boy * 0.14).toFixed(1) + '" stroke-linejoin="round" paint-order="stroke">' + sp + '</text>';
   }
-  function svgAc(ic) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">' + ic + '</svg>'; }
+  function svgAc(ic, dikey) { var w = dikey ? DW : W, h = dikey ? DH : H; return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '">' + STK + ic + '</svg>'; }
+  // güne özel konu (semboller, renkler, zemin, afiş düzeni); yoksa genel tema
+  function temaGun(ad) {
+    var t = tema(ad), k = F.panoSembol && F.panoSembol.konu(ad);
+    return k ? { ad: t.ad, ikon: k.s, renk: k.r, zemin: k.z, duzen: k.d, ozel: true } : Object.assign({ duzen: 'cerceve' }, t);
+  }
+  // kenarlara serpiştirilmiş konfeti (yazı alanına girmez)
+  function konfeti(r, R, n, kutu) {
+    var s = '';
+    for (var i = 0; i < n; i++) {
+      var x = 30 + r() * (W - 60), y = 30 + r() * (H - 60);
+      if (kutu && x > kutu[0] && x < kutu[2] && y > kutu[1] && y < kutu[3]) continue;
+      var c = R[i % R.length], b = 6 + r() * 10;
+      s += i % 3 ? '<circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="' + b.toFixed(1) + '" fill="' + c + '" opacity=".55"/>' : '<polygon points="' + yildizNokta(x, y, b * 1.6, b * 0.7) + '" fill="' + c + '" opacity=".7"/>';
+    }
+    return s;
+  }
+  function yaziBlok(o, R, zm, x, gen, y0, y1, enCok, buyuk) {
+    var p = [], tarih = bos(o.tarih), slogan = bos(o.slogan);
+    // alan yüksekliğine sığana kadar başlık (ve onunla slogan) küçülür
+    var T, S, yuk;
+    for (var b = buyuk; ; b -= 6) {
+      T = sigdir(UP(o.baslik), gen, enCok, b, 44); S = slogan ? sigdir(UP(slogan), gen - 20, 3, Math.min(72, Math.round(T.boy * 0.66)), 30) : null;
+      yuk = (tarih ? 76 : 0) + T.sat.length * T.boy * 1.14 + (S ? 40 + S.sat.length * S.boy * 1.16 : 0);
+      if (yuk <= y1 - y0 || b <= 50) break;
+    }
+    var y = y0 + Math.max(0, (y1 - y0 - yuk) / 2);
+    if (tarih) { p.push('<text x="' + x + '" y="' + (y + 52) + '" font-size="52" text-anchor="middle" font-family=\'' + FONT + '\' font-weight="900" fill="' + R[1 % R.length] + '" stroke="' + (zm.koyu ? '#141a2e' : '#fff') + '" stroke-width="8" paint-order="stroke">' + esc(UP(tarih)) + '</text>'); y += 76; }
+    T.sat.forEach(function (st, k) { y += T.boy * 1.14; p.push(kelimeSatiri(st, x, y - T.boy * 0.2, T.boy, R, k * 2, zm.koyu)); });
+    if (S) { y += 40; S.sat.forEach(function (st, k) { y += S.boy * 1.16; p.push(kelimeSatiri(st, x, y - S.boy * 0.2, S.boy, R, 3 + k * 2, zm.koyu)); }); }
+    return p.join('');
+  }
+  function okulYaz(o, zm, y) { return o.okul ? '<text x="' + W / 2 + '" y="' + y + '" font-size="30" text-anchor="middle" font-family=\'' + FONT2 + '\' font-weight="700" fill="' + (zm.koyu ? '#dfe6f3' : '#4b5563') + '">' + esc(UP(o.okul)) + '</text>' : ''; }
+
+  /* düzen 2 — büyük sembol: solda renkli dairede günün sembolü, sağda başlık */
+  function afisKahraman(o, t, z) {
+    var zm = zeminSvg(t, z, 'zK'), R = renkler(t, zm.koyu), r = rng(o.tohum || 7), s = zm.svg, cx = 390, cy = H / 2 - 10;
+    s += konfeti(r, R, 46, [690, 60, 1460, 900]);
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="318" fill="' + (zm.koyu ? R[0] : karis(R[0], .78)) + '" opacity="' + (zm.koyu ? '.22' : '1') + '"/>';
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="345" fill="none" stroke="' + R[0] + '" stroke-width="6" stroke-dasharray="26 16" opacity=".8"/>';
+    s += ikon(t.ikon[0], cx, cy, 470, R[0], 0, true);
+    [[-58, 1], [52, 2], [148, 3]].forEach(function (p) { var a = p[0] * Math.PI / 180; s += ikon(t.ikon[p[1] % t.ikon.length], cx + 340 * Math.cos(a), cy + 340 * Math.sin(a), 150, R[p[1] % R.length], p[1] % 2 ? 12 : -12, true); });
+    s += '<rect x="745" y="70" width="12" height="' + (H - 160) + '" rx="6" fill="' + R[1 % R.length] + '" opacity=".25"/>';
+    s += yaziBlok(o, R, zm, 1110, 660, 60, H - 90, 4, 112);
+    return svgAc(s + okulYaz(o, zm, H - 44));
+  }
+
+  /* düzen 3 — flama: üstte renkli bayrakçıklar, altta sembol dizisi */
+  function afisFlama(o, t, z) {
+    var zm = zeminSvg(t, z, 'zF'), R = renkler(t, zm.koyu), r = rng(o.tohum || 7), s = zm.svg, n = 15, ip = '';
+    s += konfeti(r, R, 30, [120, 180, 1380, H - 260]);
+    for (var i = 0; i <= n; i++) { var x = 20 + i * (W - 40) / n, y = 30 + Math.sin(i / n * Math.PI) * 58; ip += (i ? 'L' : 'M') + x.toFixed(0) + ' ' + y.toFixed(0); }
+    s += '<path d="' + ip + '" fill="none" stroke="#6b4226" stroke-width="4"/>';
+    for (i = 0; i < n; i++) {
+      var x1 = 20 + i * (W - 40) / n, x2 = 20 + (i + 1) * (W - 40) / n, y1 = 30 + Math.sin(i / n * Math.PI) * 58, y2 = 30 + Math.sin((i + 1) / n * Math.PI) * 58, mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + 96, c = R[i % R.length];
+      s += '<path d="M' + x1.toFixed(0) + ' ' + y1.toFixed(0) + 'L' + x2.toFixed(0) + ' ' + y2.toFixed(0) + 'L' + mx.toFixed(0) + ' ' + my.toFixed(0) + 'Z" fill="' + c + '"/>';
+      s += '<path d="M' + (x1 + 12).toFixed(0) + ' ' + (y1 + 10).toFixed(0) + 'L' + (x2 - 12).toFixed(0) + ' ' + (y2 + 10).toFixed(0) + '" stroke="#fff" stroke-width="3" stroke-dasharray="8 6" opacity=".6"/>';
+      if (i % 2 === 1) s += ikon(t.ikon[(i >> 1) % t.ikon.length], mx, (y1 + y2) / 2 + 36, 44, '#ffffff', 0);
+    }
+    s += '<path d="M0 ' + (H - 120) + 'Q375 ' + (H - 170) + ' 750 ' + (H - 120) + 'T1500 ' + (H - 120) + 'V' + H + 'H0Z" fill="' + R[0] + '" opacity="' + (zm.koyu ? '.35' : '.18') + '"/>';
+    var m = t.ikon.length, adet = Math.max(5, m);
+    for (i = 0; i < adet; i++) { var px = 150 + i * (W - 300) / (adet - 1); s += ikon(t.ikon[i % m], px, H - 150 - (i % 2) * 22, i === Math.floor(adet / 2) ? 200 : 165, R[i % R.length], (i % 2 ? 1 : -1) * 8, true); }
+    s += yaziBlok(o, R, zm, W / 2, 1160, 205, H - 285, 3, 118);
+    return svgAc(s + okulYaz(o, zm, H - 22));
+  }
+
+  /* düzen 4 — şerit: üstte büyük sembol, başlık kurdele (şerit) üstünde */
+  function afisSerit(o, t, z) {
+    var zm = zeminSvg(t, z, 'zR'), R = renkler(t, zm.koyu), r = rng(o.tohum || 7), s = zm.svg, c = R[0], cd = koyu(c, .3);
+    s += konfeti(r, R, 40, [140, 40, 1360, H - 60]);
+    s += ikon(t.ikon[0], W / 2, 205, 300, c, 0, true);
+    var tarih = bos(o.tarih), T = sigdir(UP(o.baslik), 1080, 3, 96, 44), sl = bos(o.slogan), S = sl ? sigdir(UP(sl), 1120, 2, 62, 34) : null;
+    var bh = T.sat.length * T.boy * 1.14 + 60, by = 400 + (tarih ? 54 : 0), x0 = 150, x1 = W - 150;
+    if (tarih) s += '<text x="' + W / 2 + '" y="' + (by - 22) + '" font-size="48" text-anchor="middle" font-family=\'' + FONT + '\' font-weight="900" fill="' + R[1 % R.length] + '" stroke="' + (zm.koyu ? '#141a2e' : '#fff') + '" stroke-width="8" paint-order="stroke">' + esc(UP(tarih)) + '</text>';
+    s += '<path d="M' + (x0 - 120) + ' ' + (by + 30) + 'H' + (x0 + 10) + 'V' + (by + bh + 30) + 'H' + (x0 - 120) + 'L' + (x0 - 70) + ' ' + (by + 30 + bh / 2) + 'Z" fill="' + cd + '"/>';
+    s += '<path d="M' + (x1 + 120) + ' ' + (by + 30) + 'H' + (x1 - 10) + 'V' + (by + bh + 30) + 'H' + (x1 + 120) + 'L' + (x1 + 70) + ' ' + (by + 30 + bh / 2) + 'Z" fill="' + cd + '"/>';
+    s += '<path d="M' + x0 + ' ' + (by + bh) + 'L' + (x0 + 10) + ' ' + (by + bh + 30) + 'V' + (by + bh) + 'Z M' + x1 + ' ' + (by + bh) + 'L' + (x1 - 10) + ' ' + (by + bh + 30) + 'V' + (by + bh) + 'Z" fill="' + koyu(c, .55) + '"/>';
+    s += '<rect x="' + x0 + '" y="' + by + '" width="' + (x1 - x0) + '" height="' + bh + '" fill="' + c + '"/>';
+    s += '<rect x="' + (x0 + 14) + '" y="' + (by + 12) + '" width="' + (x1 - x0 - 28) + '" height="' + (bh - 24) + '" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="14 10" opacity=".55"/>';
+    T.sat.forEach(function (st, k) { s += '<text x="' + W / 2 + '" y="' + (by + 30 + (k + 1) * T.boy * 1.14 - T.boy * 0.22).toFixed(0) + '" font-size="' + T.boy + '" text-anchor="middle" font-family=\'' + FONT + '\' font-weight="900" fill="#fff">' + esc(st) + '</text>'; });
+    var y = by + bh + 40;
+    if (S) S.sat.forEach(function (st, k) { y += S.boy * 1.2; s += kelimeSatiri(st, W / 2, y - S.boy * 0.2, S.boy, R, 1 + k * 2, zm.koyu); });
+    [[110, H - 130, 1], [270, H - 90, 2], [W - 270, H - 90, 3], [W - 110, H - 130, 1]].forEach(function (p, j) { s += ikon(t.ikon[p[2] % t.ikon.length], p[0], p[1], j % 3 ? 130 : 170, R[(j + 1) % R.length], (j % 2 ? 10 : -10), true); });
+    [[120, 140, 2], [W - 120, 140, 3]].forEach(function (p, j) { s += ikon(t.ikon[p[2] % t.ikon.length], p[0], p[1], 150, R[(j + 2) % R.length], j ? 12 : -12, true); });
+    return svgAc(s + okulYaz(o, zm, H - 40));
+  }
+
+  /* günün sembolleri: her biri ayrı dikey A4, kesip panoya yapıştırmak için (ilki büyük merkez sembol) */
+  function sembolSayfalari(o, t) {
+    var R = renkler(t, false);
+    return t.ikon.map(function (ad, i) {
+      var s = '<rect width="' + DW + '" height="' + DH + '" fill="#fff"/>' + ikon(ad, DW / 2, 690, 860, R[i % R.length], 0, true) +
+        '<text x="' + DW / 2 + '" y="' + (DH - 70) + '" font-size="40" text-anchor="middle" font-family=\'' + FONT2 + '\' font-weight="700" fill="#9aa4b2">' + esc(UP(o.baslik).slice(0, 60)) + ' · ' + (i + 1) + '/' + t.ikon.length + '</text>';
+      return svgAc(s, true);
+    });
+  }
 
   /* ---------- afiş ---------- */
+  var DUZENLER = { kahraman: afisKahraman, flama: afisFlama, serit: afisSerit };
   function afis(o, t, z) {
+    var d = o.duzen && o.duzen !== 'oto' ? o.duzen : t.duzen;
+    if (DUZENLER[d]) return DUZENLER[d](o, t, z);
     var zm = zeminSvg(t, z, 'zA'), R = renkler(t, zm.koyu), r = rng(o.tohum || 7), s = zm.svg;
     s += '<rect x="18" y="18" width="' + (W - 36) + '" height="' + (H - 36) + '" rx="40" fill="none" stroke="' + R[0] + '" stroke-width="10" stroke-dasharray="' + (zm.koyu ? '0' : '34 18') + '" opacity=".85"/>';
     // kenarlarda süsler (orta alan boş)
@@ -105,7 +208,7 @@
     for (i = 0; i < 5; i++) { yer.push([100 + r() * 70, 120 + i * 185 + r() * 40]); yer.push([W - 100 - r() * 70, 120 + i * 185 + r() * 40]); }
     [320, 470, W - 470, W - 320].forEach(function (x) { yer.push([x + (r() - .5) * 40, 95 + r() * 30]); });
     yer.push([330 + r() * 60, H - 95 - r() * 20]); yer.push([W - 330 - r() * 60, H - 95 - r() * 20]);
-    yer.forEach(function (p, j) { s += ikon(t.ikon[j % t.ikon.length], p[0], p[1], 92 + r() * 46, R[(j + 2) % R.length], (r() - .5) * 44); });
+    yer.forEach(function (p, j) { s += ikon(t.ikon[j % t.ikon.length], p[0], p[1], 92 + r() * 46, R[(j + 2) % R.length], (r() - .5) * 44, t.ozel); });
     // yazılar
     var parca = [], tarih = bos(o.tarih), slogan = bos(o.slogan);
     var T = sigdir(UP(o.baslik), 1000, 3, 128, 52), S = slogan ? sigdir(UP(slogan), 980, 2, Math.min(76, Math.round(T.boy * 0.7)), 40) : null;
@@ -154,14 +257,31 @@
   /* ---------- söz kartları ---------- */
   function sozler(o, t, z) {
     return (o.kartlar || []).map(function (kart, n) {
-      var zm = zeminSvg(t, z, 'zS' + n), R = renkler(t, zm.koyu), c = R[n % R.length], s = zm.svg;
-      s += '<rect x="40" y="40" width="' + (W - 80) + '" height="' + (H - 80) + '" rx="50" fill="' + (zm.koyu ? '#1d2540' : '#ffffff') + '" stroke="' + c + '" stroke-width="18"/>';
-      s += '<rect x="72" y="72" width="' + (W - 144) + '" height="' + (H - 144) + '" rx="34" fill="none" stroke="' + c + '" stroke-width="4" stroke-dasharray="20 14" opacity=".6"/>';
-      [[110, 110], [W - 110, 110], [110, H - 110], [W - 110, H - 110]].forEach(function (p, j) { s += ikon(t.ikon[(n + j) % t.ikon.length], p[0], p[1], 120, R[(n + j + 1) % R.length], j % 2 ? 14 : -14); });
-      var metin = (kart.sat || []).join(' '), Y = sigdir(metin, 1060, 9, 120, 30, FONT2, kart.kim ? 560 : 640), lh = Y.boy * 1.22;
-      var y0 = (H - Y.sat.length * lh - (kart.kim ? 70 : 0)) / 2 + Y.boy * 0.95, renk = zm.koyu ? '#ffffff' : '#1f2937';
-      Y.sat.forEach(function (st, k) { s += '<text x="' + W / 2 + '" y="' + (y0 + k * lh).toFixed(1) + '" font-size="' + Y.boy + '" text-anchor="middle" font-family=\'' + FONT2 + '\' font-weight="700" fill="' + (k === 0 && Y.sat.length > 1 ? c : renk) + '">' + esc(st) + '</text>'; });
-      if (kart.kim) s += '<text x="' + (W - 190) + '" y="' + (y0 + Y.sat.length * lh + 30).toFixed(1) + '" font-size="40" text-anchor="end" font-family=\'' + FONT2 + '\' font-style="italic" font-weight="700" fill="' + c + '">— ' + esc(kart.kim) + '</text>';
+      var zm = zeminSvg(t, z, 'zS' + n), R = renkler(t, zm.koyu), c = R[n % R.length], s = zm.svg, bic = t.ozel ? n % 3 : 0, kx = W / 2, gen = 1060, ust = 0, kag = false;
+      if (bic === 1) {
+        // konuşma balonu: altta günün sembolü konuşuyor
+        s += '<path d="M120 70H1380Q1440 70 1440 130V700Q1440 760 1380 760H420L300 880L330 760H120Q60 760 60 700V130Q60 70 120 70Z" fill="' + (zm.koyu ? '#1d2540' : '#ffffff') + '" stroke="' + c + '" stroke-width="16" stroke-linejoin="round"/>';
+        s += ikon(t.ikon[n % t.ikon.length], 190, 860, 230, R[(n + 1) % R.length], -8, true);
+        [[1290, 860, 1], [1400, 900, 2]].forEach(function (p, j) { s += ikon(t.ikon[(n + p[2]) % t.ikon.length], p[0], p[1], j ? 90 : 130, R[(n + j + 2) % R.length], j ? 14 : -6, true); });
+        gen = 1220; ust = -125;
+      } else if (bic === 2) {
+        // not kâğıdı: hafif eğik, çizgili, bantlı
+        kag = true;
+        s += '<g transform="rotate(-1.6 750 495)"><rect x="130" y="70" width="1240" height="850" rx="10" fill="#000" opacity=".12" transform="translate(12 14)"/><rect x="130" y="70" width="1240" height="850" rx="10" fill="#fffbea"/>';
+        for (var l = 0; l < 13; l++) s += '<path d="M170 ' + (190 + l * 56) + 'H1330" stroke="#9fd3f5" stroke-width="2.5"/>';
+        s += '<path d="M250 80V910" stroke="#f4a6b8" stroke-width="3"/></g>';
+        s += '<rect x="210" y="40" width="210" height="64" fill="' + karis(c, .35) + '" opacity=".85" transform="rotate(-12 315 72)"/><rect x="1080" y="40" width="210" height="64" fill="' + karis(R[(n + 1) % R.length], .35) + '" opacity=".85" transform="rotate(10 1185 72)"/>';
+        s += ikon(t.ikon[n % t.ikon.length], 1290, 830, 190, c, 10, true);
+        kx = W / 2 + 40; gen = 1000;
+      } else {
+        s += '<rect x="40" y="40" width="' + (W - 80) + '" height="' + (H - 80) + '" rx="50" fill="' + (zm.koyu ? '#1d2540' : '#ffffff') + '" stroke="' + c + '" stroke-width="18"/>';
+        s += '<rect x="72" y="72" width="' + (W - 144) + '" height="' + (H - 144) + '" rx="34" fill="none" stroke="' + c + '" stroke-width="4" stroke-dasharray="20 14" opacity=".6"/>';
+        [[110, 110], [W - 110, 110], [110, H - 110], [W - 110, H - 110]].forEach(function (p, j) { s += ikon(t.ikon[(n + j) % t.ikon.length], p[0], p[1], 120, R[(n + j + 1) % R.length], j % 2 ? 14 : -14, t.ozel); });
+      }
+      var metin = (kart.sat || []).join(' '), Y = sigdir(metin, gen, 9, 120, 30, FONT2, (kart.kim ? 560 : 640) + (bic === 1 ? 20 : 0)), lh = Y.boy * 1.22;
+      var y0 = (H - Y.sat.length * lh - (kart.kim ? 70 : 0)) / 2 + Y.boy * 0.95 + ust / 2, renk = zm.koyu && !kag ? '#ffffff' : '#1f2937';
+      Y.sat.forEach(function (st, k) { s += '<text x="' + kx + '" y="' + (y0 + k * lh).toFixed(1) + '" font-size="' + Y.boy + '" text-anchor="middle" font-family=\'' + FONT2 + '\' font-weight="700" fill="' + (k === 0 && Y.sat.length > 1 ? koyu(c, kag ? .1 : 0) : renk) + '">' + esc(st) + '</text>'; });
+      if (kart.kim) s += '<text x="' + (kx + gen / 2 - 60) + '" y="' + (y0 + Y.sat.length * lh + 30).toFixed(1) + '" font-size="40" text-anchor="end" font-family=\'' + FONT2 + '\' font-style="italic" font-weight="700" fill="' + c + '">— ' + esc(kart.kim) + '</text>';
       return svgAc(s);
     });
   }
@@ -172,16 +292,17 @@
     for (var j = 0; j < 6; j++) {
       var cx = cw * (j % 3) + cw / 2, cy = ch * Math.floor(j / 3) + ch / 2;
       s += '<circle cx="' + cx + '" cy="' + cy + '" r="215" fill="none" stroke="#c3cad6" stroke-width="3" stroke-dasharray="12 10"/>';
-      s += ikon(t.ikon[j % t.ikon.length], cx, cy, 340, R[j % R.length], 0);
+      s += ikon(t.ikon[j % t.ikon.length], cx, cy, 340, R[j % R.length], 0, t.ozel);
     }
     return [svgAc(s)];
   }
 
   /* o: {baslik, tarih, slogan, okul, kartlar:[{sat:[], kim}], zemin:'oto'|'acik'|'koyu'|'renkli', parca:{afis, harf, soz, sus}, tohum} */
   function svgler(o) {
-    var t = tema(o.baslik + ' ' + (o.ad || '')), z = zeminBul(t, o.zemin), p = Object.assign({ afis: true, harf: true, soz: true, sus: true }, o.parca || {}), L = [];
+    var t = temaGun(o.baslik + ' ' + (o.ad || '')), z = zeminBul(t, o.zemin), p = Object.assign({ afis: true, harf: true, sembol: true, soz: true, sus: true }, o.parca || {}), L = [];
     if (p.afis) L.push({ tur: 'afis', svg: afis(o, t, z) });
     if (p.harf) harfler(o, t).forEach(function (s) { L.push({ tur: 'harf', svg: s, dikey: true }); });
+    if (p.sembol && t.ozel) sembolSayfalari(o, t).forEach(function (s) { L.push({ tur: 'sembol', svg: s, dikey: true }); });
     if (p.soz) sozler(o, t, z).forEach(function (s) { L.push({ tur: 'soz', svg: s }); });
     if (p.sus) susler(o, t).forEach(function (s) { L.push({ tur: 'sus', svg: s }); });
     return L;
@@ -212,5 +333,5 @@
     return out;
   }
 
-  F.pano = { tema: tema, svgler: svgler, resimler: resimler, gorselJpeg: gorselJpeg, IKON: Object.keys(IKON), _sar: sar };
+  F.pano = { tema: tema, temaGun: temaGun, DUZENLER: ['oto', 'kahraman', 'flama', 'serit', 'cerceve'], svgler: svgler, resimler: resimler, gorselJpeg: gorselJpeg, IKON: Object.keys(IKON), _sar: sar };
 })(typeof window !== 'undefined' ? window : globalThis);

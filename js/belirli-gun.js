@@ -103,10 +103,10 @@
   /* pano görsellerinin girdisi (FEN.pano): ilk kısa kart afişin sloganı olur, söz kartlarında tekrar edilmez */
   function panoGirdi(gun, D) {
     var K = panoKartlar(D.pano), ay = D.panoAyar || {}, ilk = K[0], slogan = '';
-    var p = { afis: ay.afis !== false, harf: ay.harf !== false, soz: ay.soz !== false, sus: ay.sus !== false };
+    var p = { afis: ay.afis !== false, harf: ay.harf !== false, sembol: ay.sembol !== false, soz: ay.soz !== false, sus: ay.sus !== false };
     if (p.afis && ilk && !ilk.kim && ilk.sat.join(' ').length <= 80) { slogan = ilk.sat.join(' '); K = K.slice(1); }
     return { ad: gun.ad, baslik: gun.ad, tarih: gun.tarih && /^\d/.test(gun.tarih) && gun.tarih.length <= 16 ? gun.tarih : '', slogan: slogan, okul: D.okul || '',
-      kartlar: K, zemin: ay.zemin || 'oto', parca: p, tohum: gun.no, gorseller: D.gorseller || [] };
+      kartlar: K, zemin: ay.zemin || 'oto', duzen: ay.duzen || 'oto', parca: p, tohum: gun.no, gorseller: D.gorseller || [] };
   }
 
   /* ---------- gerçek tarih (yaklaşanlar için) ---------- */
@@ -400,9 +400,10 @@
       '<label>Şiir ve yazılar (başlık BÜYÜK harfle, aralarda boş satır) <textarea id="bgM" rows="8">' + esc(k.metinler != null ? k.metinler : hz0.metinler) + '</textarea></label>' +
       '<div class="btns"><button type="button" class="btn x" id="bgHz">Hazır içeriğe dön</button>' + (yonetici() ? '<button type="button" class="btn" id="bgOrt">Bu içeriği tüm öğretmenler için kaydet</button>' + (ust ? '<button type="button" class="btn x" id="bgOrtSil">Ortak içeriği sil</button>' : '') : '') + '</div><div id="bgOrtSon"></div></section>' +
       '<section class="panel"><h2 style="margin-top:0">Pano</h2>' +
-      '<div class="bg-parca">' + [['afis', 'Afiş'], ['harf', 'Harf kartları'], ['soz', 'Söz kartları'], ['sus', 'Kesme süsleri']].map(function (p) {
+      '<div class="bg-parca">' + [['afis', 'Afiş'], ['harf', 'Harf kartları'], ['sembol', 'Büyük semboller'], ['soz', 'Söz kartları'], ['sus', 'Kesme süsleri']].map(function (p) {
         return '<label class="sat"><input type="checkbox" data-pano="' + p[0] + '"' + (pAy[p[0]] !== false ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('') + '</div>' +
       '<label class="bg-ss">Zemin <select id="bgZ">' + [['oto', 'Temaya göre'], ['acik', 'Açık'], ['renkli', 'Renkli'], ['koyu', 'Koyu']].map(function (z) { return '<option value="' + z[0] + '"' + ((pAy.zemin || 'oto') === z[0] ? ' selected' : '') + '>' + z[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="bg-ss">Afiş düzeni <select id="bgDz">' + [['oto', 'Güne göre'], ['kahraman', 'Büyük sembol'], ['flama', 'Bayrakçıklı'], ['serit', 'Kurdeleli'], ['cerceve', 'Çerçeveli']].map(function (z) { return '<option value="' + z[0] + '"' + ((pAy.duzen || 'oto') === z[0] ? ' selected' : '') + '>' + z[1] + '</option>'; }).join('') + '</select></label>' +
       '<label>Pano yazıları (ilk kısa yazı afişin sloganı; her kart ayrı sayfa, aralarda boş satır) <textarea id="bgP" rows="6">' + esc(k.pano != null ? k.pano : hz0.pano) + '</textarea></label>' +
       '<label>Kendi görselini ekle (JPG, PNG) <input type="file" id="bgG" accept="image/jpeg,image/png,image/webp" multiple></label><ul id="bgGL" class="bg-gorsel"></ul>' +
       '<div id="bgOn" class="pano-onizleme"></div></section>' +
@@ -411,7 +412,7 @@
       '<div class="btns"><button class="btn o" type="button" id="bgKay">' + (F.belgeler ? 'Kaydet' : 'Word ve PDF indir') + '</button></div><div id="bgSon"></div></section>' +
       (F.belgeler ? '<section class="panel bkart-sayfa"><h2 style="margin-top:0">Bu karttaki belgeler</h2><div id="evBel" class="mut">Yükleniyor...</div></section>' : '');
     bagla(app);
-    function panoAyarOku() { var o = { zemin: $('bgZ').value }; app.querySelectorAll('[data-pano]').forEach(function (c) { o[c.getAttribute('data-pano')] = c.checked; }); return o; }
+    function panoAyarOku() { var o = { zemin: $('bgZ').value, duzen: $('bgDz').value }; app.querySelectorAll('[data-pano]').forEach(function (c) { o[c.getAttribute('data-pano')] = c.checked; }); return o; }
     var onZ = null;
     function onizle() {
       clearTimeout(onZ);
@@ -431,7 +432,7 @@
       this.value = ''; gorselListe();
     };
     $('bgGL').onclick = function (e) { var b = e.target.closest('[data-gsil]'); if (!b) return; var g = GOR.splice(+b.getAttribute('data-gsil'), 1)[0]; if (g) URL.revokeObjectURL(g.url); gorselListe(); };
-    $('bgP').oninput = onizle; $('bgZ').onchange = onizle; app.querySelectorAll('[data-pano]').forEach(function (c) { c.onchange = onizle; });
+    $('bgP').oninput = onizle; $('bgZ').onchange = onizle; $('bgDz').onchange = onizle; app.querySelectorAll('[data-pano]').forEach(function (c) { c.onchange = onizle; });
     onizle();
     $('bgSS').onchange = function () { var n = +$('bgSS').value; app.querySelectorAll('.bg-sun').forEach(function (d) { d.hidden = +d.getAttribute('data-i') >= n; }); };
     $('bgEk').onclick = function () { var d = document.createElement('div'); d.innerHTML = satirHtml({ tur: 'Şiir' }); var s = d.firstChild; $('bgAk').appendChild(s); bagla(s.parentNode); s.querySelector('.bg-bas').focus(); };
