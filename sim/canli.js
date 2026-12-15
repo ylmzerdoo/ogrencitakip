@@ -13,10 +13,12 @@
   function karistir(L) { L = L.slice(); for (var i = L.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L; }
   /* aynı canlandırmanın sekmeleri arasında taşınan bilgi (seçilen il, verilen oylar) */
   S.ortak = {};
+  /* ek düğüm türleri (canla.js): S.DUGUM[ad] = { bas(c), html(c) → yazı, tik(c, değer), girdi(c, öge), dogru(c) } ; c = bağlam() */
+  S.DUGUM = {};
 
   /* ---------- sesli okuma: cihazda Türkçe ses varsa ---------- */
   var ses = root.speechSynthesis, sesli = false;
-  function trSes() { return ses && ses.getVoices().filter(function (v) { return /^tr/i.test(v.lang); })[0]; }
+  var DIL = 'tr'; function trSes() { return ses && ses.getVoices().filter(function (v) { return v.lang.slice(0, 2).toLowerCase() === DIL; })[0]; }
   function sus() { if (ses) ses.cancel(); }
   function oku(t) { sus(); var v = sesli && trSes(); if (!v) return; var u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = .95; ses.speak(u); }
   root.addEventListener('pagehide', sus);
@@ -25,7 +27,8 @@
     var d, N, is = 0, son = 0, tut = null, hedefEl = 0, hedefBen = 0;
     k.innerHTML = '<div class="ust-s"><h2>' + esc(o.ad) + '</h2><button type="button" data-ses aria-pressed="false" hidden>Sesli oku</button><button type="button" data-bas>↺ Başa al</button></div><p class="giris">' + esc(o.g) + '</p><div class="duzen genis"><div class="sahne-k"><svg class="sahne" viewBox="0 0 ' + (o.w || 760) + ' ' + (o.h || 480) + '" role="img" aria-label="' + esc(o.ad) + '" font-family="inherit"></svg></div><div><div class="kart konus" aria-live="polite"></div>' + (o.gundem ? '<div class="kart gundem"><h3>' + esc(o.gundemAd || 'Gündem') + '</h3><ol></ol></div>' : '') + '</div></div>';
     var svg = $('.sahne', k), P = $('.konus', k), sb = $('[data-ses]', k);
-    function sesDugme() { sb.hidden = !trSes(); sb.setAttribute('aria-pressed', sesli); }
+    function baglam() { return { N: N, d: d, k: k, P: P, devam: function () { return devamHtml(N.d); }, yenile: function () { panel(); ciz(); odak(); }, ciz: ciz, puanla: function (ilk) { if (!d.sorulan[d.no]) { d.sorulan[d.no] = 1; d.toplam++; if (ilk) d.puan++; } } }; }
+    function sesDugme() { DIL = o.dil || 'tr'; sb.hidden = !trSes(); sb.setAttribute('aria-pressed', sesli); }
     sesDugme(); if (ses && ses.addEventListener) ses.addEventListener('voiceschanged', function () { if (k.isConnected) sesDugme(); });
 
     function metin(y) { return typeof y === 'function' ? y(d) : y; }
@@ -53,6 +56,7 @@
       else if (N.k === 'nokta') h += d.sec != null ? '<div class="mesaj"><b>' + esc(N.L[d.sec][0]) + ':</b> ' + esc(N.L[d.sec][3]) + '</div>' + (N.al || d.gez.filter(Boolean).length === N.L.length ? devamHtml(N.d) : '<p class="ipucu">' + d.gez.filter(Boolean).length + ' / ' + N.L.length + ' incelendi</p>') : '<div class="sec">' + N.L.map(function (p, i) { return '<button type="button" data-n="' + i + '">' + esc(p[0]) + '</button>'; }).join('') + '</div>';
       else if (N.k === 'sec' || N.k === 'taslak') h += '<div class="siklar">' + d.sira.map(function (n) { var s = N.sik[n], c = d.sec === n ? (N.k === 'sec' || n === 0 ? ' class="dogru"' : ' class="yanlis"') : d.yanlis[n] ? ' class="yanlis"' : ''; return '<button type="button" data-s="' + n + '"' + c + (d.yanlis[n] || d.tamam ? ' disabled' : '') + '><span>' + esc(s[0]) + '</span></button>'; }).join('') + '</div>' + (d.sec != null ? '<div class="mesaj ' + (N.k === 'sec' ? '' : d.sec === 0 ? 'iyi' : 'kotu') + '">' + esc(N.sik[d.sec][1]) + '</div>' : '') + (d.tamam ? devamHtml(N.d) : '');
       else if (N.k === 'oy') h += d.verilen ? '<div class="mesaj ' + (d.verilen === 'kabul' ? 'iyi' : '') + '">' + esc((d.verilen === 'ret' ? 'Ret oyun tutanağa geçti. ' + (N.ret || '') + ' ' : '') + N.kabul) + '</div>' + devamHtml(N.d) : '<p class="ipucu">Kabul için sahnede elini yukarı çek ya da düğmeye bas.</p><div class="satir"><button type="button" class="btn ana" data-oy="kabul">Elimi kaldırıyorum</button><button type="button" class="btn" data-oy="ret">Ret oyu</button></div>';
+      else if (S.DUGUM[N.k]) h += S.DUGUM[N.k].html(baglam());
       P.innerHTML = h;
     }
     function git(i) {
@@ -60,6 +64,7 @@
       if (!N) { d.yer = null; d.oylama = false; hedefEl = hedefBen = 0; S.ortak.oylar = Object.assign(S.ortak.oylar || {}, d.oylar); panel(); gundem(); kare(0, true); sus(); bitince(); return; }
       N.k = N.k || 'soz'; d.yer = N.yer != null ? N.yer : null; d.kim = N.kim ? String(metin(N.kim)).replace(/ \(temsilî\)/, '') : ''; d.oylama = N.k === 'oy'; d.sec = null; d.verilen = null; d.tamam = false; d.yanlis = {}; d.gez = []; hedefEl = hedefBen = 0;
       if (N.s) Object.assign(d, N.s); if (N.sik) d.sira = N.k === 'taslak' ? karistir(N.sik.map(function (x, n) { return n; })) : N.sik.map(function (x, n) { return n; });
+      if (S.DUGUM[N.k]) S.DUGUM[N.k].bas(baglam());
       panel(); gundem(); ciz(); calis(); oku((N.kim && N.k === 'soz' ? metin(N.kim) + '. ' : '') + metin(N.y));
     }
     function ileri() { git(d.no + 1); odak(); }
@@ -85,17 +90,21 @@
       var n = e.target.closest('[data-n]'); if (n) return nokta(+n.dataset.n);
       var b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-ileri')) return ileri();
+      if (b.dataset.e != null && N && S.DUGUM[N.k]) return d.tamam ? null : S.DUGUM[N.k].tik(baglam(), b.dataset.e);
       if (b.dataset.s != null) return sik(+b.dataset.s);
       if (b.dataset.oy) return oyla(b.dataset.oy);
       if (b.hasAttribute('data-bas')) return basla();
       if (b.hasAttribute('data-ses')) { sesli = !sesli; sesDugme(); if (sesli) oku(N ? metin(N.y) : ''); else sus(); return; }
       if (b.hasAttribute('data-sonraki')) { var s = document.querySelector('.sekmeler [aria-selected=true]'); if (s && s.nextElementSibling) s.nextElementSibling.click(); }
     });
+    k.addEventListener('input', function (e) { if (N && S.DUGUM[N.k] && S.DUGUM[N.k].girdi) S.DUGUM[N.k].girdi(baglam(), e.target); });
+    function tus(e) { if (N && !d.tamam && S.DUGUM[N.k] && S.DUGUM[N.k].tus && !k.closest('[hidden]')) S.DUGUM[N.k].tus(baglam(), e); }
+    document.addEventListener('keydown', tus);
     function basla() { d = Object.assign({ t: 0, el: 0, ben: 0, yol: 0, git: false, yer: null, puan: 0, toplam: 0, sorulan: {}, oylar: {}, il: S.ortak.il }, JSON.parse(JSON.stringify(o.ilk || {}))); git(0); }
     basla();
     var api = { o: o, goster: calis, git: git, oyla: oyla, sik: sik, nokta: nokta, ileri: ileri, dugum: function () { return N; },
       /* testler: senaryoyu doğru seçimlerle sonuna kadar yürütür */
-      dogru: function () { for (var g = 0; N && g < 300; g++) { if (N.k === 'nokta') N.L.forEach(function (p, i) { if (!N.al || i === 1) nokta(i); }); else if (N.sik) sik(0); else if (N.k === 'oy') oyla('kabul'); ileri(); } kare(0, true); } };
+      dogru: function () { for (var g = 0; N && g < 300; g++) { if (N.k === 'nokta') N.L.forEach(function (p, i) { if (!N.al || i === 1) nokta(i); }); else if (N.sik) sik(0); else if (N.k === 'oy') oyla('kabul'); else if (S.DUGUM[N.k]) S.DUGUM[N.k].dogru(baglam()); ileri(); } kare(0, true); } };
     Object.defineProperty(api, 'd', { get: function () { return d; } });
     return api;
   }

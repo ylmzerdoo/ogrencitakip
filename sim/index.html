@@ -15,7 +15,7 @@
 <script src="../js/simler.js"></script>
 <script>
 (function () {
-  var S = FEN.simler, l = document.getElementById('l'), sn = document.getElementById('sn'), ara = document.getElementById('ara'), pr = document.getElementById('pr'), g, p8 = S.program8(), ders = '', DAD = { inkilap: 'T.C. İnkılap Tarihi ve Atatürkçülük' };
+  var S = FEN.simler, l = document.getElementById('l'), sn = document.getElementById('sn'), ara = document.getElementById('ara'), pr = document.getElementById('pr'), g, p8 = S.program8(), ders = '', DAD = { inkilap: 'T.C. İnkılap Tarihi ve Atatürkçülük', sosyal: 'Sosyal Bilgiler', mat: 'Matematik', ingilizce: 'İngilizce', turkce: 'Türkçe', din: 'Din Kültürü ve Ahlak Bilgisi' };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function duz(s) { return String(s).toLocaleLowerCase('tr').replace(/[âî]/g, function (c) { return c === 'â' ? 'a' : 'i'; }); }
   function kart(x) { return '<a href="' + S.yol(x.id) + '" data-id="' + x.id + '"><b>' + esc(x.ad) + '</b><small>' + esc(x.konu) + '</small></a>'; }

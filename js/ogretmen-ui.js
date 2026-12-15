@@ -470,9 +470,9 @@
       var yerler = U.reduce(function (a, u) { return a.concat(u.bolumler.map(function (b) { return [u.ad, b]; })); }, []);
       function yerNo(u, b) { return yerler.findIndex(function (y) { return y[0] === u && y[1] === b; }); }
       var m = modal(g + '. sınıf hazır ' + simTur(g) + 'lar', yerler.length ? '<div class="sim-top">' + E.map(function (e, i) {
-        var v = VAR[e.sim.id], n = yerNo(e.unite, e.bolum);
+        var v = VAR[e.sim.id], n = yerNo(e.unite, e.bolum), on = n >= 0 ? n : yerler.findIndex(function (y) { return y[0] === e.unite; });
         return '<div><label><input type="checkbox" data-s="' + i + '"' + (v ? ' disabled' : n >= 0 ? ' checked' : '') + '> ' + esc(e.sim.ad) + (v ? ' <small class="ok">eklendi</small>' : '') + '</label>' + (v ? '' : '<select data-y="' + i + '" aria-label="' + esc(e.sim.ad) + ' bölümü"><option value="">Bölüm seç</option>' +
-          U.map(function (u, ui) { return '<optgroup label="' + esc(F.ogrenci.uniteAdi(u.ad, ui)) + '">' + u.bolumler.map(function (b, bi) { var k = yerNo(u.ad, b); return '<option value="' + k + '"' + (k === n ? ' selected' : '') + '>' + esc(F.ogrenci.bolumAdi(b, bi)) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>') + '</div>';
+          U.map(function (u, ui) { return '<optgroup label="' + esc(F.ogrenci.uniteAdi(u.ad, ui)) + '">' + u.bolumler.map(function (b, bi) { var k = yerNo(u.ad, b); return '<option value="' + k + '"' + (k === on ? ' selected' : '') + '>' + esc(F.ogrenci.bolumAdi(b, bi)) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>') + '</div>';
       }).join('') + '</div><div id="simD"></div><div class="btns"><button type="button" class="btn o" id="simK">Seçilenleri ekle</button></div>' : '<p>Bu sınıfta henüz ünite ve bölüm yok.</p>');
       m.querySelector('.modal-ic').classList.add('genis'); var kb = m.querySelector('#simK'); if (!kb) return;
       kb.onclick = async function () {

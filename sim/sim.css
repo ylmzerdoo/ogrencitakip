@@ -174,3 +174,11 @@ html.sig:not(.dikey) .ayarlar h3{margin-bottom:.25rem}
 .ara{width:100%;max-width:26rem;min-height:2.75rem;border:1px solid var(--soluk);border-radius:.7rem;padding:0 .9rem;background:var(--kart)}
 .unite{margin:1.4rem 0 .6rem}
 a.marka{text-decoration:none}
+
+/* canlandırma görevleri (canla.js) */
+.konus .ekran{display:flex;align-items:center;gap:.5rem;margin:.3rem 0}.konus .ekran output{min-width:7rem;padding:.2rem .8rem;border:2px solid var(--cizgi);border-radius:.6rem;font-size:1.6rem;font-weight:700;text-align:right;background:var(--kart,#fff)}
+.konus .tuslar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.35rem}.konus .tuslar button{min-height:2.6rem;padding:0;font-size:1.15rem}.konus .tuslar .ana{grid-column:span 5;background:#1e4e8c;color:#fff}
+.konus .cumle{min-height:3.2rem;border-bottom:3px solid var(--cizgi);display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;padding:.3rem 0;margin-bottom:.5rem}.konus .cipler{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.5rem}.konus .cip{min-height:2.5rem;padding:.25rem .75rem;font-size:1.05rem}.konus .cip:disabled{opacity:.3}
+.konus .oge{font-size:1.3rem;font-weight:700;text-align:center;border:2px dashed var(--turuncu);border-radius:.7rem;padding:.5rem;margin:.3rem 0 .6rem}.konus .kutular{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.45rem}.konus .kutular button{display:block;text-align:left;min-height:3.4rem;padding:.4rem .7rem}.konus .kutular small{display:block;font-weight:400;line-height:1.3}
+.konus .kaydir{display:flex;align-items:center;gap:.8rem;margin:.4rem 0}.konus .kaydir input{flex:1;min-width:0;height:2.4rem}.konus .kaydir output{font-weight:700;font-size:1.2rem;white-space:nowrap}
+.konus .tuslar button,.konus .cip,.konus .kutular button,.konus .satir button:not(.btn){background:var(--kart);color:var(--yazi);border:2px solid var(--cizgi);border-radius:.6rem;font-family:inherit;font-weight:600;cursor:pointer}.konus .satir button:not(.btn){min-width:3rem;min-height:2.75rem;font-size:1.3rem}.konus .tuslar .ana{background:var(--ana);color:var(--ana-y);border-color:var(--ana)}.konus .kutular button{border-color:var(--ana);background:var(--acik)}
