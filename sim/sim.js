@@ -21,7 +21,7 @@
     document.body.innerHTML = '<header class="ust"><div class="baslik">' + '<span class="marka">FENOMENAL<i></i></span>' + '<h1>' + esc(o.ad) + '</h1></div>' +
       '<div class="ilerle" aria-live="polite"><span><i id="simC"></i></span><em id="simT" style="font-style:normal"></em></div>' +
       '<div class="araclar"><button type="button" id="simA" aria-pressed="false" title="Yazıları ve düğmeleri büyütür">Tahta<span class="uzun"> kipi</span></button>' +
-      '<button type="button" id="simK" aria-pressed="false">Koyu</button><button type="button" id="simE">Tam ekran</button><button type="button" id="simX">' + (GOMULU ? 'Kapat' : 'Deneyler') + '</button></div></header>' +
+      '<button type="button" id="simK" aria-pressed="false">Koyu</button><button type="button" id="simE">Tam ekran</button><button type="button" id="simX">' + (GOMULU ? 'Kapat' : 'Listeye dön') + '</button></div></header>' +
       '<div class="sekmeler" role="tablist">' + sekmeler.map(function (s) { return '<button type="button" role="tab" id="sk_' + s.id + '" aria-controls="sp_' + s.id + '" data-sekme="' + s.id + '">' + esc(s.ad) + '<span class="tik" hidden>✓</span></button>'; }).join('') + '</div>' +
       '<main>' + sekmeler.map(function (s) { return '<section role="tabpanel" id="sp_' + s.id + '" aria-labelledby="sk_' + s.id + '" hidden></section>'; }).join('') + '</main>';
     function kip(dugme, sinif) {

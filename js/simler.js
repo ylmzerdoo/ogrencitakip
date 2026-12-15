@@ -127,6 +127,9 @@
     ['ohm', 'Akım, Gerilim ve Direnç', '8m', 6, 'Ampullerin Bağlanma Şekilleri', '', '', 's8m']
   ].map(function (r) { return { id: r[0], ad: r[1], sinif: r[2], unite: r[3], konu: r[4], kazanim: r[5], foy: r[6], dosya: r[7] }; });
   /* başka sınıfın aynı konusunda da kullanılanlar: [id, sınıf, ünite, konu, kazanım] */
+  /* Fen dışı derslerin canlandırmaları: [id, ad, ders kimliği (profiller), sınıf, ünite no, konu, kazanımlar, dosya]. Ünite adları çerçeveden: CU[ders][sınıf] */
+  var CU = { inkilap: { 8: ['Bir Kahraman Doğuyor', 'Millî Uyanış: Bağımsızlık Yolunda Atılan Adımlar', 'Millî Bir Destan: Ya İstiklal Ya Ölüm!', 'Atatürkçülük ve Çağdaşlaşan Türkiye', 'Demokratikleşme Çabaları', 'Atatürk Dönemi Türk Dış Politikası', 'Atatürk’ün Ölümü ve Sonrası'] } };
+  [['erzurum-kongresi', 'Erzurum Kongresi’nde Bir Delege', 'inkilap', 8, 2, 'Millî Mücadele’nin Hazırlık Dönemi: Kongreler', 'İTA.8.2.5', 'ink8']].forEach(function (x) { L.push({ id: x[0], ad: x[1], ders: x[2], sinif: x[3], unite: x[4], konu: x[5], kazanim: x[6], foy: '', dosya: x[7] }); });
   var EK = [['besin-zinciri', 8, 6, 'Besin Zinciri ve Enerji Akışı', 'F.8.6.1.1'], ['geri-donusum', 8, 6, 'Sürdürülebilir Kalkınma', 'F.8.6.4.3, F.8.6.4.4'], ['tasarruf', 8, 6, 'Sürdürülebilir Kalkınma', 'F.8.6.4.1, F.8.6.4.2, F.8.6.4.5'], ['elektriklenme', 8, 7, 'Elektrik Yükleri ve Elektriklenme', 'F.8.7.1.1, F.8.7.1.2, F.8.7.1.3'],
     ['elektroskop', 7, 6, 'Elektrik Yükleri ve Elektriklenme', 'FB.7.6.2, FB.7.6.3'], ['geri-donusum', 7, 7, 'Sürdürülebilir Yaşam', 'FB.7.7.2'],
     ['mevsimler', '8m', 1, 'Mevsimlerin Oluşumu'], ['ruzgar-iklim', '8m', 1, 'İklim ve Hava Hareketleri'], ['basit-makineler', '8m', 2, 'Basit Makineler'], ['cikrik-disli', '8m', 2, 'Basit Makineler'],
@@ -140,8 +143,11 @@
   /* sınıfın ünite ünite listesi: [{ no, ad, sim: [kayıt] }] */
   /* 8. sınıfın programı: '' = 2018, 'm' = Maarif. Müfredat verilmemişse eğitim yılına bakılır (2027-2028'de Maarif başlıyor). */
   function program8(t) { t = t || new Date(); return (t.getMonth() >= 6 ? t.getFullYear() : t.getFullYear() - 1) >= 2027 ? 'm' : ''; }
-  function sinif(g, prog) {
-    g = +g === 8 && (prog == null ? program8() : prog) === 'm' ? '8m' : +g; var H = L.filter(function (x) { return x.sinif === g; }).concat(EK.filter(function (e) { return e[1] === g; }).map(function (e) { return Object.assign({}, bul(e[0]), { sinif: g, unite: e[2], konu: e[3], kazanim: e[4] || '' }); }));
+  /* ders adından kimlik: fen → '', sosyal/inkılap sınıfa göre ayrılır, tanınmayan ders → null */
+  function dersId(ad, g) { var t = String(ad || '').toLocaleLowerCase('tr'); if (/fen/.test(t)) return ''; if (/ink[ıi]lap|atatürk/.test(t)) return 'inkilap'; if (/sosyal/.test(t)) return +g === 8 ? 'inkilap' : 'sosyal'; if (/matemat/.test(t)) return 'mat'; if (/türk/.test(t)) return 'turkce'; if (/din/.test(t)) return 'din'; if (/ingiliz|yabancı/.test(t)) return 'ingilizce'; return null; }
+  function sinif(g, prog, ders) {
+    if (ders === null) return []; if (ders) return ((CU[ders] || {})[+g] || []).map(function (ad, i) { return { no: i + 1, ad: ad, sim: L.filter(function (x) { return x.ders === ders && x.sinif === +g && x.unite === i + 1; }) }; });
+    g = +g === 8 && (prog == null ? program8() : prog) === 'm' ? '8m' : +g; var H = L.filter(function (x) { return !x.ders && x.sinif === g; }).concat(EK.filter(function (e) { return e[1] === g; }).map(function (e) { return Object.assign({}, bul(e[0]), { sinif: g, unite: e[2], konu: e[3], kazanim: e[4] || '' }); }));
     return (UNITE[g] || []).map(function (ad, i) { return { no: i + 1, ad: ad, sim: H.filter(function (x) { return x.unite === i + 1; }) }; });
   }
   /* Simülasyonu aynı sekmede, bütün ekranı kaplayan pencerede açar (tarayıcı izin verirse gerçek tam ekran).
@@ -174,15 +180,15 @@
   function benzer(a, b) { var A = kok5(a), B = kok5(b), n = A.filter(function (x) { return B.indexOf(x) >= 0; }).length; return A.length + B.length ? 2 * n / (A.length + B.length) : 0; }
   function enIyi(ad, L, esik) { var e = esik - 1e-9, y = ''; L.forEach(function (x) { var p = benzer(ad, x); if (p > e) { e = p; y = x; } }); return y; }
   /* 8. sınıfta iki program da denenir; öğretmenin ünite ve bölümlerine daha çok uyan seçilir (sonuç .prog) */
-  function eslestir(g, uniteler, prog) {
-    if (+g === 8 && prog == null) { var p = program8(), a = eslestir(8, uniteler, p), b = eslestir(8, uniteler, p ? '' : 'm'), say = function (R) { return R.filter(function (x) { return x.bolum; }).length / (R.length || 1); }; return say(b) > say(a) ? b : a; }
+  function eslestir(g, uniteler, prog, ders) {
+    if (!ders && +g === 8 && prog == null) { var p = program8(), a = eslestir(8, uniteler, p), b = eslestir(8, uniteler, p ? '' : 'm'), say = function (R) { return R.filter(function (x) { return x.bolum; }).length / (R.length || 1); }; return say(b) > say(a) ? b : a; }
     var R = []; R.prog = prog || '';
-    sinif(g, prog).forEach(function (u) {
+    sinif(g, prog, ders).forEach(function (u) {
       var un = enIyi(u.ad, uniteler.map(function (x) { return x.ad; }), .5), B = un ? uniteler.filter(function (x) { return x.ad === un; })[0].bolumler : [];
       u.sim.forEach(function (s) { R.push({ sim: s, unite: un, bolum: enIyi(s.konu, B, .5) }); });
     });
     return R;
   }
   root.FEN = root.FEN || {};
-  root.FEN.simler = { LISTE: L, EK: EK, UNITE: UNITE, bul: bul, sinif: sinif, program8: program8, eslestir: eslestir, yol: yol, pencere: pencere, yerel: yerel, adres: function (id) { return 'https://fenomenaltr.com/sim/' + yol(id); }, tanin: tanin };
+  root.FEN.simler = { LISTE: L, EK: EK, UNITE: UNITE, CU: CU, dersId: dersId, bul: bul, sinif: sinif, program8: program8, eslestir: eslestir, yol: yol, pencere: pencere, yerel: yerel, adres: function (id) { return 'https://fenomenaltr.com/sim/' + yol(id); }, tanin: tanin };
 })(window);

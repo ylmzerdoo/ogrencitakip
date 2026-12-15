@@ -13,7 +13,7 @@
   S.ekle = function (id, t) { TANIM[id] = t; };
   /* Sahnede elle tutulan yerler: SIM.tut(id, { sekme no: function (d) → [[ayar anahtarı, x, y, function (x, y) → yeni değer, yarıçap]] })
      ya da sekmenin kendi tut'u. Öğe nesne de olabilir: { k, x, y, r, gizli, cek: function (x, y, ilk), birak: function (x, y), dokun: function () } */
-  var TUT = {}; S.tut = function (id, t) { TUT[id] = t; }; S.TANIM = TANIM; S.K = [];
+  var TUT = {}; S.tut = function (id, t) { TUT[id] = t; }; S.TANIM = TANIM; S.K = []; S.TUR = {};
 
   /* ---------- çizim ---------- */
   var Z = S.ciz = {};
@@ -154,7 +154,7 @@
     return { dogru: function () { k.querySelectorAll('.parca button').forEach(function (b) { b.click(); }); } };
   }
   S.baslat = function (id, ad) {
-    var T = TANIM[id], TUR = { deney: deney, ayir: ayir, sirala: sirala, kesfet: kesfet }; S.K = [];
+    var T = TANIM[id], TUR = Object.assign({ deney: deney, ayir: ayir, sirala: sirala, kesfet: kesfet }, S.TUR); S.K = [];
     var L = T.s.map(function (s, i) { if (!s.tut && TUT[id] && TUT[id][i + 1]) s.tut = TUT[id][i + 1]; var key = 'b' + (i + 1), tur = s.tur || (s.kutu ? 'ayir' : s.p ? 'kesfet' : s.oge ? 'sirala' : 'deney'); return { id: key, ad: s.k || s.ad, gorev: true, kur: function (k) { S.K[i] = TUR[tur](k, s, function () { S.bitti(key); }); S.K[i].tur = tur; } }; });
     L.push({ id: 'soru', ad: 'Sorular', gorev: true, kur: function (k) {
       S.sorular(k, T.q.map(function (q) { var s = karistir(q[1]); return { s: q[0], sik: s, d: s.indexOf(q[1][0]), a: q[2] }; }), Math.ceil(T.q.length * .6), function () { S.bitti('soru'); });

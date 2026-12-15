@@ -176,7 +176,7 @@
       '<div class="og-liste">' + (E.map(function (e) {
         var l = e.ders, r = pm[l.id], hedef = '#/ogrenci/' + i + '/' + (l.type === 'quiz' ? 'quiz' : 'ac') + '/' + l.id;
         var durum = e.bitti ? '<span class="ok">✓ Tamamlandı</span>' : e.kilitli ? '<span class="mut">🔒 ' + esc(e.neden) + '</span>' : r && r.percent ? '<span>%' + r.percent + '</span>' : '<span class="mut">Başlanmadı</span>';
-        return (e.kilitli ? '<div class="og-k kilit">' : '<a class="og-k" href="' + hedef + '">') + '<span class="tur ' + l.type + '">' + TUR[l.type] + '</span><b>' + esc(l.title) + '</b>' + durum + (e.kilitli ? '</div>' : '</a>');
+        return (e.kilitli ? '<div class="og-k kilit">' : '<a class="og-k" href="' + hedef + '">') + '<span class="tur ' + l.type + '">' + (l.type === 'experiment' && F.simler && (F.simler.bul(F.simler.tanin(l.experiment_url)) || {}).ders ? '🎭 Canlandırma' : TUR[l.type]) + '</span><b>' + esc(l.title) + '</b>' + durum + (e.kilitli ? '</div>' : '</a>');
       }).join('') || '<p class="mut">Bu bölümde henüz içerik yok.</p>') + '</div>' +
       '';
     cikisBagla();
@@ -236,7 +236,7 @@
      soru sonucu student_progress.watched içinde { sim, b, n, sn, q, qn } olarak saklanır (öğretmenin Deneyler sekmesi okur). Bütün bölümler bitince tamamlanır. */
   function simulasyon(l, id, K, geri, alt) {
     var ad = F.simler.bul(id).ad, e = K.sim || { b: [], n: 0, sn: 0, q: null, qn: 0 }, tamam = !!(K.kayit && K.kayit.tamam);
-    function ozet() { var o = document.getElementById('simO'); if (!o) return; o.innerHTML = '<b>' + (tamam ? '✓ Deneyi bitirdin' : e.n ? e.b.length + ' / ' + e.n + ' bölüm bitti' : 'Henüz başlamadın') + '</b>' + (e.q ? ' · Sorular: ' + e.q[0] + ' / ' + e.q[1] : '') + (e.sn >= 60 ? ' · ' + Math.round(e.sn / 60) + ' dk' : ''); document.getElementById('simAc').textContent = tamam ? 'Yeniden aç' : e.n ? 'Devam et' : 'Deneyi aç'; }
+    function ozet() { var o = document.getElementById('simO'); if (!o) return; o.innerHTML = '<b>' + (tamam ? (F.simler.bul(id).ders ? '✓ Canlandırmayı bitirdin' : '✓ Deneyi bitirdin') : e.n ? e.b.length + ' / ' + e.n + ' bölüm bitti' : 'Henüz başlamadın') + '</b>' + (e.q ? ' · Sorular: ' + e.q[0] + ' / ' + e.q[1] : '') + (e.sn >= 60 ? ' · ' + Math.round(e.sn / 60) + ' dk' : ''); document.getElementById('simAc').textContent = tamam ? 'Yeniden aç' : e.n ? 'Devam et' : F.simler.bul(id).ders ? 'Canlandırmayı aç' : 'Deneyi aç'; }
     app.innerHTML = ust(esc(l.title), geri) + '<div class="panel sim-ozet"><h2 style="margin-top:0">' + esc(ad) + '</h2><p id="simO"></p><button type="button" class="btn o" id="simAc"></button></div>' + alt;
     cikisBagla(); cubuk({ yuzde: tamam ? 100 : K.yuzde || 0, tamam: tamam });
     function dinle(m) {

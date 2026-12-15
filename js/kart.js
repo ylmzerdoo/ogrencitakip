@@ -52,7 +52,7 @@
     [/ders içi katılım|proje ölçe/, 'olcek'], [/idari/, 'canta'], [/öğretmen dosyası/, 'klasor'], [/bilgilerim/, 'kisi'],
     [/rehberlik/, 'pusula'], [/zümre/, 'grup'], [/kulüp/, 'yildiz'], [/^bep\b|\bbep\b/, 'yapboz'], [/^dyk\b|destekleme/, 'kitapArti'],
     [/nöbet/, 'saat'], [/şök|öğretmenler kurulu/, 'grup'], [/oturma/, 'oturma'], [/seçim|tutanak/, 'secim'],
-    [/simülasyon|deney/, 'erlen'], [/ders içerik|içerikler/, 'sunum'], [/kazanım/, 'hedef'], [/quiz/, 'quiz'], [/etkinlik|ölçek/, 'grafik'], [/artı|eksi/, 'artiEksi'],
+    [/simülasyon|deney/, 'erlen'], [/canlandırma/, 'bayrak'], [/ders içerik|içerikler/, 'sunum'], [/kazanım/, 'hedef'], [/quiz/, 'quiz'], [/etkinlik|ölçek/, 'grafik'], [/artı|eksi/, 'artiEksi'],
     [/eba|dosya yükle|yükle/, 'yukle'], [/mevzuat/, 'terazi'], [/çerçeve/, 'tablo'], [/program/, 'kitap'], [/ünite|bölüm/, 'katman'],
     [/ilerleme/, 'grafik'], [/rapor/, 'rapor'], [/plan/, 'takvim'], [/sınıf|şube/, 'sinif'],
     [/türkçe/, 'yazi'], [/sosyal|inkılap/, 'dunya'], [/din kültürü|^din\b/, 'hilal'], [/ingilizce|yabancı dil|almanca/, 'dil'],

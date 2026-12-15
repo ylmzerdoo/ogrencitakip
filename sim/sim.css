@@ -140,6 +140,14 @@ html.sig:not(.dikey) .ayarlar h3{margin-bottom:.25rem}
 .ust-s button{flex:none;border:1px solid var(--cizgi);background:var(--kart);border-radius:.6rem;min-height:2.1rem;padding:0 .7rem;font-weight:600;font-size:.85rem;color:var(--ana)}
 .ust-s button[aria-pressed=true]{background:var(--turuncu);border-color:var(--turuncu);color:#fff}
 
+/* canlandırma (canli.js) */
+.konus .kim{display:flex;flex-wrap:wrap;gap:.1rem .6rem;align-items:baseline;margin-bottom:.3rem}.konus .kim b{color:var(--turuncu)}.konus .kim span{color:var(--soluk);font-size:.85rem}
+.konus .soz{font-size:1.35rem;line-height:1.45;margin-bottom:.7rem}.konus .soru-s{font-weight:700}
+.konus .mesaj{margin:.6rem 0}.konus .ipucu{color:var(--soluk);margin:.4rem 0}
+.konus .siklar button{min-height:2.75rem;padding:.35rem .8rem}.konus .siklar button:disabled{cursor:default}
+.gundem ol{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}.gundem li{display:flex;align-items:center;gap:.5rem;color:var(--soluk)}.gundem li span{flex:none;width:1.5rem;height:1.5rem;border-radius:50%;display:grid;place-items:center;background:var(--cizgi);color:var(--yazi);font-size:.8rem;font-weight:700}
+.gundem .simdi{color:var(--yazi);font-weight:700}.gundem .simdi span{background:var(--turuncu);color:#fff}.gundem .bitti span{background:#2e9e5b;color:#fff}.gundem small{margin-left:auto}
+
 /* kit.js: deney motoru */
 @media(min-width:56rem){.duzen.genis{grid-template-columns:minmax(0,1.5fr) minmax(19rem,1fr)}}
 .sahne-k{background:#eaf3fb}
