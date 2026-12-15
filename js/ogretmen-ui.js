@@ -61,7 +61,7 @@
       var ic = (d.icerikler[g] || []).length;
       return '<div class="panel">' + (tek ? '' : '<h2 style="margin-top:0">' + g + '. Sınıflar</h2>') + '<div class="tiles">' +
         '<a class="tile ic" href="#/panel/icerik/' + g + '">Ders içerikleri</a>' +
-        '<a class="tile kazanim" href="#/panel/sinif/' + g + '/kazanim">Kazanım</a>' +
+        '<a class="tile kazanim" href="#/panel/sinif/' + g + '/kazanim">Kazanım</a>' + (simVar(g) ? '<a class="tile sim" href="sim/index.html#s' + g + '" target="_blank" rel="noopener">Deney simülasyonları</a>' : '') +
         subeler.map(function (b) {
           return '<div class="tile sb"><a href="' + subeAdres(g, b) + '">' + esc(O.subeKisa(b)) + ' şubesi</a>' +
             '<button class="sil" data-sil="' + esc(b) + '" data-g="' + g + '" title="Şubeyi sil">Sil</button></div>';
@@ -412,11 +412,12 @@
       alan.innerHTML = t === 'pptx' ? '<label>PPTX dosyası<input type="file" id="eF" accept=".pptx" required></label>' // FAZ 7: slayt sayısı dosyadan sayılır
         : t === 'pdf' ? '<label>PDF dosyası<input type="file" id="eF" accept=".pdf,application/pdf" required></label>'
         : t === 'video' ? '<label>Video bağlantısı (YouTube vb.)<input type="url" id="eL" placeholder="https://..."></label><label>ya da video dosyası (mp4/webm)<input type="file" id="eF" accept="video/mp4,video/webm"></label>'
-        : t === 'experiment' ? '<label>Deney bağlantısı<input type="url" id="eL" placeholder="https://..." required></label>'
+        : t === 'experiment' ? (simVar(g) ? '<label>Hazır simülasyon<select id="eSim"></select></label>' : '') + '<label>Deney bağlantısı<input type="url" id="eL" placeholder="https://..." required></label>' + (simVar(g) ? '<div class="btns" style="grid-column:1/-1"><button type="button" class="btn x" id="eSimAc" disabled>Dene</button><button type="button" class="btn x" id="eSimT">Hazır simülasyonları bölümlere ekle</button></div>' : '')
         : '<label>Quiz dosyası (Word .docx ya da PDF)<input type="file" id="eF" accept=".docx,.pdf,application/pdf" required></label><label>Cevap anahtarı dosyası (Word/TXT, isteğe bağlı)<input type="file" id="eK2" accept=".docx,.txt"></label>' +
           '<label style="grid-column:1/-1">ya da cevap anahtarını yaz<textarea id="eKT" rows="2" placeholder="1-C 2-B 3-A 4-D ..."></textarea></label>' +
           '<div style="grid-column:1/-1" class="btns"><button type="button" class="btn g" id="eKirp">✂ PDF\'ten soruları kırp</button><span id="eKirpD" class="mut">' + (kirpSonuc ? kirpSonuc.length + ' soru kırpıldı.' : 'PDF seçince sorularını tek tek kırpabilirsin: soru metni ve şıklar PDF\'ten okunur, şekil ayrıca alınır.') + '</span></div>' +
           '<p class="mut" style="grid-column:1/-1;margin:0">Word: sorular "1) ..." ve şıklar "A) ..." biçiminde okunur. PDF: kırpılırsa öğrenci her soruyu ayrı görür; kırpılmazsa soru sayısı ve doğru cevaplar cevap anahtarından alınır, öğrenci PDF\'i görüp optik formda işaretler.</p>';
+      if (document.getElementById('eSim')) simSecimi();
       var ef = document.getElementById('eF'); if (ef) ef.onchange = function () { kirpSonuc = null; var d = document.getElementById('eKirpD'); if (d) d.textContent = 'PDF seçildi. Soruları kırpmak için düğmeye bas.'; };
       var kb = document.getElementById('eKirp'); if (kb) kb.onclick = async function () {
         var dosya = document.getElementById('eF').files[0], d = document.getElementById('eKirpD');
@@ -427,6 +428,49 @@
       };
     }
     var kirpSonuc = null;
+    /* hazır fen simülasyonları (simler.js): seçilen ünitenin grubu üstte; seçince bağlantı ve başlık dolar */
+    function simSecimi() {
+      var s = document.getElementById('eSim'), L = document.getElementById('eL'), A = document.getElementById('eA'), b = document.getElementById('eSimAc'), E = F.simler.eslestir(g, U), U2 = F.simler.sinif(g), once = s.value;
+      function grup(u) { return '<optgroup label="' + esc(u.no + '. Ünite: ' + u.ad) + '">' + u.sim.map(function (x) { return '<option value="' + x.id + '">' + esc(x.ad) + '</option>'; }).join('') + '</optgroup>'; }
+      var secili = eU.value ? E.filter(function (x) { return x.unite === eU.value; }).map(function (x) { return x.sim.unite; })[0] : 0;
+      s.innerHTML = '<option value="">Kendi bağlantımı yazacağım</option>' + U2.filter(function (u) { return u.no === secili; }).concat(U2.filter(function (u) { return u.no !== secili; })).filter(function (u) { return u.sim.length; }).map(grup).join('');
+      s.value = once; b.disabled = !s.value;
+      s.onchange = function () {
+        var k = F.simler.bul(s.value), eski = F.simler.tanin(L.value); b.disabled = !k;
+        if (k) { L.value = F.simler.adres(k.id); if (!A.value.trim() || A.dataset.sim) { A.value = k.ad; A.dataset.sim = '1'; } }
+        else if (eski) { L.value = ''; if (A.dataset.sim) A.value = ''; }
+      };
+      A.oninput = function () { delete A.dataset.sim; };
+      b.onclick = function () { var k = F.simler.bul(s.value); if (k) simGor(k.ad, F.simler.yerel(k.id)); };
+      document.getElementById('eSimT').onclick = simToplu;
+    }
+    /* toplu ekleme: her simülasyon müfredattaki ünite ve bölümüyle eşleştirilir, öğretmen düzeltip ekler */
+    function simToplu() {
+      var E = F.simler.eslestir(g, U), VAR = {}; I.forEach(function (l) { var id = l.type === 'experiment' && F.simler.tanin(l.experiment_url); if (id) VAR[id] = 1; });
+      var yerler = U.reduce(function (a, u) { return a.concat(u.bolumler.map(function (b) { return [u.ad, b]; })); }, []);
+      function yerNo(u, b) { return yerler.findIndex(function (y) { return y[0] === u && y[1] === b; }); }
+      var m = modal(g + '. sınıf hazır simülasyonlar', yerler.length ? '<div class="sim-top">' + E.map(function (e, i) {
+        var v = VAR[e.sim.id], n = yerNo(e.unite, e.bolum);
+        return '<div><label><input type="checkbox" data-s="' + i + '"' + (v ? ' disabled' : n >= 0 ? ' checked' : '') + '> ' + esc(e.sim.ad) + (v ? ' <small class="ok">eklendi</small>' : '') + '</label>' + (v ? '' : '<select data-y="' + i + '" aria-label="' + esc(e.sim.ad) + ' bölümü"><option value="">Bölüm seç</option>' +
+          U.map(function (u, ui) { return '<optgroup label="' + esc(F.ogrenci.uniteAdi(u.ad, ui)) + '">' + u.bolumler.map(function (b, bi) { var k = yerNo(u.ad, b); return '<option value="' + k + '"' + (k === n ? ' selected' : '') + '>' + esc(F.ogrenci.bolumAdi(b, bi)) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>') + '</div>';
+      }).join('') + '</div><div id="simD"></div><div class="btns"><button type="button" class="btn o" id="simK">Seçilenleri ekle</button></div>' : '<p>Bu sınıfta henüz ünite ve bölüm yok.</p>');
+      m.querySelector('.modal-ic').classList.add('genis'); var kb = m.querySelector('#simK'); if (!kb) return;
+      kb.onclick = async function () {
+        var S = [], bos = 0;
+        m.querySelectorAll('[data-s]:checked').forEach(function (c) { var i = c.getAttribute('data-s'), y = m.querySelector('[data-y="' + i + '"]').value; if (y === '') bos++; else S.push([E[i].sim, yerler[+y]]); });
+        if (bos) return durum('simD', 'bad', bos + ' simülasyonun bölümünü seç ya da işaretini kaldır.');
+        if (!S.length) return durum('simD', 'bad', 'Simülasyon seç.');
+        var bitti = mesgul(kb, 'Ekleniyor...'), n = 0;
+        try {
+          for (; n < S.length; n++) {
+            var satir = { grade: g, unit_name: S[n][1][0], section_name: S[n][1][1], content_type: 'experiment', title: S[n][0].ad, description: '', is_active: true, experiment_url: F.simler.adres(S[n][0].id) };
+            await V.icerikEkle(satir);
+            (V.d.icerikler[g] = V.d.icerikler[g] || []).push({ type: 'experiment', sort_order: satir.sort_order });
+          }
+        } catch (x) { await veri(true); bitti(); m.remove(); icerik(g); durum('eD', 'bad', n + ' simülasyon eklendi, sonrakinde hata: ' + x.message); return; }
+        await veri(true); m.remove(); icerik(g); durum('eD', 'ok', S.length + ' simülasyon eklendi.');
+      };
+    }
     async function anahtarMetni() { var kf = document.getElementById('eK2') && document.getElementById('eK2').files[0]; return (document.getElementById('eKT').value || '') + '\n' + (kf ? await metinOku(kf) : ''); }
     function bolumler() {
       if (eU.value === '__yeni') {
@@ -442,7 +486,7 @@
       if (eB.value !== '__yeni') return; var ad = (prompt('Yeni bölüm adı:') || '').trim(), un = eU.value; eB.value = ''; if (!ad) return;
       V.uniteEkle(g, un, ad).then(function () { return veri(true); }).then(function () { icerik(g); var u = document.getElementById('eU'); u.value = un; u.onchange(); document.getElementById('eB').value = ad; }).catch(function (x) { alert(x.message); });
     };
-    eT.onchange = alanlar; eU.onchange = bolumler; alanlar();
+    eT.onchange = alanlar; eU.onchange = function () { bolumler(); if (document.getElementById('eSim')) simSecimi(); }; alanlar();
 
     document.getElementById('ef').onsubmit = async function (e) {
       e.preventDefault();
@@ -522,6 +566,8 @@
 
   /* İçerik önizleme (FAZ 5): dosya indirilmez; öğrenci panelindeki görüntüleyicilerle aynı yol (PPTX → Office görüntüleyici,
      PDF → iframe, YouTube → gömülü oynatıcı, mp4 → <video>, deney → gömülü sayfa + yeni sekme, quiz → sorular ve cevaplar). */
+  function simVar(g) { return !!F.simler && /fen/i.test(dersYaz(g)) && F.simler.sinif(g).length > 0; }
+  function simGor(ad, url) { modal(ad, '<div class="gor"><iframe src="' + esc(url) + '" allowfullscreen></iframe></div>').querySelector('.modal-ic').classList.add('genis'); }
   function onizle(l) {
     var url = /^https?:\/\/|^blob:/i.test(String(l.type === 'experiment' ? l.experiment_url : l.file_url || '')) ? String(l.type === 'experiment' ? l.experiment_url : l.file_url) : '', h = '';
     var yt = F.ogrenci ? F.ogrenci.youtubeId(url) : '';
@@ -529,6 +575,7 @@
     else if (l.type === 'pdf') h = url ? '<div class="gor"><iframe src="' + esc(url) + '#toolbar=1"></iframe></div>' : '';
     else if (l.type === 'video') h = yt ? '<div class="video"><iframe src="https://www.youtube.com/embed/' + esc(yt) + '?rel=0" allowfullscreen></iframe></div>'
       : O.videoTuru(url) === 'dosya' ? '<div class="video"><video controls playsinline preload="metadata" src="' + esc(url) + '"></video></div>' : url ? '<div class="video"><iframe src="' + esc(url) + '" allowfullscreen></iframe></div>' : '';
+    else if (l.type === 'experiment' && F.simler && F.simler.tanin(url)) return simGor(l.title, F.simler.yerel(F.simler.tanin(url)));
     else if (l.type === 'experiment') h = url ? '<div class="gor"><iframe src="' + esc(url) + '" allowfullscreen></iframe></div><p class="mut" style="font-size:12px">Sayfa gömülü açılmıyorsa <a href="' + esc(url) + '" target="_blank" rel="noopener">yeni sekmede aç</a> (öğrenci deneyi yeni sekmede açar).</p>' : '';
     else if (l.type === 'quiz') {
       var Q = l.quiz_data || [];

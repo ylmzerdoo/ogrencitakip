@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deney Simülasyonları · FENOMENAL</title>
+<link rel="icon" href="../icons/favicon-32.png">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<header class="ust"><div class="baslik"><span class="marka">FENOMENAL<i></i></span><h1>Deney Simülasyonları</h1></div></header>
+<div class="sekmeler" id="sn" role="tablist"></div>
+<main><p><input type="search" id="ara" class="ara" placeholder="Deney ara" aria-label="Deney ara"></p><div id="l"></div></main>
+<script src="../js/simler.js"></script>
+<script>
+(function () {
+  var S = FEN.simler, l = document.getElementById('l'), sn = document.getElementById('sn'), ara = document.getElementById('ara'), g;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function duz(s) { return String(s).toLocaleLowerCase('tr').replace(/[âî]/g, function (c) { return c === 'â' ? 'a' : 'i'; }); }
+  function kart(x) { return '<a href="' + S.yol(x.id) + '"><b>' + esc(x.ad) + '</b><small>' + esc(x.konu) + '</small></a>'; }
+  function ciz() {
+    var q = duz(ara.value.trim());
+    sn.innerHTML = [5, 6, 7, 8].map(function (n) { return '<button type="button" role="tab" data-g="' + n + '" aria-selected="' + (!q && n === g) + '">' + n + '. Sınıf</button>'; }).join('');
+    var h = (q ? [5, 6, 7, 8] : [g]).map(function (n) {
+      return S.sinif(n).map(function (u) { var L = u.sim.filter(function (x) { return !q || duz(x.ad + ' ' + x.konu + ' ' + u.ad).indexOf(q) >= 0; }); return L.length ? '<h2 class="unite">' + (q ? n + '. Sınıf · ' : '') + u.no + '. Ünite: ' + esc(u.ad) + '</h2><div class="liste">' + L.map(kart).join('') + '</div>' : ''; }).join('');
+    }).join('');
+    l.innerHTML = h || '<p>Bulunamadı.</p>';
+  }
+  function oku() { var m = /^#s([5-8])$/.exec(location.hash); g = m ? +m[1] : g || 5; ciz(); }
+  sn.onclick = function (e) { var b = e.target.closest('[data-g]'); if (b) { ara.value = ''; g = +b.dataset.g; history.replaceState(null, '', '#s' + g); ciz(); } };
+  ara.oninput = ciz; window.onhashchange = oku; oku();
+})();
+</script>
+</body>
+</html>

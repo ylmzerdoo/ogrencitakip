@@ -198,7 +198,7 @@
     var d = S.dersler[i], ogr = Object.assign({ branch: d.sube }, d.ogrenci), satir = (D[i].ilerleme || []).filter(function (r) { return r.content_id === l.id; })[0] || null;
     var son = '', bekleyen = null, hataGosterildi = false;
     return {
-      kayit: OG.kayittan(satir),
+      kayit: OG.kayittan(satir), yuzde: (satir && satir.percent) || 0,
       yaz: async function (durum, zorla) {
         var s = OG.kayda(ogr, l, durum, satir, new Date().toISOString()), imza = s.percent + '|' + s.is_completed + '|' + s.last_position;
         if (!zorla && imza === son) return; son = imza;
@@ -223,13 +223,26 @@
     if (l.type === 'video') return video(i, l, K, geri, alt);
     if (l.type === 'pptx' || l.type === 'pdf') return sayfali(i, l, K, geri, alt);
     if (l.type === 'experiment') {
-      var u = guvenliUrl(l.experiment_url);
+      var u = guvenliUrl(l.experiment_url), sim = F.simler && F.simler.tanin(u);
+      if (sim) return simulasyon(l, sim, K, geri, alt);
       app.innerHTML = ust(esc(l.title), geri) + '<div class="panel" style="text-align:center"><div style="font-size:48px">🔬</div><p>Deney ayrı bir sekmede açılır.</p>' +
         (u ? '<a class="btn g" id="dA" target="_blank" rel="noopener" href="' + esc(u) + '">Deneyi başlat →</a>' : '<p class="bad">Deney bağlantısı geçersiz.</p>') + '</div>' + alt;
       cikisBagla(); cubuk({ yuzde: K.kayit && K.kayit.tamam ? 100 : 0, tamam: K.kayit && K.kayit.tamam });
       var a = document.getElementById('dA'); if (a) a.onclick = function () { var dz = { yuzde: 100, tamam: true, konum: 0 }; cubuk(dz); K.yaz(dz, true); };
       return;
     }
+  }
+  /* Sitenin kendi simülasyonu: gömülü açılır, bölümler bittikçe gelen { fenSim, yuzde } iletisi kaydedilir; bölümlerin %70'i bitince tamamlanır */
+  function simulasyon(l, id, K, geri, alt) {
+    app.innerHTML = ust(esc(l.title), geri) + '<div class="gor sim-gor"><iframe id="sF" src="' + esc(F.simler.yerel(id)) + '" allowfullscreen title="' + esc(l.title) + '"></iframe></div>' + alt + '<p class="mut no-print" style="font-size:12px">Bölümlerin ve soruların en az %70\'i bitince tamamlanır.</p>';
+    cikisBagla(); var en = (K.kayit && K.kayit.tamam && 100) || 0, satir = (K.yuzde || 0); en = Math.max(en, satir);
+    cubuk({ yuzde: en, tamam: K.kayit && K.kayit.tamam });
+    function dinle(e) {
+      var f = document.getElementById('sF'); if (!f || e.source !== f.contentWindow || e.origin !== location.origin || !e.data || e.data.fenSim !== true) return;
+      var y = Math.max(0, Math.min(100, Math.round(+e.data.yuzde) || 0)); if (y <= en) return; en = y;
+      var tm = y >= 70 || !!(K.kayit && K.kayit.tamam), dz = { yuzde: y, tamam: tm, konum: 0 }; if (tm) K.kayit = { tamam: true }; cubuk(dz); K.yaz(dz, true);
+    }
+    window.addEventListener('message', dinle); temizle = function () { window.removeEventListener('message', dinle); };
   }
   function video(i, l, K, geri, alt) {
     var url = guvenliUrl(l.file_url), yt = OG.youtubeId(url), tur = F.ogretmen.videoTuru(url), kutu;

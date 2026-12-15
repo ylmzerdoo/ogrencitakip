@@ -459,3 +459,6 @@ body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;paddin
 .dg-kendi{font-size:.88em;display:block;margin-top:4px}.dg-kendi textarea{width:100%}
 .dg-blok{border-top:1px solid #e3e8ef;padding-top:8px;margin-top:8px}.dg-blok:first-child{border-top:0;margin-top:0;padding-top:0}.dg-blok h3{margin:0 0 6px;font-size:1em}
 .dg-metin p{line-height:1.55}.dg-metin summary{cursor:pointer;min-height:40px}.dg-soz{margin:8px 0 0;padding-left:20px}.dg-soz li{margin:3px 0}
+
+/* hazır simülasyonlar */
+.sim-gor{height:78vh;background:#eef3f9}.sim-top{display:grid;gap:6px;max-height:58vh;overflow:auto}.sim-top>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;border-bottom:1px solid #e2e8f0;padding:4px 0}.sim-top label{display:flex;gap:8px;align-items:center;margin:0}.sim-top input{width:20px;height:20px;flex:none}.sim-top select{width:100%;min-width:0}@media(max-width:640px){.sim-top>div{grid-template-columns:1fr}}

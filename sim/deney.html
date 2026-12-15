@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simülasyon · FENOMENAL</title>
+<link rel="icon" href="../icons/favicon-32.png">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<script src="../js/simler.js"></script>
+<script src="sim.js"></script>
+<script src="kit.js"></script>
+<script>
+(function () {
+  var id = new URLSearchParams(location.search).get('d'), k = FEN.simler.bul(id);
+  function yok(m) { document.body.innerHTML = '<main><h2>' + m + '</h2><p><a href="index.html">Bütün simülasyonlar</a></p></main>'; }
+  if (!k) return yok('Böyle bir simülasyon yok.');
+  var s = document.createElement('script'); s.src = 'icerik/' + k.dosya + '.js';
+  s.onload = function () { SIM.baslat(id, k.ad); }; s.onerror = function () { yok('Simülasyon yüklenemedi. İnternet bağlantını denetle.'); };
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
