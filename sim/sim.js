@@ -78,14 +78,15 @@
     k.style.width = k.style.height = '0px'; var b = v.viewBox.baseVal, o = b.width / b.height, w = dik ? Math.min(D.clientWidth, root.innerHeight * .44 * o) : Math.min(D.clientWidth * .62, D.clientHeight * o) * (pay || 1);
     w = Math.max(60, Math.floor(w)); k.style.width = w + 'px'; k.style.height = Math.floor(w / o) + 'px'; D.style.gridTemplateColumns = dik ? '' : w + 'px minmax(0,1fr)';
   }
-  S.sigdir = function () {
+  function olcekle() {
     var p = bolum(), K = document.documentElement; if (!p || !root.innerHeight) return; var H = root.innerHeight, dik = root.innerWidth < H * 1.05, tahta = K.classList.contains('tahta');
     K.classList.toggle('dikey', dik); var az = dik ? (tahta ? 17 : 13) : tahta ? Math.max(14, H / 46) : 11, cok = dik ? (tahta ? 22 : 16) : tahta ? Math.max(20, H / 28) : Math.max(16, Math.min(26, H / 42)), a = az, u = cok, f, pay = 1;
     function dene(x) { K.style.fontSize = x.toFixed(2) + 'px'; sahne(p, dik, pay); return sigiyor(p, dik); }
     dar = false; if (dene(cok)) return; while (!dene(az)) { if (dik || pay < .7) { dar = true; return; } pay -= .1; }
     for (var i = 0; i < 6; i++) { f = (a + u) / 2; if (dene(f)) a = f; else u = f; }
     for (i = 0; i < 12 && !dene(a); i++) a = Math.max(az, a * .97);
-  };
+  }
+  S.sigdir = function () { olcekle(); document.documentElement.classList.toggle('dar', dar); };
   function sigIzle() {
     var z = 0; new MutationObserver(function () { if (z || dar) return; z = setTimeout(function () { z = 0; var p = bolum(); if (p && !dar && !sigiyor(p, document.documentElement.classList.contains('dikey'))) S.sigdir(); }, 150); }).observe($('main'), { childList: true, subtree: true });
   }

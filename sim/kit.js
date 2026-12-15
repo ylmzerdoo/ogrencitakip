@@ -10,7 +10,10 @@
    kesfet: { ad, g, ciz: function () → svg, p: [[ad, görev, numara x, y, hedef x, y]...] } */
 (function (root) {
   var S = root.SIM, $ = S.$, esc = S.esc, TANIM = {};
-  S.ekle = function (id, t) { TANIM[id] = t; }; S.TANIM = TANIM; S.K = [];
+  S.ekle = function (id, t) { TANIM[id] = t; };
+  /* Sahnede elle tutulan yerler: SIM.tut(id, { sekme no: function (d) → [[ayar anahtarı, x, y, function (x, y) → yeni değer, yarıçap]] })
+     ya da sekmenin kendi tut'u. Öğe nesne de olabilir: { k, x, y, r, gizli, cek: function (x, y, ilk), birak: function (x, y), dokun: function () } */
+  var TUT = {}; S.tut = function (id, t) { TUT[id] = t; }; S.TANIM = TANIM; S.K = [];
 
   /* ---------- çizim ---------- */
   var Z = S.ciz = {};
@@ -56,7 +59,7 @@
     var d = {}, kay = [], bitti = false, son = 0, is = 0;
     (o.ayar || []).forEach(function (a) { d[a[1]] = a[0] === 'kay' ? a[6] : a[0] === 'sec' ? a[4] : !!a[3]; });
     var ilk = typeof o.ilk === 'function' ? o.ilk() : o.ilk; Object.assign(d, JSON.parse(JSON.stringify(ilk || {}))); d.t = 0;
-    k.innerHTML = '<h2>' + esc(o.ad) + '</h2><p class="giris">' + esc(o.g) + '</p><div class="duzen genis"><div class="sahne-k"><svg class="sahne" viewBox="0 0 ' + (o.w || 640) + ' ' + (o.h || 440) + '" role="img" aria-label="' + esc(o.ad) + '" font-family="inherit"></svg></div><div>' +
+    k.innerHTML = '<div class="ust-s"><h2>' + esc(o.ad) + '</h2>' + (o.surekli || o.adim ? '<button type="button" data-dur aria-pressed="false">❚❚ Duraklat</button>' : '') + '<button type="button" data-sifir>↺ Başa al</button></div><p class="giris">' + esc(o.g) + '</p><div class="duzen genis"><div class="sahne-k"><svg class="sahne" viewBox="0 0 ' + (o.w || 640) + ' ' + (o.h || 440) + '" role="img" aria-label="' + esc(o.ad) + '" font-family="inherit"></svg></div><div>' +
       '<div class="kart ayarlar">' + (o.ayar || []).map(function (a, i) {
         if (a[0] === 'kay') return '<label class="kay"><span>' + esc(a[2]) + ' <output></output></span><input type="range" data-a="' + i + '" min="' + a[3] + '" max="' + a[4] + '" step="' + a[5] + '" value="' + a[6] + '"></label>';
         if (a[0] === 'sec') return '<div><h3>' + esc(a[2]) + '</h3><div class="sec" data-a="' + i + '">' + a[3].map(function (s) { return '<button type="button" data-v="' + esc(s[0]) + '">' + esc(s[1]) + '</button>'; }).join('') + '</div></div>';
@@ -69,7 +72,7 @@
     function olc() { if (!o.olc) return; $('.olcum', k).innerHTML = o.olc(d).map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join(''); }
     function tamam() { if (bitti) return; if (o.ok ? o.ok(d, kay) : o.kayit && kay.length >= (o.kayit.min || 3)) { bitti = true; $('[data-s]', k).textContent = o.son || 'Görev tamam.'; $('.gorev', k).classList.add('bitti'); bitince(); } }
     function ciz() {
-      svg.innerHTML = o.ciz(d); olc();
+      svg.innerHTML = o.ciz(d) + tutCiz(); olc();
       (o.ayar || []).forEach(function (a, i) { var e = $('[data-a="' + i + '"]', k); if (a[0] === 'kay') { if (+e.value !== d[a[1]]) e.value = d[a[1]]; e.parentNode.querySelector('output').textContent = S.sayi(d[a[1]]) + (a[7] || ''); } else if (a[0] === 'sec') e.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(d[a[1]])); }); else e.firstChild.setAttribute('aria-pressed', d[a[1]]); });
       tamam();
     }
@@ -80,20 +83,38 @@
       if (G) { var R = ['#2a72c9', '#d9630f', '#1f8a55', '#8a3fb0', '#54657c'], SK = ['daire', 'kare', 'ucgen'], A = []; kay.forEach(function (r) { var a = G.seri == null ? '' : r[G.seri]; if (A.indexOf(a) < 0) A.push(a); }); $('[data-g]', k).innerHTML = kay.length > 1 ? S.grafik(A.map(function (a, i) { return { renk: R[i % 5], sekil: SK[i % 3], noktalar: kay.filter(function (r) { return G.seri == null || r[G.seri] === a; }).map(function (r) { return [r[G.x], r[G.y]]; }) }; }), { x: o.kayit.s[G.x], y: o.kayit.s[G.y], xMax: G.xm, yMax: G.ym, xAdim: G.xa, yAdim: G.ya }) + (G.seri == null ? '' : '<p style="font-size:.85rem;margin:.2rem 0 0">' + A.map(function (a, i) { return '<span style="color:' + R[i % 5] + '">' + { daire: '●', kare: '■', ucgen: '▲' }[SK[i % 3]] + '</span> ' + esc(a); }).join(' &nbsp; ') + '</p>') : ''; }
     }
     function kaydet() { var r = o.kayit.f(d); if (typeof r === 'string') return S.mesaj(m, 'kotu', r); var a = JSON.stringify(r); if (kay.some(function (x) { return JSON.stringify(x) === a; })) return S.mesaj(m, '', 'Bu ölçüm tabloda var. Bir değişkeni değiştirip yeniden ölç.'); S.mesaj(m); kay.push(r); tablo(); tamam(); }
-    function don(z) { is = 0; if (!k.isConnected || k.closest('[hidden]')) return; var dt = Math.min(.05, (z - son) / 1000 || .016); son = z; d.t += dt; var s = o.adim ? o.adim(d, dt) : false; ciz(); if (s || o.surekli) is = requestAnimationFrame(don); }
-    function calis() { if (!is && (o.adim || o.surekli)) { son = performance.now(); is = requestAnimationFrame(don); } }
+    /* ---------- elle tutma ---------- */
+    var el = null, ust = null, kul = {}, dur = false;
+    function tutlar() { return o.tut ? o.tut(d).map(function (h) { return Array.isArray(h) ? { k: h[0], x: h[1], y: h[2], v: h[3], r: h[4] || 34 } : h; }) : []; }
+    function ayarla(key, v) { var a = (o.ayar || []).filter(function (x) { return x[1] === key; })[0]; if (v == null || v !== v) return; if (a && a[0] === 'kay') v = +(Math.round((Math.max(a[3], Math.min(a[4], v)) - a[3]) / a[5]) * a[5] + a[3]).toFixed(4); if (d[key] === v) return; d[key] = v; if (o.degisti) o.degisti(d, key); }
+    function tutCiz() { var g = -(performance.now() % 1600) + 'ms'; return tutlar().map(function (h) { var t = el && el.h.k === h.k, u = ust === h.k; if (h.gizli && !t && !u || !t && !u && kul[h.k]) return ''; return '<g class="tut' + (t ? ' basili' : u ? ' ustte' : '') + '" transform="translate(' + n(h.x) + ' ' + n(h.y) + ')"><circle class="hal" r="' + (h.r || 34) * .8 + '" style="animation-delay:' + g + '"/></g>'; }).join(''); }
+    function yer(e) { var m = svg.getScreenCTM(); if (!m) return [0, 0]; var p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, p.y]; }
+    function bul(p) { var y = null, u = 1e9; tutlar().forEach(function (h) { var q = Math.hypot(p[0] - h.x, p[1] - h.y); if (q < (h.r || 34) * 1.15 && q < u) { u = q; y = h; } }); return y; }
+    if (o.tut) {
+      svg.style.touchAction = 'none';
+      svg.addEventListener('pointerdown', function (e) { var p = yer(e), h = bul(p); if (!h || el) return; e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch (x) {} S.mesaj(m); el = { h: h, p: p, dx: h.x - p[0], dy: h.y - p[1], git: false, id: e.pointerId }; kul[h.k] = 1; if (h.al) h.al(p[0], p[1]); svg.style.cursor = 'grabbing'; ciz(); calis(); });
+      svg.addEventListener('pointermove', function (e) { var p = yer(e), h; if (!el) { h = bul(p); if ((h && h.k) !== (ust || null)) { ust = h ? h.k : null; svg.style.cursor = h ? h.cek || h.v ? 'grab' : 'pointer' : ''; ciz(); } return; } if (e.pointerId !== el.id) return; if (!el.git && Math.hypot(p[0] - el.p[0], p[1] - el.p[1]) < 5) return; el.git = true; h = el.h; var x = p[0] + el.dx, y = p[1] + el.dy; if (h.v) ayarla(h.k, h.v(x, y)); else if (h.cek) h.cek(x, y); ciz(); calis(); });
+      var son2 = function (e) { if (!el || e.pointerId !== el.id) return; var h = el.h, p = yer(e), git = el.git, dx = el.dx, dy = el.dy; el = null; svg.style.cursor = ''; if (!git && h.dokun) h.dokun(); if (h.birak) h.birak(p[0] + dx, p[1] + dy, git); ciz(); calis(); };
+      svg.addEventListener('pointerup', son2); svg.addEventListener('pointercancel', son2); svg.addEventListener('pointerleave', function () { if (!el && ust) { ust = null; ciz(); } });
+    }
+    function sifirla() { Object.keys(d).forEach(function (x) { delete d[x]; }); (o.ayar || []).forEach(function (a) { d[a[1]] = a[0] === 'kay' ? a[6] : a[0] === 'sec' ? a[4] : !!a[3]; }); var y = typeof o.ilk === 'function' ? o.ilk() : o.ilk; Object.assign(d, JSON.parse(JSON.stringify(y || {}))); d.t = 0; if (o.degisti) o.degisti(d, ''); S.mesaj(m); durdur(false); ciz(); calis(); }
+    function durdur(x) { dur = x; var b = $('[data-dur]', k); if (b) { b.setAttribute('aria-pressed', dur); b.textContent = dur ? '▶ Sürdür' : '❚❚ Duraklat'; } if (!dur) calis(); }
+    function don(z) { is = 0; if (dur || !k.isConnected || k.closest('[hidden]')) return; var dt = Math.min(.05, (z - son) / 1000 || .016); son = z; d.t += dt; var s = o.adim ? o.adim(d, dt) : false; ciz(); if (s || o.surekli) is = requestAnimationFrame(don); }
+    function calis() { if (!is && !dur && (o.adim || o.surekli)) { son = performance.now(); is = requestAnimationFrame(don); } }
     k.addEventListener('input', function (e) { var i = e.target.dataset.a; if (i == null) return; var a = o.ayar[i]; d[a[1]] = +e.target.value; S.mesaj(m); if (o.degisti) o.degisti(d, a[1]); ciz(); calis(); });
     k.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var A = b.parentNode.dataset.a;
       if (b.dataset.sil != null) { kay.splice(+b.dataset.sil, 1); tablo(); return; }
-      if (b.dataset.b != null) { S.mesaj(m); var y = o.dugme[+b.dataset.b][1](d); if (typeof y === 'string') S.mesaj(m, 'kotu', y); ciz(); calis(); return; }
+      if (b.dataset.b != null) { S.mesaj(m); if (dur) durdur(false); var y = o.dugme[+b.dataset.b][1](d); if (typeof y === 'string') S.mesaj(m, 'kotu', y); ciz(); calis(); return; }
       if (b.hasAttribute('data-kaydet')) return kaydet();
+      if (b.hasAttribute('data-sifir')) return sifirla();
+      if (b.hasAttribute('data-dur')) return durdur(!dur);
       if (b.hasAttribute('data-hepsi')) { $('.olcumler', k).classList.toggle('hepsi'); tablo(); return; }
       if (A != null) { var a = o.ayar[+A]; if (a[0] === 'sec') { var es = a[3].filter(function (x) { return String(x[0]) === b.dataset.v; })[0]; d[a[1]] = es[0]; } else d[a[1]] = !d[a[1]]; S.mesaj(m); if (o.degisti) o.degisti(d, a[1]); ciz(); calis(); }
     });
     if (o.degisti) o.degisti(d, '');
     ciz(); tablo(); calis();
-    return { d: d, o: o, goster: calis, ciz: ciz, kaydet: kaydet, kayitlar: kay, ilerlet: function (sn) { for (var i = 0; i < sn * 30; i++) { d.t += 1 / 30; if (o.adim) o.adim(d, 1 / 30); } ciz(); } };
+    return { d: d, o: o, tutlar: tutlar, ayarla: ayarla, goster: calis, ciz: ciz, kaydet: kaydet, kayitlar: kay, ilerlet: function (sn) { for (var i = 0; i < sn * 30; i++) { d.t += 1 / 30; if (o.adim) o.adim(d, 1 / 30); } ciz(); } };
   }
 
   function karistir(L) { L = L.slice(); for (var i = L.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L; }
@@ -134,7 +155,7 @@
   }
   S.baslat = function (id, ad) {
     var T = TANIM[id], TUR = { deney: deney, ayir: ayir, sirala: sirala, kesfet: kesfet }; S.K = [];
-    var L = T.s.map(function (s, i) { var key = 'b' + (i + 1), tur = s.tur || (s.kutu ? 'ayir' : s.p ? 'kesfet' : s.oge ? 'sirala' : 'deney'); return { id: key, ad: s.k || s.ad, gorev: true, kur: function (k) { S.K[i] = TUR[tur](k, s, function () { S.bitti(key); }); S.K[i].tur = tur; } }; });
+    var L = T.s.map(function (s, i) { if (!s.tut && TUT[id] && TUT[id][i + 1]) s.tut = TUT[id][i + 1]; var key = 'b' + (i + 1), tur = s.tur || (s.kutu ? 'ayir' : s.p ? 'kesfet' : s.oge ? 'sirala' : 'deney'); return { id: key, ad: s.k || s.ad, gorev: true, kur: function (k) { S.K[i] = TUR[tur](k, s, function () { S.bitti(key); }); S.K[i].tur = tur; } }; });
     L.push({ id: 'soru', ad: 'Sorular', gorev: true, kur: function (k) {
       S.sorular(k, T.q.map(function (q) { var s = karistir(q[1]); return { s: q[0], sik: s, d: s.indexOf(q[1][0]), a: q[2] }; }), Math.ceil(T.q.length * .6), function () { S.bitti('soru'); });
     } });

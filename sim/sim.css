@@ -100,6 +100,7 @@ html.sig .giris{max-width:none;margin-bottom:.5rem}
 html.sig .duzen{flex:1 1 0;min-height:0;gap:.8rem;align-items:stretch;grid-template-rows:minmax(0,1fr)}
 html.sig .duzen>*{min-height:0;min-width:0}
 html.sig .duzen>:not(.sahne-k){overflow:auto;margin:0}
+html.sig:not(.dar) section,html.sig:not(.dar) .duzen>:not(.sahne-k){overflow:hidden}
 html.sig .sahne-k{position:relative;top:0;align-self:start;justify-self:center;box-sizing:content-box;border-width:0;box-shadow:0 0 0 1px var(--cizgi)}
 html.sig .sahne{width:100%;height:100%;max-height:none}
 html.sig .kart{margin-bottom:.6rem;padding:.7rem .9rem}
@@ -129,6 +130,15 @@ html.sig:not(.dikey) .ayarlar>.satir,html.sig:not(.dikey) .ayarlar>.mesaj{grid-c
 html.sig:not(.dikey) .kay input{height:1.9rem}
 html.sig:not(.dikey) .ayarlar h3{margin-bottom:.25rem}
 @media(max-height:720px){html.sig:not(.dikey) .kart{padding:.5rem .8rem;margin-bottom:.45rem}html.sig:not(.dikey) .kart .btn,html.sig:not(.dikey) .kart .sec button{min-height:2.3rem}}
+
+/* sahnede elle tutulan yerler */
+.tut .hal{fill:#fff;fill-opacity:.12;stroke:#ff8a1f;stroke-width:3;stroke-dasharray:7 5;transform-box:fill-box;transform-origin:center;animation:tut 1.6s ease-in-out infinite;pointer-events:none}
+.tut.ustte .hal{stroke-dasharray:none;fill-opacity:.2;animation:none}
+.tut.basili .hal{stroke:#fff;stroke-dasharray:none;stroke-opacity:.8;fill-opacity:.18;animation:none}
+@keyframes tut{0%,100%{transform:scale(.88);stroke-opacity:.55}50%{transform:scale(1.08);stroke-opacity:1}}
+.ust-s{display:flex;align-items:center;gap:.5rem;margin-bottom:.25rem}.ust-s h2{flex:1;margin:0;min-width:0}
+.ust-s button{flex:none;border:1px solid var(--cizgi);background:var(--kart);border-radius:.6rem;min-height:2.1rem;padding:0 .7rem;font-weight:600;font-size:.85rem;color:var(--ana)}
+.ust-s button[aria-pressed=true]{background:var(--turuncu);border-color:var(--turuncu);color:#fff}
 
 /* kit.js: deney motoru */
 @media(min-width:56rem){.duzen.genis{grid-template-columns:minmax(0,1.5fr) minmax(19rem,1fr)}}
