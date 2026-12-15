@@ -6,28 +6,32 @@
 <title>Deney Simülasyonları · FENOMENAL</title>
 <link rel="icon" href="../icons/favicon-32.png">
 <link rel="stylesheet" href="sim.css">
+<style>a.btn{text-decoration:none;color:inherit}main .satir .ara{flex:1 1 220px;width:auto;min-width:200px;max-width:340px}</style>
 </head>
 <body>
-<header class="ust"><div class="baslik"><span class="marka">FENOMENAL<i></i></span><h1>Deney Simülasyonları</h1></div></header>
+<header class="ust"><div class="baslik"><span class="marka">FENOMENAL<i></i></span><h1>Deney Simülasyonları</h1></div><div class="araclar"><a class="btn" href="../index.html#/ana" id="don">← Ana Sayfa</a></div></header>
 <div class="sekmeler" id="sn" role="tablist"></div>
-<main><p><input type="search" id="ara" class="ara" placeholder="Deney ara" aria-label="Deney ara"></p><div id="l"></div></main>
+<main><p class="satir"><input type="search" id="ara" class="ara" placeholder="Deney ara" aria-label="Deney ara"><span class="sec" id="pr"></span></p><div id="l"></div></main>
 <script src="../js/simler.js"></script>
 <script>
 (function () {
-  var S = FEN.simler, l = document.getElementById('l'), sn = document.getElementById('sn'), ara = document.getElementById('ara'), g;
+  var S = FEN.simler, l = document.getElementById('l'), sn = document.getElementById('sn'), ara = document.getElementById('ara'), pr = document.getElementById('pr'), g, p8 = S.program8();
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function duz(s) { return String(s).toLocaleLowerCase('tr').replace(/[âî]/g, function (c) { return c === 'â' ? 'a' : 'i'; }); }
-  function kart(x) { return '<a href="' + S.yol(x.id) + '"><b>' + esc(x.ad) + '</b><small>' + esc(x.konu) + '</small></a>'; }
+  function kart(x) { return '<a href="' + S.yol(x.id) + '" data-id="' + x.id + '"><b>' + esc(x.ad) + '</b><small>' + esc(x.konu) + '</small></a>'; }
   function ciz() {
     var q = duz(ara.value.trim());
     sn.innerHTML = [5, 6, 7, 8].map(function (n) { return '<button type="button" role="tab" data-g="' + n + '" aria-selected="' + (!q && n === g) + '">' + n + '. Sınıf</button>'; }).join('');
-    var h = (q ? [5, 6, 7, 8] : [g]).map(function (n) {
-      return S.sinif(n).map(function (u) { var L = u.sim.filter(function (x) { return !q || duz(x.ad + ' ' + x.konu + ' ' + u.ad).indexOf(q) >= 0; }); return L.length ? '<h2 class="unite">' + (q ? n + '. Sınıf · ' : '') + u.no + '. Ünite: ' + esc(u.ad) + '</h2><div class="liste">' + L.map(kart).join('') + '</div>' : ''; }).join('');
+    pr.innerHTML = g === 8 && !q ? [['', '2018 programı'], ['m', 'Maarif Modeli']].map(function (x) { return '<button type="button" data-p="' + x[0] + '" aria-pressed="' + (x[0] === p8) + '">' + x[1] + '</button>'; }).join('') : '';
+    var h = (q ? [[5], [6], [7], [8, ''], [8, 'm']] : [[g, p8]]).map(function (n) {
+      return S.sinif(n[0], n[1] || '').map(function (u) { var L = u.sim.filter(function (x) { return !q || duz(x.ad + ' ' + x.konu + ' ' + u.ad).indexOf(q) >= 0; }); return L.length ? '<h2 class="unite">' + (q ? n[0] + '. Sınıf' + (n[0] === 8 ? (n[1] ? ' (Maarif)' : ' (2018)') : '') + ' · ' : '') + u.no + '. Ünite: ' + esc(u.ad) + '</h2><div class="liste">' + L.map(kart).join('') + '</div>' : ''; }).join('');
     }).join('');
     l.innerHTML = h || '<p>Bulunamadı.</p>';
   }
-  function oku() { var m = /^#s([5-8])$/.exec(location.hash); g = m ? +m[1] : g || 5; ciz(); }
+  function oku() { var m = /^#s([5-8])(m?)$/.exec(location.hash); g = m ? +m[1] : g || 5; if (m && m[2]) p8 = 'm'; ciz(); }
   sn.onclick = function (e) { var b = e.target.closest('[data-g]'); if (b) { ara.value = ''; g = +b.dataset.g; history.replaceState(null, '', '#s' + g); ciz(); } };
+  pr.onclick = function (e) { var b = e.target.closest('[data-p]'); if (b) { p8 = b.dataset.p; ciz(); } };
+  l.onclick = function (e) { var a = e.target.closest('[data-id]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); S.pencere(a.dataset.id); };
   ara.oninput = ciz; window.onhashchange = oku; oku();
 })();
 </script>

@@ -8,7 +8,7 @@
   var F = root.FEN, O = F.ogretmen;
   var V = null, BENID = null, app = null, ctx = null, sec = {}; // sec: seçili ünite/bölüm/etkinlik (sekmeler arasında korunur)
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var SEKME = { liste: 'Sınıf listesi', quiz: 'Quiz notları', olcek: 'Etkinlik ölçekleri', rapor: 'Rapor', ilerleme: 'Öğrenci ilerlemesi' };
+  var SEKME = { liste: 'Sınıf listesi', quiz: 'Quiz notları', olcek: 'Etkinlik ölçekleri', rapor: 'Rapor', ilerleme: 'Öğrenci ilerlemesi', deney: 'Deney takibi' };
   var TUR = { pptx: 'Konu anlatımı (PPTX)', pdf: 'PDF', video: 'Video', experiment: 'Deney', quiz: 'Quiz' };
   var SINIFLAR = ['5', '6', '7', '8'];
 
@@ -61,7 +61,7 @@
       var ic = (d.icerikler[g] || []).length;
       return '<div class="panel">' + (tek ? '' : '<h2 style="margin-top:0">' + g + '. Sınıflar</h2>') + '<div class="tiles">' +
         '<a class="tile ic" href="#/panel/icerik/' + g + '">Ders içerikleri</a>' +
-        '<a class="tile kazanim" href="#/panel/sinif/' + g + '/kazanim">Kazanım</a>' + (simVar(g) ? '<a class="tile sim" href="sim/index.html#s' + g + '" target="_blank" rel="noopener">Deney simülasyonları</a>' : '') +
+        '<a class="tile kazanim" href="#/panel/sinif/' + g + '/kazanim">Kazanım</a>' + (simVar(g) ? '<a class="tile sim" href="sim/index.html#s' + g + '">Deney simülasyonları</a>' : '') +
         subeler.map(function (b) {
           return '<div class="tile sb"><a href="' + subeAdres(g, b) + '">' + esc(O.subeKisa(b)) + ' şubesi</a>' +
             '<button class="sil" data-sil="' + esc(b) + '" data-g="' + g + '" title="Şubeyi sil">Sil</button></div>';
@@ -145,7 +145,7 @@
       '<h1 class="no-print">' + SEKME[sekme] + '</h1>' +
       '<div id="sk"></div>';
     var el = document.getElementById('sk');
-    ({ liste: liste, quiz: quiz, olcek: olcek, rapor: raporEkrani, ilerleme: ilerleme })[sekme](el, g, b);
+    ({ liste: liste, quiz: quiz, olcek: olcek, rapor: raporEkrani, ilerleme: ilerleme, deney: deneyTakibi })[sekme](el, g, b);
   }
   // ünite/bölüm seçicileri (seçim sekmeler arasında korunur)
   function seciciler(g, ekstra) {
@@ -382,6 +382,26 @@
       '<div class="btns no-print"><button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div>';
   }
 
+  /* --- deney takibi: şubenin bütün deneyleri tek tabloda. Simülasyonlarımız bölüm bölüm kayıt tutar; dış bağlantılarda yalnız açtığı bilinir. --- */
+  async function deneyTakibi(el, g, b) {
+    var L = subeListesi(g, b), T = (V.d.icerikler[g] || []).filter(function (l) { return l.type === 'experiment'; }), U = []; T.forEach(function (l) { if (U.indexOf(l.unit) < 0) U.push(l.unit); });
+    if (!T.length) { el.innerHTML = '<div class="panel"><p>Bu sınıfta henüz deney içeriği yok.</p><a class="btn o" href="#/panel/icerik/' + g + '">Deney ekle</a></div>'; return; }
+    var un = U.indexOf(deneyTakibi.u) >= 0 ? deneyTakibi.u : '', D = T.filter(function (l) { return !un || l.unit === un; });
+    el.innerHTML = '<div class="panel"><div class="grid2 no-print"><label>Ünite<select id="dtU"><option value="">Bütün üniteler</option>' + U.map(function (u, i) { return '<option value="' + esc(u) + '"' + (u === un ? ' selected' : '') + '>' + esc(F.ogrenci.uniteAdi(u, i)) + '</option>'; }).join('') + '</select></label></div><div id="dt"><p class="mut">Yükleniyor...</p></div></div>';
+    document.getElementById('dtU').onchange = function () { deneyTakibi.u = this.value; deneyTakibi(el, g, b); };
+    var kutu = document.getElementById('dt'), r; try { r = await V.ilerleme(L.map(function (s) { return s.id; }), D.map(function (l) { return l.id; })); } catch (x) { kutu.innerHTML = '<p class="bad">' + esc(x.message) + '</p>'; return; }
+    if (!kutu.isConnected) return; var X = O.deneyTablosu(L, D, r.progress);
+    function h(c) {
+      if (c.durum === 'yok') return '<span class="mut">–</span>';
+      var s = (c.durum === 'tamam' ? '<b class="ok">✓ Bitirdi</b>' : c.durum === 'acti' ? '<b>Açtı</b>' : '<b>' + c.b + ' / ' + c.n + ' bölüm</b>'), ek = []; if (c.q) ek.push('soru ' + c.q[0] + '/' + c.q[1]); if (c.dk) ek.push(c.dk + ' dk');
+      return s + (ek.length ? '<br><small>' + ek.join(' · ') + '</small>' : '');
+    }
+    kutu.innerHTML = '<div class="yazdir">' + baslik(g, b, 'Deney takibi' + (un ? ' · ' + esc(un) : '')) + '<div class="scroll"><table class="t2 deney-t"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Biten</th><th>Süre</th>' + D.map(function (l) { return '<th>' + esc(l.title) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      X.satirlar.map(function (s) { return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td><b>' + s.biten + ' / ' + D.length + '</b></td><td>' + (s.dk ? s.dk + ' dk' : '–') + '</td>' + s.hucreler.map(function (c) { return '<td>' + h(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr><td></td><td style="text-align:left"><b>Bitiren öğrenci</b></td><td></td><td></td>' + X.bitiren.map(function (n) { return '<td><b>' + n + ' / ' + L.length + '</b></td>'; }).join('') + '</tr></tbody></table></div></div>' +
+      '<div class="btns no-print"><button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div>';
+  }
+
   /* ---------- ders içerikleri ---------- */
   function icerik(g) {
     var U = uniteler(g), I = (V.d.icerikler[g] || []);
@@ -430,7 +450,7 @@
     var kirpSonuc = null;
     /* hazır fen simülasyonları (simler.js): seçilen ünitenin grubu üstte; seçince bağlantı ve başlık dolar */
     function simSecimi() {
-      var s = document.getElementById('eSim'), L = document.getElementById('eL'), A = document.getElementById('eA'), b = document.getElementById('eSimAc'), E = F.simler.eslestir(g, U), U2 = F.simler.sinif(g), once = s.value;
+      var s = document.getElementById('eSim'), L = document.getElementById('eL'), A = document.getElementById('eA'), b = document.getElementById('eSimAc'), E = F.simler.eslestir(g, U), U2 = F.simler.sinif(g, E.prog), once = s.value;
       function grup(u) { return '<optgroup label="' + esc(u.no + '. Ünite: ' + u.ad) + '">' + u.sim.map(function (x) { return '<option value="' + x.id + '">' + esc(x.ad) + '</option>'; }).join('') + '</optgroup>'; }
       var secili = eU.value ? E.filter(function (x) { return x.unite === eU.value; }).map(function (x) { return x.sim.unite; })[0] : 0;
       s.innerHTML = '<option value="">Kendi bağlantımı yazacağım</option>' + U2.filter(function (u) { return u.no === secili; }).concat(U2.filter(function (u) { return u.no !== secili; })).filter(function (u) { return u.sim.length; }).map(grup).join('');
@@ -441,7 +461,7 @@
         else if (eski) { L.value = ''; if (A.dataset.sim) A.value = ''; }
       };
       A.oninput = function () { delete A.dataset.sim; };
-      b.onclick = function () { var k = F.simler.bul(s.value); if (k) simGor(k.ad, F.simler.yerel(k.id)); };
+      b.onclick = function () { var k = F.simler.bul(s.value); if (k) simGor(k.id); };
       document.getElementById('eSimT').onclick = simToplu;
     }
     /* toplu ekleme: her simülasyon müfredattaki ünite ve bölümüyle eşleştirilir, öğretmen düzeltip ekler */
@@ -567,7 +587,7 @@
   /* İçerik önizleme (FAZ 5): dosya indirilmez; öğrenci panelindeki görüntüleyicilerle aynı yol (PPTX → Office görüntüleyici,
      PDF → iframe, YouTube → gömülü oynatıcı, mp4 → <video>, deney → gömülü sayfa + yeni sekme, quiz → sorular ve cevaplar). */
   function simVar(g) { return !!F.simler && /fen/i.test(dersYaz(g)) && F.simler.sinif(g).length > 0; }
-  function simGor(ad, url) { modal(ad, '<div class="gor"><iframe src="' + esc(url) + '" allowfullscreen></iframe></div>').querySelector('.modal-ic').classList.add('genis'); }
+  function simGor(id) { F.simler.pencere(id); }
   function onizle(l) {
     var url = /^https?:\/\/|^blob:/i.test(String(l.type === 'experiment' ? l.experiment_url : l.file_url || '')) ? String(l.type === 'experiment' ? l.experiment_url : l.file_url) : '', h = '';
     var yt = F.ogrenci ? F.ogrenci.youtubeId(url) : '';
@@ -575,7 +595,7 @@
     else if (l.type === 'pdf') h = url ? '<div class="gor"><iframe src="' + esc(url) + '#toolbar=1"></iframe></div>' : '';
     else if (l.type === 'video') h = yt ? '<div class="video"><iframe src="https://www.youtube.com/embed/' + esc(yt) + '?rel=0" allowfullscreen></iframe></div>'
       : O.videoTuru(url) === 'dosya' ? '<div class="video"><video controls playsinline preload="metadata" src="' + esc(url) + '"></video></div>' : url ? '<div class="video"><iframe src="' + esc(url) + '" allowfullscreen></iframe></div>' : '';
-    else if (l.type === 'experiment' && F.simler && F.simler.tanin(url)) return simGor(l.title, F.simler.yerel(F.simler.tanin(url)));
+    else if (l.type === 'experiment' && F.simler && F.simler.tanin(url)) return simGor(F.simler.tanin(url));
     else if (l.type === 'experiment') h = url ? '<div class="gor"><iframe src="' + esc(url) + '" allowfullscreen></iframe></div><p class="mut" style="font-size:12px">Sayfa gömülü açılmıyorsa <a href="' + esc(url) + '" target="_blank" rel="noopener">yeni sekmede aç</a> (öğrenci deneyi yeni sekmede açar).</p>' : '';
     else if (l.type === 'quiz') {
       var Q = l.quiz_data || [];

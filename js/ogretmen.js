@@ -254,6 +254,21 @@
       }) };
     });
   }
+  /* Deney takibi: watched[0] = { sim, b, n, sn, q, qn } (ogrenci-ui simulasyon). Ayrıntısı olmayan tamam kaydı (dış bağlantı, eski kayıt) 'acti' sayılır. */
+  function deneyTablosu(ogrenciler, dersler, progress) {
+    var p = {}; (progress || []).forEach(function (r) { (p[r.student_id] = p[r.student_id] || {})[r.content_id] = r; });
+    var bitiren = dersler.map(function () { return 0; });
+    var S = ogrenciler.map(function (s) {
+      var biten = 0, sn = 0, H = dersler.map(function (l, i) {
+        var r = (p[s.id] || {})[l.id], w = r && Array.isArray(r.watched) ? r.watched[0] : null; if (!r) return { durum: 'yok' };
+        if (!w || !w.sim) return { durum: r.is_completed ? 'acti' : 'yok' };
+        var t = !!r.is_completed, c = { durum: t ? 'tamam' : 'devam', b: (w.b || []).length, n: +w.n || 0, q: Array.isArray(w.q) ? w.q : null, dk: Math.round((+w.sn || 0) / 60) };
+        sn += +w.sn || 0; if (t) { biten++; bitiren[i]++; } return c;
+      });
+      return { id: s.id, no: s.no, ad: s.ad, hucreler: H, biten: biten, dk: Math.round(sn / 60) };
+    });
+    return { satirlar: S, bitiren: bitiren };
+  }
   // Çevrim içi quiz sonuçlarından bölüm quiz notu: o bölümdeki quizlerin son denemelerinin ortalaması
   function quizNotlari(ogrenciler, dersler, quizler) {
     var tab = ilerlemeTablosu(ogrenciler, dersler.filter(function (l) { return l.type === 'quiz'; }), [], quizler), out = {};
@@ -269,7 +284,7 @@
     akran: akran, taban: taban, etkinlikler: etkinlikler, altOlcekler: altOlcekler, rapor: rapor, anahtarOku: anahtarOku, anahtardanSorular: anahtardanSorular,
     anahtarUygula: anahtarUygula, quizMetinden: quizMetinden, docxMetin: docxMetin, veliMesaji: veliMesaji, kilitli: kilitli, kilitAciklama: kilitAciklama,
     slaytSayisi: slaytSayisi, pptxSlaytSay: pptxSlaytSay, temizYol: temizYol, dosyaYolu: dosyaYolu, videoTuru: videoTuru, ilerlemeHucre: ilerlemeHucre, ilerlemeTablosu: ilerlemeTablosu,
-    quizNotlari: quizNotlari, subeKisa: subeKisa, subeTam: subeTam };
+    quizNotlari: quizNotlari, deneyTablosu: deneyTablosu, subeKisa: subeKisa, subeTam: subeTam };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.FEN = Object.assign(root.FEN || {}, { ogretmen: API });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -160,6 +160,8 @@
     var w = Array.isArray(satir.watched) ? satir.watched : [], gercek = satir.is_completed && (satir.percent || 0) > 0;
     return { izlenen: w.filter(Array.isArray), gorulen: w.filter(function (x) { return typeof x === 'number'; }), konum: satir.last_position || 0, tamam: !!gercek };
   }
+  /* simülasyon takibi: watched = [{ sim, b: biten bölümler, n: toplam bölüm, sn: etkin süre, q: [doğru, toplam], qn: soru denemesi }] */
+  function simKaydi(satir) { var w = satir && Array.isArray(satir.watched) ? satir.watched[0] : null; return w && w.sim && Array.isArray(w.b) ? w : null; }
   function kayda(ogr, ders, durum, oncekiSatir, simdi) {
     var tamam = !!durum.tamam || !!(oncekiSatir && oncekiSatir.is_completed);
     return { student_id: ogr.id, content_id: ders.id, grade: ders.grade, branch: ogr.branch, school_no: ogr.no,
@@ -175,7 +177,7 @@
   function youtubeId(url) { var m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/); return m ? m[1] : ''; }
 
   var API = { normAd: normAd, subeKisa: subeKisa, girisEsle: girisEsle, okullar: okullar, bransKartlari: bransKartlari, uniteAdi: uniteAdi, bolumAdi: bolumAdi, icerikleriYerlestir: icerikleriYerlestir, turDuz: turDuz, quizVeri: quizVeri, erisim: erisim, quizPuanla: quizPuanla, pdfQuiz: pdfQuiz, kirpmaVar: kirpmaVar, siklar: siklar, sonDeneme: sonDeneme,
-    quizSonuclari: quizSonuclari, etkinlikSonuclari: etkinlikSonuclari, rozet: rozet, kayittan: kayittan, kayda: kayda, bolumYuzde: bolumYuzde, youtubeId: youtubeId };
+    quizSonuclari: quizSonuclari, etkinlikSonuclari: etkinlikSonuclari, rozet: rozet, kayittan: kayittan, simKaydi: simKaydi, kayda: kayda, bolumYuzde: bolumYuzde, youtubeId: youtubeId };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.FEN = Object.assign(root.FEN || {}, { ogrenci: API });
 })(typeof window !== 'undefined' ? window : globalThis);

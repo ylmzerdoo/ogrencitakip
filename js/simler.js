@@ -6,7 +6,9 @@
     5: ['Gökyüzündeki Komşularımız ve Biz', 'Kuvveti Tanıyalım', 'Canlıların Yapısına Yolculuk', 'Işığın Dünyası', 'Maddenin Doğası', 'Yaşamımızdaki Elektrik', 'Sürdürülebilir Yaşam ve Geri Dönüşüm'],
     6: ['Güneş Sistemi ve Tutulmalar', 'Kuvvetin Etkisinde Hareket', 'Canlılarda Sistemler', 'Işığın Yansıması ve Renkler', 'Maddenin Ayırt Edici Özellikleri', 'Elektriğin İletimi ve Direnç', 'Sürdürülebilir Yaşam ve Etkileşim'],
     7: ['Uzay Çağı', 'Kuvvet ve Enerjiyi Keşfedelim', 'Vücudumuzdaki Sistemler', 'Işığın Kırılması ve Mercekler', 'Maddenin Doğasına Yolculuk', 'Elektriklenme', 'Sürdürülebilir Yaşam ve Enerji'],
-    8: ['Mevsimler ve İklim', 'DNA ve Genetik Kod', 'Basınç', 'Madde ve Endüstri', 'Basit Makineler', 'Enerji Dönüşümleri ve Çevre Bilimi', 'Elektrik Yükleri ve Elektrik Enerjisi']
+    8: ['Mevsimler ve İklim', 'DNA ve Genetik Kod', 'Basınç', 'Madde ve Endüstri', 'Basit Makineler', 'Enerji Dönüşümleri ve Çevre Bilimi', 'Elektrik Yükleri ve Elektrik Enerjisi'],
+    /* 8. sınıf Maarif Modeli (2027-2028'den itibaren): ünite ve bölüm adları öğretmenin konu anlatımlarından */
+    '8m': ['Mevsimler ve İklim', 'Yaşamı Kolaylaştıran Kuvvet', 'Yaşamın Gizemi', 'Sesin Dünyası', 'Periyodik Tablo ve Maddenin Etkileşimi', 'Elektriğin Yolculuğu', 'Sürdürülebilir Yaşam ve Madde Döngüleri']
   };
   var L = [
     ['gunes', 'Güneş’i İnceleyelim', 5, 1, 'Gökyüzündeki Komşumuz: Güneş', 'FB.5.1.1', '', 's5a'],
@@ -85,18 +87,80 @@
     ['fotosentez', 'Fotosentez ve Solunum', 8, 6, 'Enerji Dönüşümleri', 'F.8.6.2.1, F.8.6.2.2, F.8.6.2.3', '', 's8b'],
     ['madde-donguleri', 'Madde Döngüleri ve Sera Etkisi', 8, 6, 'Madde Döngüleri ve Çevre Sorunları', 'F.8.6.3.1 – F.8.6.3.3', '', 's8b'],
     ['elektroskop', 'Elektroskop ve Topraklama', 8, 7, 'Elektrik Yüklü Cisimler', 'F.8.7.2.1, F.8.7.2.2', '8.7.1, 8.7.2', 's8b'],
-    ['elektrik-donusum', 'Elektrik Enerjisinin Dönüşümü', 8, 7, 'Elektrik Enerjisinin Dönüşümü', 'F.8.7.3.1 – F.8.7.3.6', '8.7.3 – 8.7.6', 's8b']
+    ['elektrik-donusum', 'Elektrik Enerjisinin Dönüşümü', 8, 7, 'Elektrik Enerjisinin Dönüşümü', 'F.8.7.3.1 – F.8.7.3.6', '8.7.3 – 8.7.6', 's8b'],
+
+    /* öğretmenin konu anlatımlarına göre eklenenler */
+    ['esneklik', 'Kuvvetin Etkileri ve Esneklik', 5, 2, 'Kuvvet ve Kuvvetin Ölçülmesi', 'FB.5.2.1', '', 's5d'],
+    ['kemik-eklem', 'Kemikler ve Eklemler', 5, 3, 'Destek ve Hareket Sistemi', 'FB.5.3.3', '', 's5d'],
+    ['isik-kaynaklari', 'Işık Kaynakları ve Görme', 5, 4, 'Işığın Yayılması', 'FB.5.4.1', '', 's5d'],
+    ['yayilma', 'Taneciklerin Yayılması', 5, 5, 'Maddenin Tanecikli Yapısı', 'FB.5.5.1', '', 's5d'],
+    ['sublimlesme', 'Süblimleşme ve Kırağılaşma', 5, 5, 'Maddenin Hâl Değişimi', 'FB.5.5.4', '', 's5d'],
+    ['devre-ariza', 'Arızalı Devreyi Onar', 5, 6, 'Devre Elemanlarının Sembollerle Gösterimi ve Devre Şemaları', 'FB.5.6.2', '', 's5d'],
+    ['goktasi', 'Gök Taşı, Meteor ve Krater', 6, 1, 'Güneş Sistemi', 'FB.6.1.1', '', 's6c'],
+    ['eseysiz-ureme', 'Eşeysiz Üreme ve Başkalaşım', 6, 3, 'Bitki ve Hayvanlarda Üreme, Büyüme ve Gelişme', 'FB.6.3.1, FB.6.3.4', '', 's6c'],
+    ['gunes-enerjisi', 'Güneş Pili ve Güneş Kolektörü', 6, 4, 'Işığın Soğurulması', 'FB.6.4.6', '', 's6c'],
+    ['elektrik-guvenligi', 'Elektrikten Korunma', 6, 6, 'Elektriğin İletimi', 'FB.6.6.1', '', 's6c'],
+    ['santral', 'Enerji Santralleri', 6, 7, 'İnsan ve Çevre Etkileşimi', 'FB.6.7.3', '', 's6c'],
+    ['cevre-kirliligi', 'Su Kirliliği ve Soba Zehirlenmesi', 6, 7, 'İnsan ve Çevre Etkileşimi', 'FB.6.7.4', '', 's6c'],
+    ['takimyildizi', 'Takımyıldızı, Galaksi, Kuyruklu Yıldız', 7, 1, 'Uzayda Neler Var?', 'FB.7.1.4', '', 's7c'],
+    ['sarkac', 'Sarkaç, Yay ve Sapan', 7, 2, 'Enerji Dönüşümleri', 'FB.7.2.3', '', 's7c'],
+    ['kan', 'Mikroskopta Kan', 7, 3, 'Dolaşım Sistemi', 'FB.7.3.3', '', 's7c'],
+    ['tam-yansima', 'Sınır Açısı ve Gökkuşağı', 7, 4, 'Işığın Kırılması', 'FB.7.4.1', '', 's7c'],
+    ['su-ayakizi', 'Su Ayak İzi ve Su Arıtma', 7, 7, 'Sürdürülebilir Yaşam', 'FB.7.7.2', '', 's7c'],
+    ['cikrik-disli', 'Çıkrık, Dişli, Kasnak ve Vida', 8, 5, 'Basit Makineler', 'F.8.5.1.1, F.8.5.1.2', '', 's8c'],
+    ['kalitsal-hastalik', 'Kalıtsal Hastalıklar ve Akraba Evliliği', 8, 2, 'Kalıtım', 'F.8.2.2.3', '', 's8c'],
+    ['notrlesme', 'Nötrleşme ve Yanma', 8, 4, 'Kimyasal Tepkimeler', 'F.8.4.3.1', '', 's8c'],
+    ['jenerator', 'Jeneratör ve Sigorta', 8, 7, 'Elektrik Enerjisinin Dönüşümü', 'F.8.7.3.2, F.8.7.3.4', '', 's8c'],
+    ['azot-ozon', 'Azot Döngüsü, Ozon ve Ayak İzi', 8, 6, 'Madde Döngüleri ve Çevre Sorunları', 'F.8.6.3.1, F.8.6.3.2', '', 's8c'],
+    ['mitoz', 'Mitoz Bölünme', '8m', 3, 'Mitoz ve Mayoz', '', '', 's8m'],
+    ['mayoz', 'Mayoz Bölünme', '8m', 3, 'Mitoz ve Mayoz', '', '', 's8m'],
+    ['ses-yayilma', 'Ses Nasıl Yayılır?', '8m', 4, 'Sesin Oluşumu ve Yayılması', '', '', 's8m'],
+    ['ses-ozellik', 'İnce – Kalın, Şiddetli – Zayıf Ses', '8m', 4, 'Sesin Oluşumu ve Yayılması', '', '', 's8m'],
+    ['ses-yansima', 'Yankı ve Sonar', '8m', 4, 'Sesin Madde ile Etkileşimi', '', '', 's8m'],
+    ['ses-yalitim', 'Ses Yalıtımı', '8m', 4, 'Sesin Madde ile Etkileşimi', '', '', 's8m'],
+    ['seri-paralel', 'Seri ve Paralel Bağlama', '8m', 6, 'Ampullerin Bağlanma Şekilleri', '', '', 's8m'],
+    ['ohm', 'Akım, Gerilim ve Direnç', '8m', 6, 'Ampullerin Bağlanma Şekilleri', '', '', 's8m']
   ].map(function (r) { return { id: r[0], ad: r[1], sinif: r[2], unite: r[3], konu: r[4], kazanim: r[5], foy: r[6], dosya: r[7] }; });
   /* başka sınıfın aynı konusunda da kullanılanlar: [id, sınıf, ünite, konu, kazanım] */
-  var EK = [['besin-zinciri', 8, 6, 'Besin Zinciri ve Enerji Akışı', 'F.8.6.1.1'], ['geri-donusum', 8, 6, 'Sürdürülebilir Kalkınma', 'F.8.6.4.3, F.8.6.4.4'], ['tasarruf', 8, 6, 'Sürdürülebilir Kalkınma', 'F.8.6.4.1, F.8.6.4.2, F.8.6.4.5'], ['elektriklenme', 8, 7, 'Elektrik Yükleri ve Elektriklenme', 'F.8.7.1.1, F.8.7.1.2, F.8.7.1.3']];
+  var EK = [['besin-zinciri', 8, 6, 'Besin Zinciri ve Enerji Akışı', 'F.8.6.1.1'], ['geri-donusum', 8, 6, 'Sürdürülebilir Kalkınma', 'F.8.6.4.3, F.8.6.4.4'], ['tasarruf', 8, 6, 'Sürdürülebilir Kalkınma', 'F.8.6.4.1, F.8.6.4.2, F.8.6.4.5'], ['elektriklenme', 8, 7, 'Elektrik Yükleri ve Elektriklenme', 'F.8.7.1.1, F.8.7.1.2, F.8.7.1.3'],
+    ['elektroskop', 7, 6, 'Elektrik Yükleri ve Elektriklenme', 'FB.7.6.2, FB.7.6.3'], ['geri-donusum', 7, 7, 'Sürdürülebilir Yaşam', 'FB.7.7.2'],
+    ['mevsimler', '8m', 1, 'Mevsimlerin Oluşumu'], ['ruzgar-iklim', '8m', 1, 'İklim ve Hava Hareketleri'], ['basit-makineler', '8m', 2, 'Basit Makineler'], ['cikrik-disli', '8m', 2, 'Basit Makineler'],
+    ['dna', '8m', 3, 'DNA ve Genetik Kod'], ['kalitim', '8m', 3, 'Kalıtım'], ['kalitsal-hastalik', '8m', 3, 'Kalıtım'], ['mutasyon', '8m', 3, 'Mutasyon ve Adaptasyon'], ['adaptasyon', '8m', 3, 'Mutasyon ve Adaptasyon'],
+    ['periyodik', '8m', 5, 'Periyodik Tablo'], ['degisimler', '8m', 5, 'Fiziksel ve Kimyasal Değişimler'], ['tepkime', '8m', 5, 'Kimyasal Tepkimeler'], ['notrlesme', '8m', 5, 'Kimyasal Tepkimeler'], ['asit-baz', '8m', 5, 'Asitler ve Bazlar'],
+    ['elektrik-donusum', '8m', 6, 'Elektrik Enerjisinin Dönüşmesi'], ['jenerator', '8m', 6, 'Elektrik Enerjisinin Dönüşmesi'],
+    ['fotosentez', '8m', 7, 'Enerji Dönüşümleri'], ['madde-donguleri', '8m', 7, 'Madde Döngüleri ve Çevre Sorunları'], ['azot-ozon', '8m', 7, 'Madde Döngüleri ve Çevre Sorunları']];
   function bul(id) { return L.filter(function (x) { return x.id === id; })[0] || null; }
   function yol(id) { return id === 'dinamometre' ? 'dinamometre.html' : 'deney.html?d=' + id; }
   var kok = (function () { try { return new URL('../sim/', document.currentScript.src).href; } catch (e) { return 'https://fenomenaltr.com/sim/'; } })();
   /* sınıfın ünite ünite listesi: [{ no, ad, sim: [kayıt] }] */
-  function sinif(g) {
-    g = +g; var H = L.filter(function (x) { return x.sinif === g; }).concat(EK.filter(function (e) { return e[1] === g; }).map(function (e) { return Object.assign({}, bul(e[0]), { sinif: g, unite: e[2], konu: e[3], kazanim: e[4] }); }));
+  /* 8. sınıfın programı: '' = 2018, 'm' = Maarif. Müfredat verilmemişse eğitim yılına bakılır (2027-2028'de Maarif başlıyor). */
+  function program8(t) { t = t || new Date(); return (t.getMonth() >= 6 ? t.getFullYear() : t.getFullYear() - 1) >= 2027 ? 'm' : ''; }
+  function sinif(g, prog) {
+    g = +g === 8 && (prog == null ? program8() : prog) === 'm' ? '8m' : +g; var H = L.filter(function (x) { return x.sinif === g; }).concat(EK.filter(function (e) { return e[1] === g; }).map(function (e) { return Object.assign({}, bul(e[0]), { sinif: g, unite: e[2], konu: e[3], kazanim: e[4] || '' }); }));
     return (UNITE[g] || []).map(function (ad, i) { return { no: i + 1, ad: ad, sim: H.filter(function (x) { return x.unite === i + 1; }) }; });
   }
+  /* Simülasyonu aynı sekmede, bütün ekranı kaplayan pencerede açar (tarayıcı izin verirse gerçek tam ekran).
+     o: { biten: önceki kayıt {b, sn, q, qn}, ilerleme: function (ileti), kapat: function () } */
+  function pencere(id, o) {
+    o = o || {}; var eski = document.getElementById('simTam'); if (eski && eski._sil) eski._sil();
+    var d = document.createElement('div'), f = document.createElement('iframe'), tasma = document.documentElement.style.overflow; d.id = 'simTam'; d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#eef3f9';
+    f.id = 'sF'; f.title = (bul(id) || {}).ad || 'Simülasyon'; f.setAttribute('allow', 'fullscreen'); f.style.cssText = 'display:block;width:100%;height:100%;border:0'; d.appendChild(f); document.body.appendChild(d); document.documentElement.style.overflow = 'hidden';
+    function tam() { return document.fullscreenElement === d; }
+    function yolla(m) { if (f.contentWindow) f.contentWindow.postMessage(m, location.origin); }
+    function sil() { window.removeEventListener('message', al); window.removeEventListener('hashchange', sil); document.removeEventListener('fullscreenchange', ekr); if (tam()) document.exitFullscreen().catch(function () {}); d.remove(); document.documentElement.style.overflow = tasma; }
+    function ekr() { yolla({ fenSimEkran: tam() }); }
+    function girTam() { if (d.requestFullscreen) { try { var p = d.requestFullscreen(); if (p && p.catch) p.catch(function () {}); } catch (e) {} } }
+    function al(e) {
+      if (e.source !== f.contentWindow || e.origin !== location.origin || !e.data || e.data.fenSim !== true) return;
+      if (e.data.hazir) { yolla({ fenSimDurum: o.biten || {}, fenSimEkran: tam() }); f.focus(); }
+      else if (e.data.kapat) { sil(); if (o.kapat) o.kapat(); }
+      else if (e.data.ekran) { if (tam()) document.exitFullscreen(); else girTam(); }
+      else if (o.ilerleme) o.ilerleme(e.data);
+    }
+    d._sil = sil; window.addEventListener('message', al); window.addEventListener('hashchange', sil); document.addEventListener('fullscreenchange', ekr); f.src = yerel(id); girTam();
+    return { sil: sil, iframe: f };
+  }
+  function yerel(id) { return kok + yol(id); }
   /* kayıttaki bağlantı bizim simülasyonumuzsa id, değilse null (öğrenci ekranı gömülü açar) */
   function tanin(url) { var m = /^https?:\/\/(?:www\.)?(?:fenomenaltr\.com|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)\/(?:[^?#]*\/)?sim\/(?:deney\.html\?d=([a-z0-9-]+)|(dinamometre)\.html)/i.exec(String(url || '')); return m && bul(m[1] || m[2]) ? m[1] || m[2] : null; }
   /* müfredattaki ünite/bölüm adlarıyla eşleştirme: uniteler = [{ ad, bolumler: [ad] }] → [{ sim, unite: ad|'', bolum: ad|'' }] */
@@ -104,14 +168,16 @@
   function kok5(t) { var o = {}; String(t || '').toLocaleLowerCase('tr').replace(/[’'][a-zçğıöşü]+/g, '').replace(/[^a-zçğıöşü]+/g, ' ').split(' ').forEach(function (w) { w = w.replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u'); if (w.length > 1 && !BOS[w]) o[w.slice(0, 5)] = 1; }); return Object.keys(o); }
   function benzer(a, b) { var A = kok5(a), B = kok5(b), n = A.filter(function (x) { return B.indexOf(x) >= 0; }).length; return A.length + B.length ? 2 * n / (A.length + B.length) : 0; }
   function enIyi(ad, L, esik) { var e = esik - 1e-9, y = ''; L.forEach(function (x) { var p = benzer(ad, x); if (p > e) { e = p; y = x; } }); return y; }
-  function eslestir(g, uniteler) {
-    var R = [];
-    sinif(g).forEach(function (u) {
+  /* 8. sınıfta iki program da denenir; öğretmenin ünite ve bölümlerine daha çok uyan seçilir (sonuç .prog) */
+  function eslestir(g, uniteler, prog) {
+    if (+g === 8 && prog == null) { var p = program8(), a = eslestir(8, uniteler, p), b = eslestir(8, uniteler, p ? '' : 'm'), say = function (R) { return R.filter(function (x) { return x.bolum; }).length / (R.length || 1); }; return say(b) > say(a) ? b : a; }
+    var R = []; R.prog = prog || '';
+    sinif(g, prog).forEach(function (u) {
       var un = enIyi(u.ad, uniteler.map(function (x) { return x.ad; }), .5), B = un ? uniteler.filter(function (x) { return x.ad === un; })[0].bolumler : [];
       u.sim.forEach(function (s) { R.push({ sim: s, unite: un, bolum: enIyi(s.konu, B, .5) }); });
     });
     return R;
   }
   root.FEN = root.FEN || {};
-  root.FEN.simler = { LISTE: L, EK: EK, UNITE: UNITE, bul: bul, sinif: sinif, eslestir: eslestir, yol: yol, yerel: function (id) { return kok + yol(id); }, adres: function (id) { return 'https://fenomenaltr.com/sim/' + yol(id); }, tanin: tanin };
+  root.FEN.simler = { LISTE: L, EK: EK, UNITE: UNITE, bul: bul, sinif: sinif, program8: program8, eslestir: eslestir, yol: yol, pencere: pencere, yerel: yerel, adres: function (id) { return 'https://fenomenaltr.com/sim/' + yol(id); }, tanin: tanin };
 })(window);

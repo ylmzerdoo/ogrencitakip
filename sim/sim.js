@@ -4,7 +4,7 @@
    { fenSim: true, yuzde: 0..100, tamam: bool } (ogrenci-ui.js dinler).
    Yardımcılar: sayi, oku, yay (sarmal yay çizgisi), yayla (sönümlü salınım), surukle, grafik, sorular. */
 (function (root) {
-  var S = {}, sekmeler = [], bitenler = {}, secili = null;
+  var S = {}, sekmeler = [], bitenler = {}, secili = null, GOMULU = root.parent !== root, iz = { sn: 0, q: null, qn: 0 }, ekran = false;
   function $(s, k) { return (k || document).querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   S.$ = $; S.esc = esc;
@@ -18,28 +18,42 @@
   S.kur = function (o) {
     sekmeler = o.sekmeler; document.title = o.ad + ' · FENOMENAL';
     var K = document.documentElement;
-    document.body.innerHTML = '<header class="ust"><div class="baslik">' + (root.parent === root ? '<a class="marka" href="index.html" title="Bütün simülasyonlar">FENOMENAL<i></i></a>' : '<span class="marka">FENOMENAL<i></i></span>') + '<h1>' + esc(o.ad) + '</h1></div>' +
+    document.body.innerHTML = '<header class="ust"><div class="baslik">' + '<span class="marka">FENOMENAL<i></i></span>' + '<h1>' + esc(o.ad) + '</h1></div>' +
       '<div class="ilerle" aria-live="polite"><span><i id="simC"></i></span><em id="simT" style="font-style:normal"></em></div>' +
       '<div class="araclar"><button type="button" id="simA" aria-pressed="false" title="Yazıları ve düğmeleri büyütür">Tahta<span class="uzun"> kipi</span></button>' +
-      '<button type="button" id="simK" aria-pressed="false">Koyu</button><button type="button" id="simE">Tam ekran</button></div></header>' +
+      '<button type="button" id="simK" aria-pressed="false">Koyu</button><button type="button" id="simE">Tam ekran</button><button type="button" id="simX">' + (GOMULU ? 'Kapat' : 'Deneyler') + '</button></div></header>' +
       '<div class="sekmeler" role="tablist">' + sekmeler.map(function (s) { return '<button type="button" role="tab" id="sk_' + s.id + '" aria-controls="sp_' + s.id + '" data-sekme="' + s.id + '">' + esc(s.ad) + '<span class="tik" hidden>✓</span></button>'; }).join('') + '</div>' +
       '<main>' + sekmeler.map(function (s) { return '<section role="tabpanel" id="sp_' + s.id + '" aria-labelledby="sk_' + s.id + '" hidden></section>'; }).join('') + '</main>';
     function kip(dugme, sinif) {
       var b = $(dugme), ac = hatirla(sinif);
-      function uygula() { K.classList.toggle(sinif, ac); b.setAttribute('aria-pressed', ac); }
+      function uygula() { K.classList.toggle(sinif, ac); b.setAttribute('aria-pressed', ac); if (secili) S.sigdir(); }
       b.onclick = function () { ac = !ac; hatirla(sinif, ac); uygula(); }; uygula();
     }
     kip('#simA', 'tahta'); kip('#simK', 'koyu');
     var e = $('#simE');
     if (!K.requestFullscreen) e.hidden = true;
-    e.onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else K.requestFullscreen().catch(function () {}); };
-    document.addEventListener('fullscreenchange', function () { e.textContent = document.fullscreenElement ? 'Küçült' : 'Tam ekran'; });
+    function ekranYaz() { e.textContent = ekran ? 'Küçült' : 'Tam ekran'; }
+    e.onclick = function () { if (GOMULU) return bildir({ ekran: true }); if (document.fullscreenElement) document.exitFullscreen(); else K.requestFullscreen().catch(function () {}); };
+    document.addEventListener('fullscreenchange', function () { if (GOMULU) return; ekran = !!document.fullscreenElement; ekranYaz(); });
+    $('#simX').onclick = function () { if (GOMULU) { durumBildir(); bildir({ kapat: true }); } else location.href = 'index.html'; };
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && GOMULU && !ekran) { durumBildir(); bildir({ kapat: true }); } });
+    root.addEventListener('message', function (ev) {
+      if (!GOMULU || ev.source !== root.parent || !ev.data) return;
+      if (ev.data.fenSimEkran != null) { ekran = !!ev.data.fenSimEkran; ekranYaz(); }
+      var d = ev.data.fenSimDurum; if (!d) return;
+      (d.b || []).forEach(function (id) { if (sekmeler.some(function (s) { return s.id === id; })) bitenler[id] = true; });
+      iz.sn += +d.sn || 0; iz.qn += +d.qn || 0; if (!iz.q) iz.q = d.q || null; ciz();
+    });
+    var canli = Date.now(); ['pointerdown', 'pointermove', 'keydown', 'input'].forEach(function (t) { document.addEventListener(t, function () { canli = Date.now(); }, true); });
+    var sonSn = 0; setInterval(function () { if (!document.hidden && Date.now() - canli < 60000) iz.sn += 5; if (GOMULU && iz.sn - sonSn >= 60) { sonSn = iz.sn; durumBildir(); } }, 5000);
+    root.addEventListener('pagehide', durumBildir);
+    K.classList.add('sig'); root.addEventListener('resize', function () { clearTimeout(S._rz); S._rz = setTimeout(S.sigdir, 60); }); sigIzle();
     $('.sekmeler').onclick = function (ev) { var b = ev.target.closest('[data-sekme]'); if (b) S.ac(b.dataset.sekme); };
     $('.sekmeler').onkeydown = function (ev) {
       var i = sekmeler.findIndex(function (s) { return s.id === secili; }), y = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1;
       if (sekmeler[y]) { S.ac(sekmeler[y].id); $('#sk_' + sekmeler[y].id).focus(); ev.preventDefault(); }
     };
-    ciz(); S.ac((sekmeler.filter(function (s) { return '#' + s.id === location.hash; })[0] || sekmeler[0]).id);
+    bildir({ hazir: true }); ciz(); S.ac((sekmeler.filter(function (s) { return '#' + s.id === location.hash; })[0] || sekmeler[0]).id);
   };
   S.ac = function (id) {
     secili = id;
@@ -47,9 +61,34 @@
       var p = $('#sp_' + s.id), b = $('#sk_' + s.id), ac = s.id === id;
       p.hidden = !ac; b.setAttribute('aria-selected', ac); b.tabIndex = ac ? 0 : -1;
       if (ac && !s.kuruldu) { s.kuruldu = true; s.kur(p); }
-      if (ac && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
+    S.sigdir(); var sb = $('#sk_' + id); if (sb.scrollIntoView) sb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
+  /* ---------- tek ekrana sığdırma ----------
+     Bütün ölçüler rem: yazı boyu, seçili bölüm ekrana kaydırmasız sığan en büyük değere getirilir. Sahne kalan yere en-boy oranını koruyarak yayılır.
+     Dikey ekranda (telefon) sahne üstte sabit kalır; ayarlar sığmazsa yalnız alttaki bölüm kayar. */
+  var dar = false;
+  function bolum() { return secili && $('#sp_' + secili); }
+  function sigiyor(p, dik) {
+    var T = [p].concat([].slice.call(p.querySelectorAll('.duzen>:not(.sahne-k)'))); if (!dik) { var sk = $('.sekmeler'); if (sk.scrollWidth > sk.clientWidth + 1) return false; }
+    return T.every(function (x) { return x.scrollHeight <= x.clientHeight + 1 && x.scrollWidth <= x.clientWidth + 1; });
+  }
+  function sahne(p, dik, pay) {
+    var D = $('.duzen', p), k = D && $('.sahne-k', D), v = k && $('svg.sahne', k); if (!v) return;
+    k.style.width = k.style.height = '0px'; var b = v.viewBox.baseVal, o = b.width / b.height, w = dik ? Math.min(D.clientWidth, root.innerHeight * .44 * o) : Math.min(D.clientWidth * .62, D.clientHeight * o) * (pay || 1);
+    w = Math.max(60, Math.floor(w)); k.style.width = w + 'px'; k.style.height = Math.floor(w / o) + 'px'; D.style.gridTemplateColumns = dik ? '' : w + 'px minmax(0,1fr)';
+  }
+  S.sigdir = function () {
+    var p = bolum(), K = document.documentElement; if (!p || !root.innerHeight) return; var H = root.innerHeight, dik = root.innerWidth < H * 1.05, tahta = K.classList.contains('tahta');
+    K.classList.toggle('dikey', dik); var az = dik ? (tahta ? 17 : 13) : tahta ? Math.max(14, H / 46) : 11, cok = dik ? (tahta ? 22 : 16) : tahta ? Math.max(20, H / 28) : Math.max(16, Math.min(26, H / 42)), a = az, u = cok, f, pay = 1;
+    function dene(x) { K.style.fontSize = x.toFixed(2) + 'px'; sahne(p, dik, pay); return sigiyor(p, dik); }
+    dar = false; if (dene(cok)) return; while (!dene(az)) { if (dik || pay < .7) { dar = true; return; } pay -= .1; }
+    for (var i = 0; i < 6; i++) { f = (a + u) / 2; if (dene(f)) a = f; else u = f; }
+    for (i = 0; i < 12 && !dene(a); i++) a = Math.max(az, a * .97);
+  };
+  function sigIzle() {
+    var z = 0; new MutationObserver(function () { if (z || dar) return; z = setTimeout(function () { z = 0; var p = bolum(); if (p && !dar && !sigiyor(p, document.documentElement.classList.contains('dikey'))) S.sigdir(); }, 150); }).observe($('main'), { childList: true, subtree: true });
+  }
   S.durum = function () {
     var G = sekmeler.filter(function (s) { return s.gorev; }), n = G.filter(function (s) { return bitenler[s.id]; }).length;
     return { biten: n, toplam: G.length, yuzde: G.length ? Math.round(n * 100 / G.length) : 0, tamam: !!G.length && n === G.length };
@@ -58,10 +97,11 @@
     var d = S.durum(); $('#simC').style.width = d.yuzde + '%'; $('#simT').textContent = d.tamam ? 'Bütün bölümler bitti' : d.biten + ' / ' + d.toplam + ' bölüm bitti';
     sekmeler.forEach(function (s) { $('#sk_' + s.id + ' .tik').hidden = !bitenler[s.id]; });
   }
-  S.bitti = function (id) {
-    if (bitenler[id]) return; bitenler[id] = true; ciz();
-    if (root.parent !== root) { var d = S.durum(); root.parent.postMessage({ fenSim: true, yuzde: d.yuzde, tamam: d.tamam }, '*'); }
-  };
+  function bildir(o) { if (GOMULU) { o.fenSim = true; root.parent.postMessage(o, '*'); } }
+  /* öğretmenin takip tablosuna giden kayıt: biten bölümler, etkin süre (sn), soru sonucu [doğru, toplam], soru denemesi */
+  function durumBildir() { var d = S.durum(); bildir({ yuzde: d.yuzde, tamam: d.tamam, b: Object.keys(bitenler), n: d.toplam, sn: iz.sn, q: iz.q, qn: iz.qn }); }
+  S.bitti = function (id) { if (bitenler[id]) return; bitenler[id] = true; ciz(); durumBildir(); };
+  S.soruSonucu = function (d, t) { iz.qn++; if (!iz.q || d > iz.q[0]) iz.q = [d, t]; durumBildir(); };
   S.mesaj = function (el, tur, yazi) { el.className = 'mesaj' + (tur ? ' ' + tur : ''); el.textContent = yazi || ''; };
 
   /* Sarmal yay: arka (koyu) ve ön (parlak) yarım sarımlar ayrı yol olarak döner */
@@ -144,7 +184,7 @@
       var ok = puan >= sinir;
       kutu.innerHTML = '<div class="kart soru"><h2>' + liste.length + ' soruda ' + puan + ' doğru</h2><p>' + (ok ? 'Bu bölümü tamamladın.' : 'Bölümün tamamlanması için en az ' + sinir + ' doğru gerekiyor. Deneylere bakıp yeniden dene.') + '</p><button type="button" class="btn ana">Yeniden çöz</button></div>';
       $('button', kutu).onclick = function () { i = 0; puan = 0; goster(); };
-      if (ok) bitince();
+      S.soruSonucu(puan, liste.length); if (ok) bitince();
     }
     goster();
   };

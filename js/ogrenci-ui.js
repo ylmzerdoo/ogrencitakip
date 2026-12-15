@@ -198,9 +198,9 @@
     var d = S.dersler[i], ogr = Object.assign({ branch: d.sube }, d.ogrenci), satir = (D[i].ilerleme || []).filter(function (r) { return r.content_id === l.id; })[0] || null;
     var son = '', bekleyen = null, hataGosterildi = false;
     return {
-      kayit: OG.kayittan(satir), yuzde: (satir && satir.percent) || 0,
+      kayit: OG.kayittan(satir), sim: OG.simKaydi(satir), yuzde: (satir && satir.percent) || 0,
       yaz: async function (durum, zorla) {
-        var s = OG.kayda(ogr, l, durum, satir, new Date().toISOString()), imza = s.percent + '|' + s.is_completed + '|' + s.last_position;
+        var s = OG.kayda(ogr, l, durum, satir, new Date().toISOString()), imza = s.percent + '|' + s.is_completed + '|' + s.last_position + '|' + JSON.stringify(s.watched);
         if (!zorla && imza === son) return; son = imza;
         try {
           await V.ilerlemeYaz(s); satir = s;
@@ -232,17 +232,22 @@
       return;
     }
   }
-  /* Sitenin kendi simülasyonu: gömülü açılır, bölümler bittikçe gelen { fenSim, yuzde } iletisi kaydedilir; bölümlerin %70'i bitince tamamlanır */
+  /* Sitenin kendi simülasyonu: aynı sekmede bütün ekranı kaplar. Her bölüm ancak görevi yapılınca biter; biten bölümler, etkin süre ve
+     soru sonucu student_progress.watched içinde { sim, b, n, sn, q, qn } olarak saklanır (öğretmenin Deneyler sekmesi okur). Bütün bölümler bitince tamamlanır. */
   function simulasyon(l, id, K, geri, alt) {
-    app.innerHTML = ust(esc(l.title), geri) + '<div class="gor sim-gor"><iframe id="sF" src="' + esc(F.simler.yerel(id)) + '" allowfullscreen title="' + esc(l.title) + '"></iframe></div>' + alt + '<p class="mut no-print" style="font-size:12px">Bölümlerin ve soruların en az %70\'i bitince tamamlanır.</p>';
-    cikisBagla(); var en = (K.kayit && K.kayit.tamam && 100) || 0, satir = (K.yuzde || 0); en = Math.max(en, satir);
-    cubuk({ yuzde: en, tamam: K.kayit && K.kayit.tamam });
-    function dinle(e) {
-      var f = document.getElementById('sF'); if (!f || e.source !== f.contentWindow || e.origin !== location.origin || !e.data || e.data.fenSim !== true) return;
-      var y = Math.max(0, Math.min(100, Math.round(+e.data.yuzde) || 0)); if (y <= en) return; en = y;
-      var tm = y >= 70 || !!(K.kayit && K.kayit.tamam), dz = { yuzde: y, tamam: tm, konum: 0 }; if (tm) K.kayit = { tamam: true }; cubuk(dz); K.yaz(dz, true);
+    var ad = F.simler.bul(id).ad, e = K.sim || { b: [], n: 0, sn: 0, q: null, qn: 0 }, tamam = !!(K.kayit && K.kayit.tamam);
+    function ozet() { var o = document.getElementById('simO'); if (!o) return; o.innerHTML = '<b>' + (tamam ? '✓ Deneyi bitirdin' : e.n ? e.b.length + ' / ' + e.n + ' bölüm bitti' : 'Henüz başlamadın') + '</b>' + (e.q ? ' · Sorular: ' + e.q[0] + ' / ' + e.q[1] : '') + (e.sn >= 60 ? ' · ' + Math.round(e.sn / 60) + ' dk' : ''); document.getElementById('simAc').textContent = tamam ? 'Yeniden aç' : e.n ? 'Devam et' : 'Deneyi aç'; }
+    app.innerHTML = ust(esc(l.title), geri) + '<div class="panel sim-ozet"><h2 style="margin-top:0">' + esc(ad) + '</h2><p id="simO"></p><button type="button" class="btn o" id="simAc"></button></div>' + alt;
+    cikisBagla(); cubuk({ yuzde: tamam ? 100 : K.yuzde || 0, tamam: tamam });
+    function dinle(m) {
+      if (!(m.n > 0)) return; var b = [].concat(m.b || []).filter(function (x) { return /^\w{1,12}$/.test(x); }); if (b.length < e.b.length) return;
+      e = { sim: id, b: b, n: Math.min(20, +m.n), sn: Math.max(e.sn, Math.round(+m.sn) || 0), q: Array.isArray(m.q) ? [+m.q[0] || 0, +m.q[1] || 0] : e.q, qn: +m.qn || 0 };
+      if (b.length >= e.n) tamam = true; if (tamam) K.kayit = { tamam: true };
+      var dz = { yuzde: Math.round(Math.min(b.length, e.n) * 100 / e.n), tamam: tamam, konum: e.sn, izlenen: [e] }; cubuk({ yuzde: tamam ? 100 : dz.yuzde, tamam: tamam }); ozet(); K.yaz(dz);
     }
-    window.addEventListener('message', dinle); temizle = function () { window.removeEventListener('message', dinle); };
+    function ac() { F.simler.pencere(id, { biten: e, ilerleme: dinle }); }
+    document.getElementById('simAc').onclick = ac; ozet(); ac();
+    temizle = function () { var d = document.getElementById('simTam'); if (d && d._sil) d._sil(); };
   }
   function video(i, l, K, geri, alt) {
     var url = guvenliUrl(l.file_url), yt = OG.youtubeId(url), tur = F.ogretmen.videoTuru(url), kutu;
