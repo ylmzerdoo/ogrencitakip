@@ -17,8 +17,51 @@
   /* ---------- yazı işaretleri ---------- */
   var ROL_YRD = /(müdür\s+yardımcısı|müdür\s+yrd\.?|md\.?\s*yrd\.?)\s*$/i, ROL_BSK = /(zümre\s+başkanı|başkan(ı)?)\s*$/i;
   // Word taslağındaki işaretleri modelin işaretlerine çevirir; tarih işareti dilekçe dışında elle doldurulacak yer olur
+  /* İnternet taslaklarındaki yer tutucular: "Öğretmen1", "ÖĞRETMEN 2" kişi işareti olur (rolü aşağıda), birden çoğu
+     "Öğretmen2, Öğretmen3 ve Öğretmen4’ün" → "zümre öğretmenlerinin"; yıl, tarih, saat, okul adı, öğretmenler odası işaret olur */
+  var YER_TUT = '(?:Öğretmen|ÖĞRETMEN)\\s?\\d{1,2}(?!\\d)';
+  function cogulEk(ek) {
+    ek = String(ek || '').toLocaleLowerCase('tr');
+    if (!ek) return 'i';
+    if (/^n?[ıiuü]n$/.test(ek)) return 'inin';
+    if (/^[yn]?[ae]$/.test(ek)) return 'ine';
+    if (/^[yn]?[ıiuü]$/.test(ek)) return 'ini';
+    if (/^n?[dt][ae]n$/.test(ek)) return 'inden';
+    if (/^n?[dt][ae]$/.test(ek)) return 'inde';
+    if (/^y?l[ae]$/.test(ek)) return 'iyle';
+    return 'i';
+  }
+  function yerTutucu(s, yer) {
+    s = s.replace(new RegExp('([.!?;])(?=' + YER_TUT + ')', 'g'), '$1 ');
+    s = s.replace(new RegExp(YER_TUT + '(?:\\s*,\\s*' + YER_TUT + ')*\\s+ve\\s+' + YER_TUT + '(?:\\s*[’\']\\s*([a-zçğıöşü]{1,4}))?', 'g'), function (a, ek) { return 'zümre öğretmenler' + cogulEk(ek); });
+    s = s.replace(new RegExp('(' + YER_TUT + ')\\s*:\\s*(\\S+)', 'g'), function (a, k, w) { return k + ', ' + kucukBas(w); });
+    s = s.replace(/(okul\s+müdürü\s+)Okul\s+Müdürü/gi, '$1{{MUDUR}}');
+    /* görüşmede numara korunur: aynı paragrafta "Öğretmen1 … Öğretmen2 …" iki ayrı kişi olur ({{KONUSMACI_1}}, {{KONUSMACI_2}});
+       "zümre başkanı Öğretmen1" görüşmede unvanını branş öğretmenliğine bırakır (konuşmalar eşit dağıtılır) */
+    if (yer === 'gorusme') {
+      s = s.replace(new RegExp('(?:(?:[A-ZÇĞİÖŞÜ][a-zçğıöşü]+\\s+(?:[Bb]ilimleri|[Bb]ilgiler)|Türkçe|Matematik|İngilizce|Din Kültürü(?:\\s+ve\\s+Ahlak\\s+Bilgisi)?)\\s+)?[Zz]ümre\\s+[Bb]aşkanı\\s+(' + YER_TUT + ')', 'g'), '{{DERS}} Öğretmeni $1');
+      s = s.replace(new RegExp(YER_TUT, 'g'), function (a) { return '\u0003KON' + a.replace(/\D/g, '') + '\u0003'; });
+    }
+    s = s.replace(new RegExp(YER_TUT, 'g'), '{{ZUMRE_UYE_1}}');
+    s = s.replace(/\b20\d\d\s*[-–\/]\s*20\d\d\b/g, '{{YIL}}');
+    s = s.replace(/(?:[A-ZÇĞİÖŞÜ][a-zçğıöşü]+\s+){2,4}(?:İmam\s+Hatip\s+)?(?:Ortaokulu|İlkokulu|Lisesi)\b/g, '{{OKUL}}');
+    // toplantının tarihi ("… tarihinde / günü"; yarım yazılmış "/02/2026", "…..02.2026", "/ / 20" de) işaret olur, "… tarihli" yazı tarihi kalır
+    s = s.replace(/(^|\s)[\d.…_\/ ]*[\/.…][\d.…_\/ ]*(?=\s+(tarihinde|günü)\b)/gi, function (a, b) { return /\d|[\/_…]/.test(a) ? b + '\u0003TARIH\u0003' : a; });
+    s = s.replace(/(saat\s+)\d{1,2}[:.]\d{2}(?:\s*[’']\s*[a-zçğıöşü]{1,3}(?![a-zçğıöşü]))?/gi, '$1{{SAAT}}').replace(/\bsaat\s*[.…_]*\s*[’']\s*[a-zçğıöşü]{1,3}(?![a-zçğıöşü])/gi, 'saat {{SAAT}}').replace(/\bsaat\s+(?=(aşağıdaki|okulumuz|öğretmenler|\{\{YER))/gi, 'saat {{SAAT}} ');
+    s = s.replace(/[Öö]ğretmenler\s+[Oo]dası\s*[’']?\s*nda\b/g, '{{YER_DA}}').replace(/[Öö]ğretmenler\s+[Oo]dasında\b/g, '{{YER_DA}}');
+    return s;
+  }
+  // Word satır sonu (<w:br/>) ile ayrılmış maddeler ayrı paragraf okunur ("1- Açılış<br/>2- …", "3- Başlık<br/>Görüşme yazısı")
+  function brBol(xml) {
+    return String(xml).replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, function (p) {
+      if (!/<w:br\/>/.test(p)) return p;
+      var ppr = (/<w:pPr>[\s\S]*?<\/w:pPr>/.exec(p) || [''])[0].replace(/<w:numPr>[\s\S]*?<\/w:numPr>/, '');
+      return p.replace(/<w:br\/>/g, '</w:r></w:p><w:p>' + ppr + '<w:r>');
+    });
+  }
   function normMetin(s, yer) {
     s = String(s || '').replace(/\(\(\s*([^()]*?)\s*\)\)/g, '$1');
+    s = yerTutucu(s, yer);
     s = s.replace(/\{\{\s*([A-Z_0-9]+?)(_BUYUK|_KARMA|_YAZIYLA)?\s*\}\}/g, function (a, k, b, i, tum) {
       var once = tum.slice(Math.max(0, i - 40), i);
       if (/^OKUL/.test(k)) return '{{OKUL}}';
@@ -44,6 +87,7 @@
     s = bosYer(s, 'zumre', yer === 'gorusme');
     if (yer === 'gorusme') s = s.replace(/(?:(?:\{\{DERS\}\}(?:\s+[Dd]ersi)?|[A-ZÇĞİÖŞÜ][a-zçğıöşü]+\s+(?:[Bb]ilimleri|[Bb]ilgiler)|Türkçe|Matematik|İngilizce)\s+)?Zümre\s+Başkanı\s+\{\{BASKAN\}\}/gi, '{{DERS}} Öğretmeni {{KONUSMACI}}');
     s = s.replace(/okulumuzun\s+\{\{YER\}\}\s+sınıfında/gi, 'okulumuzun {{YER_DA}}').replace(/\{\{YER\}\}\s+sınıfında/gi, '{{YER_DA}}');
+    s = s.replace(/\u0003TARIH\u0003/g, '{{TARIH}}').replace(/\u0003KON(\d+)\u0003/g, '{{KONUSMACI_$1}}');
     // "Modeli’ nin", "LGS ’den" → "Modeli’nin", "LGS’den" (işaretten sonraki ek doldururken ada uydurulur)
     s = s.replace(/([^\s’'])\s*([’'])\s+([a-zçğıöşü]{1,4})(?![a-zçğıöşüA-ZÇĞİÖŞÜ])/g, '$1’$3').replace(/([^\s’'])\s+([’'])([a-zçğıöşü]{1,4})(?![a-zçğıöşüA-ZÇĞİÖŞÜ])/g, '$1’$3');
     return s.replace(/[ \t ]+/g, ' ').trim();
@@ -104,7 +148,7 @@
     if (b.t === 'tablo') return (b.s || []).every(function (r) { return r.every(function (c) { return String(c || '').split('\n').every(satirArtik); }); });
     return false;
   }
-  var KONUSAN_VAR = /\{\{(KONUSMACI|KONUSAN(_[A-Z]+)?|BASKAN|MUDUR_YRD|SINIF_REHBERI|OKUL_REHBER|MUDUR)\}\}/;
+  var KONUSAN_VAR = /\{\{(KONUSMACI(_\d+)?|KONUSAN(_[A-Z]+)?|BASKAN|MUDUR_YRD|SINIF_REHBERI|OKUL_REHBER|MUDUR)\}\}/;
   var OZEL_AD = /^(Atatürk|Türkiye|Türk|Türkçe|Maarif|Millî|Milli|Cumhuriyet|İstiklal|Fen|Matematik|İngilizce|Sosyal|Din|Beden|Görsel|Müzik|Bakanlık|Kur’an|Kuran|Allah|Peygamber)/;
   function kucukBas(s) {
     var w = (/^\S+/.exec(s) || [''])[0];
@@ -175,6 +219,7 @@
   function ayristir(xml, meta) {
     meta = meta || {};
     if (meta.aile === 'sok') return ayristirSok(xml, meta);
+    xml = brBol(xml);
     var Z = F.zumre, y = Z.coz(xml), I = y._ic, P = I.P, T = tablolar(xml);
     function tabloNo(x) { for (var k = 0; k < T.length; k++) if (x.p.start >= T[k][0] && x.p.start < T[k][1]) return k; return -1; }
     // dilekçe metni: ilk gündem başlığından önceki, "toplantı" geçen uzun paragraf
@@ -243,7 +288,7 @@
     var kon = 0, bil = {}, BL = m.aile === 'sok' ? BILINEN_SOK : BILINEN;
     if (m.aile === 'sok') { L0 = yazilar(m); L0.push(['Giriş', m.giris || '']); }
     (m.aile === 'sok' ? L0 : yazilar(m)).forEach(function (y) {
-      (y[1].match(/\{\{([A-Z_0-9]+)\}\}/g) || []).forEach(function (t) { var k = t.slice(2, -2); if (/^(KONUSMACI|KONUSAN)/.test(k)) kon++; if (!BL[k] && !/^SINAV_[12]_[12]$/.test(k) && !(m.aile === 'sok' && /^KONUSAN_[A-Z]+$/.test(k))) bil[k + '|' + y[0]] = 1; });
+      (y[1].match(/\{\{([A-Z_0-9]+)\}\}/g) || []).forEach(function (t) { var k = t.slice(2, -2); if (/^(KONUSMACI|KONUSAN)/.test(k)) kon++; if (!BL[k] && !/^SINAV_[12]_[12]$/.test(k) && !(m.aile !== 'sok' && /^KONUSMACI_\d+$/.test(k)) &&!(m.aile === 'sok' && /^KONUSAN_[A-Z]+$/.test(k))) bil[k + '|' + y[0]] = 1; });
       if (/__\.__\.____/.test(y[1])) ek('uyari', 'yazi', y[0] + ': elle yazılması gereken tarih var (__.__.____).');
       var ad = /\b[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}\s+[A-ZÇĞİÖŞÜ]{3,}\b/.exec(y[1]);
       if (ad && !/^(Fen|Türk|Milli|Millî|Sosyal|Din|Beden|Görsel)\b/.test(ad[0]) && !/\s(LGS|TÜBİTAK|MEB|BEP|RAM|DYK|EBA|ODTÜ|TEOG|ABİDE|PISA|TIMSS)$/.test(ad[0])) ek('uyari', 'yazi', y[0] + ': gerçek kişi adı olabilir: "' + ad[0] + '" (konuşmacı işaretiyle değiştir).');
@@ -295,9 +340,10 @@
   }
   // konuşmacı sırası: görüşme paragrafı başına bir kişi, en az konuşmuş olana (başkanın rol yerleri de sayılır)
   function konusmaci(kisiler, sayac) {
-    return function () {
+    return function (haric) {
       if (!kisiler.length) return '';
-      var en = kisiler[0]; kisiler.forEach(function (k) { if ((sayac[k] || 0) < (sayac[en] || 0)) en = k; });
+      var L = kisiler.filter(function (k) { return !haric || !haric[k]; }); if (!L.length) L = kisiler;
+      var en = L[0]; L.forEach(function (k) { if ((sayac[k] || 0) < (sayac[en] || 0)) en = k; });
       sayac[en] = (sayac[en] || 0) + 1;
       return en;
     };
@@ -391,9 +437,10 @@
     B.push(P('GÜNDEM MADDELERİNİN GÖRÜŞÜLMESİ', { hiza: 'orta', b: true, sonra: 6, birlikte: true }));
     // konuşma: paragraf başına bir konuşmacı; başkan rol yerleri başkanın sayacına
     B = B.concat(gorusmeBloklari(m, yaz, paragrafYaz, gruplar));
-    function paragrafYaz(s) { // paragraf başına tek konuşmacı
-      var k = /\{\{KONUSMACI\}\}/.test(s) ? kon() : null;
-      return doldurMetin(s, D, function () { return k; }, eksik);
+    function paragrafYaz(s) { // paragrafta her ayrı konuşmacı işaretine ({{KONUSMACI}}, {{KONUSMACI_2}} …) ayrı kişi
+      var es = {}, kul = {};
+      (s.match(/\{\{KONUSMACI(?:_\d+)?\}\}/g) || []).forEach(function (t) { var k = t.slice(2, -2); if (!es[k]) { es[k] = kon(kul); kul[es[k]] = 1; } });
+      return doldurMetin(s, D, function (k) { return es[k] || null; }, eksik);
     }
     // --- kararlar ---
     var kb = [D.YIL + ' EĞİTİM-ÖĞRETİM YILI', okulU, der + ' DERSİ ' + UP(D.DONEM) + ' ZÜMRE TOPLANTISI ALINAN KARARLAR'];

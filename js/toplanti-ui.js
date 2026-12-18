@@ -235,7 +235,7 @@
   }
   function bugun() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function sinavKullanir(m) { return JSON.stringify(m).indexOf('{{SINAV_') >= 0; }
-  function kullanir(m, k) { return JSON.stringify(m).indexOf('{{' + k + '}}') >= 0; }
+  function kullanir(m, k) { var j = JSON.stringify(m); return j.indexOf('{{' + k + '}}') >= 0 || (k === 'KONUSMACI' && /\{\{KONUSMACI_\d+\}\}/.test(j)); }
   function belgelerKutu(t) {
     if (!(F.belgeler && F.belgeler.kutu && $('evBel'))) return;
     var ad = turAd(t);
