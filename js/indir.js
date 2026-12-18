@@ -137,7 +137,9 @@
     if (z0 > 1) {
       /* ilk parça tek sayfaya küçültülür, kalan sayfalar tam genişlikte akar (sayfa başına ölçek) */
       var o1 = Math.min(olc, icH / z0), kalan = kesimler(ic, H, icH / olc, z0, bos);
-      dilim = [[0, z0]].concat(kalan); olcS = [o1].concat(kalan.map(function () { return olc; }));
+      /* 2026-12-18 'zorla': .sayfa-kes'ten sonrası (bölüm raporu değerlendirme yazısı) da tek sayfaya küçültülür (en çok 0,5 kat) */
+      if (opt.tek === 'zorla' && kalan.length > 1 && (H - z0) * olc * 0.5 <= icH && !(Array.prototype.some.call(ic.querySelectorAll('.sayfa-kes'), function (e) { return e.getBoundingClientRect().top - ust(ic) > z0 + 1; }))) kalan = [[z0, H + 40]]; /* +40: çizim ölçümden ~20 px aşağı kayar, son satır kırpılmasın */
+      dilim = [[0, z0]].concat(kalan); olcS = [o1].concat(kalan.map(function (k) { return Math.max(olc * 0.5, Math.min(olc, icH / Math.max(1, k[1] - k[0]))); }));
     }
     else if (tekSayfa) { olc = Math.min(olc, icH / H); dilim = [[0, H]]; } /* FAZ 17: 'zorla' = her zaman tek sayfa */
     else dilim = kesimler(ic, H, icH / olc, 0, bos);
@@ -262,7 +264,8 @@
         if (k.nodeType === 3) { var t = k.nodeValue.replace(/[ \t\r\n]+/g, ' '); if (t.trim() || (buf && t === ' ')) buf += runXml(t, k.parentNode); return; }
         if (k.nodeType !== 1 || gizli(k)) return;
         var tg = k.tagName;
-        if (k.classList.contains('sayfa-kes')) { bosalt(); out.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'); SIK_HP = 0; return; } /* sonrası (rapor metni) normal yazı boyuyla */
+        /* 2026-12-18: sonrası (bölüm raporu değerlendirme yazısı) de tek sayfa: yazı boyu yazının uzunluğuna göre (12 → 8 nk), paragraf arası 0 */
+        if (k.classList.contains('sayfa-kes')) { bosalt(); out.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'); var kalanYazi = 0, sx = k.nextElementSibling; while (sx) { kalanYazi += (sx.textContent || '').length; sx = sx.nextElementSibling; } SIK_HP = tekMi(el) ? (kalanYazi > 4500 ? 16 : kalanYazi > 3000 ? 18 : kalanYazi > 1800 ? 20 : 24) : 0; return; }
         if (tg === 'BR') { buf += '<w:r><w:br/></w:r>'; return; }
         if (tg === 'IMG') return;
         if (tg === 'INPUT') { buf += runXml(k.type === 'checkbox' || k.type === 'radio' ? (k.checked ? '☑' : '☐') : k.value, k); return; }

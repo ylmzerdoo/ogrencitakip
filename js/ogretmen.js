@@ -126,6 +126,41 @@
     };
   }
 
+  /* 2026-12-18: bölüm sonu rapor metnindeki SONUÇLAR kısmı quiz ve etkinlik ölçeği sonuçlarından doldurulur.
+     "• Bilgiye ulaşma: %......" gibi boş yüzdeler: adı ölçek ölçütüne benziyorsa o ölçütün sınıf ortalaması, yoksa bölümün genel başarı ortalaması.
+     "Başarı Durumu:" satırındaki "Öğrencilerin büyük çoğunluğu" gibi nicelik gerçek orana göre (genel puanı 70 ve üzeri) değişir, sonuna ortalamalar eklenir. */
+  function kokler(s) { return String(s || '').toLocaleLowerCase(TR).replace(/[^a-zçğıöşü0-9]+/g, ' ').split(' ').filter(function (w) { return w.length >= 4; }).map(function (w) { return w.slice(0, 4); }); } /* 4 harf: ulaşma ~ ulaşır, doğrulama ~ doğrular */
+  var BOS_YUZDE = /%\s*(?:\.{2,}|…+|_{2,})|(?:\.{2,}|…+|_{2,})\s*%/;
+  function sonucDoldur(metin, ogrenciler, acts, unite, bolum) {
+    metin = String(metin || ''); var R = rapor(ogrenciler, acts, unite, bolum), gen = R.satirlar.map(function (s) { return s.genel; }).filter(function (v) { return v != null; });
+    if (!gen.length) return { metin: metin, dolu: 0 };
+    var ort = Math.round(gen.reduce(function (a, b) { return a + b; }, 0) / gen.length), iyi = gen.filter(function (v) { return v >= 70; }).length, oran = iyi / gen.length;
+    var kr = [];
+    (acts || []).filter(function (a) { return a.unit === unite && a.section === bolum; }).forEach(function (a) {
+      var r = aralik(a.scale_type, a.name);
+      kriterler(a).forEach(function (c, ci) {
+        var t = 0, n = 0;
+        ogrenciler.forEach(function (s) { var v = s.scale && s.scale[a.name]; if (!v || v.totalScore === 'G') return; var x = parseFloat(v[ci]); if (!isNaN(x)) { t += x / r.max * 100; n++; } });
+        if (n) kr.push({ k: kokler(c), y: Math.round(t / n) });
+      });
+    });
+    var nic = oran >= 0.9 ? 'tamamına yakını' : oran >= 0.7 ? 'büyük çoğunluğu' : oran >= 0.5 ? 'çoğunluğu' : oran >= 0.3 ? 'bir kısmı' : 'az bir kısmı';
+    var ek = ' (Bölüm başarı ortalaması %' + ort + (R.quizOrt != null ? ', quiz ortalaması ' + R.quizOrt : '') + (R.olcekOrt != null ? ', etkinlik ölçeği ortalaması %' + R.olcekOrt : '') + '; 70 ve üzeri: ' + iyi + '/' + gen.length + ' öğrenci.)';
+    var sat = metin.split(/\r?\n/), bas = sat.findIndex(function (s) { return /^\s*SONUÇLAR\s*:?\s*$/i.test(s); }), dolu = 0;
+    for (var i = bas < 0 ? 0 : bas + 1; i < sat.length; i++) {
+      var s = sat[i];
+      if (/Başarı\s+Durumu\s*:/i.test(s)) {
+        s = s.replace(/(Öğrencilerin\s+)(tamamına\s+yakını|tamamı|büyük\s+çoğunluğu|çoğunluğu|yarısı|bir\s+kısmı|az\s+bir\s+kısmı|azı)/i, function (x, a) { return a + nic; });
+        if (s.indexOf('Bölüm başarı ortalaması') < 0) s = s.replace(/\s*$/, '') + ek; sat[i] = s; dolu++; continue;
+      }
+      if (!BOS_YUZDE.test(s)) continue;
+      var et = kokler(s.split(/[:%]/)[0]), en = null, enS = 0;
+      kr.forEach(function (k) { var o = et.filter(function (w) { return k.k.indexOf(w) >= 0; }).length; if (o > enS) { enS = o; en = k; } });
+      sat[i] = s.replace(BOS_YUZDE, '%' + (en ? en.y : ort)); dolu++;
+    }
+    return { metin: sat.join('\n'), dolu: dolu };
+  }
+
   /* ---------- Quiz ---------- */
   var ANAHTAR = /(\d+)\s*[.)\-:]\s*([A-Ea-e])(?![A-Za-zÇĞİÖŞÜçğıöşü])/g;
   function anahtarOku(metin) {
@@ -281,7 +316,7 @@
   function subeTam(sinif, ad) { ad = buyuk(ad).replace(/^\d+\s*[\/\-]?\s*/, ''); return ad ? sinif + '/' + ad : ''; }
 
   var API = { topluOgrenci: topluOgrenci, notDuzelt: notDuzelt, aralik: aralik, KODLAMA: KODLAMA, kriterler: kriterler, olcekDagit: olcekDagit, olcekTopla: olcekTopla,
-    akran: akran, taban: taban, etkinlikler: etkinlikler, altOlcekler: altOlcekler, rapor: rapor, anahtarOku: anahtarOku, anahtardanSorular: anahtardanSorular,
+    akran: akran, taban: taban, etkinlikler: etkinlikler, altOlcekler: altOlcekler, rapor: rapor, sonucDoldur: sonucDoldur, anahtarOku: anahtarOku, anahtardanSorular: anahtardanSorular,
     anahtarUygula: anahtarUygula, quizMetinden: quizMetinden, docxMetin: docxMetin, veliMesaji: veliMesaji, kilitli: kilitli, kilitAciklama: kilitAciklama,
     slaytSayisi: slaytSayisi, pptxSlaytSay: pptxSlaytSay, temizYol: temizYol, dosyaYolu: dosyaYolu, videoTuru: videoTuru, ilerlemeHucre: ilerlemeHucre, ilerlemeTablosu: ilerlemeTablosu,
     quizNotlari: quizNotlari, deneyTablosu: deneyTablosu, subeKisa: subeKisa, subeTam: subeTam };

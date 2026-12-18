@@ -350,13 +350,15 @@
     if (!tamam) return;
     var r = O.rapor(L, V.d.etkinlikler[g] || [], sec.u, sec.b), metin = '';
     try { metin = await V.raporMetni(g, sec.u, sec.b); } catch (e) {}
+    /* 2026-12-18: SONUÇLAR quiz ve etkinlik ölçeği sonuçlarından (ogretmen.sonucDoldur) */
+    if (metin && O.sonucDoldur) metin = O.sonucDoldur(metin, L, V.d.etkinlikler[g] || [], sec.u, sec.b).metin;
     var rp = document.getElementById('rp'); if (!rp) return;
     rp.innerHTML = '<div class="yazdir tek">' + baslik(g, b, 'Analiz raporu') + '<p>Ünite: <b>' + esc(sec.u) + '</b> · Bölüm: <b>' + esc(sec.b) + '</b><br>Mevcut: ' + L.length + ' · Quiz ort.: ' + (r.quizOrt == null ? '-' : r.quizOrt) + ' · Ölçek ort.: ' + (r.olcekOrt == null ? '-' : '%' + r.olcekOrt) + '</p>' +
       '<table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Quiz</th><th>Ölçek</th><th>Genel</th></tr></thead><tbody>' +
       r.satirlar.map(function (s) { return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td>' + rozet(s.quiz) + '</td><td>' + rozet(s.olcek, true) + '</td><td>' + rozet(s.genel) + '</td></tr>'; }).join('') +
       '</tbody></table><p class="mut" style="font-size:12px">Genel = quiz ve ölçek ortalamasının yarı yarıya toplamı (biri yoksa diğeri).</p>' +
       '<div class="dagilim"><span class="rz d">0-45: ' + r.dusuk + '</span><span class="rz o">45-70: ' + r.orta + '</span><span class="rz y">70-100: ' + r.yuksek + '</span></div>' +
-      imza() +
+      imzaOgr() + /* 2026-12-18: müdür adı yok, yalnız ders öğretmeni */
       /* rapor metni ayrı sayfada (PDF/Word/yazdır): ilk sayfa tablo + imza tek sayfaya sığar, metin normal boyda akar */
       (metin ? '<div class="sayfa-kes"></div><h3>Bölüm sonu değerlendirme</h3><div class="rapor-metni">' + metin.split(/\r?\n/).map(function (s) { return s.trim() ? '<p>' + esc(s) + '</p>' : ''; }).join('') + '</div>'
         : '<p class="mut no-print">Bu bölüm için rapor metni eklenmemiş.</p>') + '</div>' +
