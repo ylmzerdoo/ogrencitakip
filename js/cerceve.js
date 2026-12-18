@@ -72,6 +72,9 @@
       fark: col(function (x) { return x.indexOf('FARKLILAŞTIRMA') >= 0 || x.indexOf('ZENGİNLEŞTİRME') >= 0 || x === 'DIFFERENTIATION' || x === 'DIFFERENZIERUNG'; }) };
     // Türkçe 5-7: kazanımlar tek sütunda değil, dil becerisi sütunlarında (Dinleme/İzleme, Okuma, Konuşma, Yazma)
     var kazSut = C.kaz >= 0 ? [C.kaz] : hd.map(function (x, c) { return /^(DİNLEME|OKUMA|KONUŞMA|YAZMA)/.test(x) ? c : -1; }).filter(function (c) { return c >= 0; });
+    // Türkçe 8: "KAZANIM" başlığının altında ikinci başlık satırı DİNLEME/İZLEME, KONUŞMA, OKUMA, YAZMA sütunlarına bölünür (yalnız ilki okunuyordu)
+    var alt = (rows[h + 1] || []).map(U).map(function (x, c) { return /^(DİNLEME|OKUMA|KONUŞMA|YAZMA)/.test(x) ? c : -1; }).filter(function (c) { return c >= 0; });
+    if (alt.length >= 2) kazSut = alt;
     // Birleştirilmiş hücre (ör. tema birkaç haftaya yayılmış): boş hücre birleşimin sol üst değerini alır (yalnız ünite/konu/kazanım/süreç sütunları)
     // FAZ 6: farklılaştırma, kanıt ve programlar arası bileşen sütunları da birleşimden okunur (önceki bloğun yazısı taşınmasın)
     var dolu = {}; [C.unite, C.konu, C.surec, C.fark, C.kanit, C.sdb, C.deger, C.oku].concat(kazSut).forEach(function (c) { if (c >= 0) dolu[c] = 1; });
