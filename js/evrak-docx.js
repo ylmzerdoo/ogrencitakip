@@ -87,6 +87,11 @@
     var adSon = {}; /* doldurulan kişi adlarının son kelimesi: "Ayşe Kaya’ın" → "Kaya’nın" */
     Object.keys(form).filter(function (k) { return /^(OGRETMEN|MUDUR|MUDUR_YRD|REHBER|YAZMAN|ZUMRE_BASKANI|ZUMRE_UYE_\d+|DANISMAN)$/.test(k); }).map(function (k) { return form[k]; })
       .concat((opt.katilimcilar || []).map(function (k) { return k && k.ad; })).forEach(function (v) { var w = String(v || '').trim().split(/\s+/).pop(); if (w && w.length > 1) adSon[w.toLocaleLowerCase('tr')] = 1; });
+    /* 2026-12-18 SADE: taslak yöneticinin elinden düzgün gelir → yalnız işaret ve liste satırları doldurulur, düzene (imza, aralık, sayfa sonu, satır bağları) dokunulmaz.
+       Eski düzelticiler yalnız opt.eski ya da evrakDocx.eskiDuzen = true iken çalışır (karşılaştırma testi için). */
+    var eskiYol = opt.eski || (typeof module === 'undefined' && root.FEN && root.FEN.evrakDocx && root.FEN.evrakDocx.eskiDuzen);
+    /* yalnız sayfa bölünmesi kuralları kalır (görünüşü değiştirmez, sayfa sonuna denk gelince bir arada tutar): imza bloğu tablonun son satırıyla birlikte, tablo satırı bölünmez */
+    if (!eskiYol) { d.xml['word/document.xml'] = dizgi(imzaBirlikte(ekUyumu(d.xml['word/document.xml'], adSon))); return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null }; }
     d.xml['word/document.xml'] = dizgi(imzaBirlikte(imzaSekme(imzaDuzen(ekUyumu(sayfaSonuTemizle(d.xml['word/document.xml']), adSon))))); /* imzaDuzen: imza bölgesi kenarlıksız tablo */
     if (opt.tekSayfa && d.zip.file('word/styles.xml')) d.xml['word/document.xml'] = sikilastir(d.xml['word/document.xml'], await d.zip.file('word/styles.xml').async('string')); // FAZ 19 + FAZ 21 (imza blokları bölünmez): boş bölümlerin bıraktığı art arda sayfa sonları
     return { bytes: await paketle(d), atama: atama, sayilar: sayilar, degerler: dm, tablo: tablo ? { rapor: tablo.rapor, uyari: tablo.uyari } : null };
