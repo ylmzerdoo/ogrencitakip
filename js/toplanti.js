@@ -199,7 +199,23 @@
         if (b.t === 'l' && b.m.length && b.m[0].length >= 15) { b.m[0] = soyletir(b.m[0], a); return; }
       }
     });
+    if (a === 'zumre') sinavEkle(m);
     return m;
+  }
+  /* Zümre: taslakta sınav tarihi yeri yoksa (internet taslakları) dönemin sınav tarihleri görüşmeye ve kararlara eklenir.
+     1b → 1. dönem, 2b → 2. dönem; yıl sonunda gelecek sınav yok. Değerler takvimden (F.takvim: Çalışma Takvimi PDF'i ya da MEB ortak sınav haftaları). İki kez uygulanınca değişmez. */
+  var SINAV_RE = /sınav|yazılı/i;
+  function sinavEkle(m) {
+    var d = m.tur === '1b' ? 1 : m.tur === '2b' ? 2 : 0; if (!d) return;
+    var hepsi = JSON.stringify([m.gorusme, m.karar]); if (/\{\{SINAV_/.test(hepsi)) return;
+    var a1 = '{{SINAV_' + d + '_1}}', a2 = '{{SINAV_' + d + '_2}}';
+    var gi = -1; (m.gundem || []).some(function (g, i) { if (SINAV_RE.test(g) && !/LGS|merkezi|mazeret|bursluluk/i.test(g)) { gi = i + 1; return true; } return false; });
+    var gor = gi > 0 ? m.gorusme.filter(function (g) { return g.g === gi; })[0] : null;
+    var cumle = d + '. dönem ortak yazılı sınavlarından birincisinin ' + a1 + ', ikincisinin ' + a2 + ' tarihleri arasında yapılacağı Çalışma Takvimi doğrultusunda zümreye bildirildi.';
+    if (gor) gor.bloklar.push({ t: 'p', m: cumle });
+    var kar = { m: 'Zümre, ' + d + '. dönem 1. ortak yazılı sınavın ' + a1 + ', 2. ortak yazılı sınavın ' + a2 + ' tarihleri arasında yapılmasını kararlaştırdı.', alt: [] };
+    var ki = -1; (m.karar || []).forEach(function (k, i) { if (ki < 0 && SINAV_RE.test(k.m) && !/mazeret/i.test(k.m)) ki = i; });
+    m.karar = m.karar || []; if (ki >= 0) m.karar.splice(ki + 1, 0, kar); else m.karar.push(kar);
   }
 
   /* ---------- Word taslağından model ---------- */
