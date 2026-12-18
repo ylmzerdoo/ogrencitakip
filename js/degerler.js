@@ -58,36 +58,50 @@
     return KU(d.ad).charAt(0).toLocaleUpperCase('tr-TR') + KU(d.ad).slice(1) + ' değerini pekiştirici görsel ve uygulamalı çalışmalar yapıldı.';
   }
 
+  /* Sabit 4 tablo: ayın çerçevedeki ilk 4 haftası (tatil satırları dahil). Etkinlik grupları açık tablolara sırayla; artan son açık tabloya.
+     Kazanım ve değerlendirme her tabloda kendiliğinden (değerin bütün kazanımları sırayla). HB: tablo.sec ay sonucu (yoksa boş). */
+  function raporIcerik(d, ay, HB) {
+    var PL = plan(d).map(function (w) { return w.map(function (o) { return o.m; }); }), bilgi = [0, 1, 2, 3].map(function (i) { var w = (HB || [])[i]; return w ? { tatil: !!w.tatil, yazi: w.tatil ? w.aciklama : '', tarih: w.tatil ? '' : w.tarih } : {}; });
+    var acik = [0, 1, 2, 3].filter(function (i) { return !bilgi[i].tatil; }), haftalar = [[], [], [], []], kz = [], dg = [];
+    PL.forEach(function (g, j) { var i = acik[Math.min(j, acik.length - 1)]; if (i != null) haftalar[i] = haftalar[i].concat(g); });
+    acik.forEach(function (i, s) { kz[i] = varsayilanKazanim(d, s); dg[i] = varsayilanDeg(d, s, acik.length); });
+    return { ay: ay, duzen: 'dort', haftalar: haftalar, haftaBilgi: bilgi, kazanimlar: kz, degerlendirmeler: dg };
+  }
   /* ---------- rapor (Word/PDF blokları) ----------
      D: {okul, yil, ogretmen, brans, mudur, ay (1-12), siniflar, duzen, haftalar:[[metin]×4], kazanimlar:[], degerlendirmeler:[]} */
   function raporBloklar(d, D) {
     D = D || {}; var P = T().P, H = T().H, G = T().SAYFA.icGen, B = [], eksik = [];
     [['okul', 'Okul adı'], ['yil', 'Eğitim-öğretim yılı'], ['ogretmen', 'Öğretmen adı'], ['mudur', 'Okul müdürü'], ['siniflar', 'Uygulanan sınıflar']].forEach(function (k) { if (!bos(D[k[0]])) eksik.push(k[1]); });
     if (!d) eksik.push('Değer'); if (!D.ay) eksik.push('Ay');
-    var gruplar = DUZEN[D.duzen] || DUZEN.iki, HF = D.haftalar || [];
-    gruplar.forEach(function (g, i) { var n = 0; g.forEach(function (w) { n += (HF[w] || []).filter(function (s) { return bos(s); }).length; }); if (!n) eksik.push(haftaYaz(g).toLocaleLowerCase('tr-TR') + ' etkinliği'); });
+    var gruplar = DUZEN.dort, HF = D.haftalar || [], HB = D.haftaBilgi || [];
+    function tatil(i) { return !!(HB[i] && HB[i].tatil); }
+    gruplar.forEach(function (g, i) { if (tatil(i)) return; var n = 0; g.forEach(function (w) { n += (HF[w] || []).filter(function (s) { return bos(s); }).length; }); if (!n) eksik.push(haftaYaz(g).toLocaleLowerCase('tr-TR') + ' etkinliği'); });
     if (eksik.length) return { bloklar: [], eksik: eksik };
     var degU = UP(d.ad), ayU = UP(AYLAR[D.ay - 1]);
     function lp(et, val, o) { var p = P(val || '', Object.assign({ hiza: 'sol', boy: 12 }, o || {})); p.parca.unshift({ m: et + ' ', b: true }); return p; }
+    var brans = bos(D.brans) ? bos(D.brans) + ' Öğretmeni' : 'Öğretmen';
+    function imza() { return { t: 'tablo', gen: [G / 2, G / 2], kenar: false, once: 18, satirlar: [{ h: [H([P('', { once: 10 }), P(bos(D.ogretmen), { hiza: 'orta' }), P(brans, { hiza: 'orta', b: true })]), H([P(bos(D.tarih) ? T().tarihYaz(D.tarih) : '', { hiza: 'orta', once: 0 }), P(bos(D.mudur), { hiza: 'orta', once: 6 }), P('Okul Müdürü', { hiza: 'orta', b: true })])] }] }; }
+    /* sabit 4 tablo, her biri kendi sayfasında (başlık + tablo + imza bölünmez); tatil haftasının tablosu boş kalır */
     gruplar.forEach(function (g, i) {
-      var et = []; g.forEach(function (w) { (HF[w] || []).map(bos).filter(Boolean).forEach(function (s) { et.push(s); }); });
-      B.push(P(bos(D.yil) + ' EĞİTİM ÖĞRETİM YILI', { hiza: 'orta', b: true, boy: 12, once: i ? 24 : 0, birlikte: true }));
-      B.push(P(UP(D.okul) + ' DEĞERLER EĞİTİMİ RAPORU', { hiza: 'orta', b: true, boy: 12, sonra: 8, birlikte: true }));
+      var tt = tatil(i), et = []; if (!tt) g.forEach(function (w) { (HF[w] || []).map(bos).filter(Boolean).forEach(function (s) { et.push(s); }); });
+      var hb = HB[i] || {}, haftaY = ayU + ' / ' + haftaYaz(g) + (bos(hb.tarih) ? ' (' + bos(hb.tarih) + ')' : '') + (tt ? ' - ' + (bos(hb.yazi) || 'TATİL') : '');
       var sat = [
         { h: [H(P(degU + ' DEĞERİ İLE İLGİLİ ETKİNLİK UYGULAMA RAPORU', { hiza: 'orta', b: true, boy: 14, once: 4, sonra: 4 }), { dolgu: 'DEEAF6' })] },
         { h: [H(lp('İLGİLİ DEĞER:', degU, { once: 3, sonra: 3 }))] },
-        { h: [H(lp('İLGİLİ KAZANIM:', bos((D.kazanimlar || [])[i]), { once: 3, sonra: 3 }))] },
-        { h: [H(lp('İLGİLİ AY VE HAFTA:', ayU + ' / ' + haftaYaz(g), { once: 3, sonra: 3 }))] },
-        { h: [H(lp('UYGULANAN SINIF:', bos(D.siniflar), { once: 3, sonra: 3 }))] },
-        { h: [H(lp('UYGULAYAN ÖĞRETMEN VE BRANŞI:', bos(D.ogretmen) + (bos(D.brans) ? ' - ' + bos(D.brans) + ' Öğretmeni' : ''), { once: 3, sonra: 3 }))] },
-        { h: [H([P('ETKİNLİK AÇIKLAMASI:', { hiza: 'sol', b: true, boy: 12, once: 3, sonra: 2 })].concat(et.map(function (s, j) { return P(s, { hiza: 'iki', boy: 12, asili: { no: (j + 1) + '.', gen: 18 }, sonra: j === et.length - 1 ? 4 : 1 }); })))] },
-        { h: [H(lp('ETKİNLİK DEĞERLENDİRMESİ:', bos((D.degerlendirmeler || [])[i]), { hiza: 'iki', once: 3, sonra: 4 }))] }
+        { h: [H(lp('İLGİLİ KAZANIM:', tt ? '' : bos((D.kazanimlar || [])[i]), { once: 3, sonra: 3 }))] },
+        { h: [H(lp('İLGİLİ AY VE HAFTA:', haftaY, { once: 3, sonra: 3 }))] },
+        { h: [H(lp('UYGULANAN SINIF:', tt ? '' : bos(D.siniflar), { once: 3, sonra: 3 }))] },
+        { h: [H(lp('UYGULAYAN ÖĞRETMEN VE BRANŞI:', tt ? '' : bos(D.ogretmen) + (bos(D.brans) ? ' - ' + bos(D.brans) + ' Öğretmeni' : ''), { once: 3, sonra: 3 }))] },
+        { h: [H([P('ETKİNLİK AÇIKLAMASI:', { hiza: 'sol', b: true, boy: 12, once: 3, sonra: et.length ? 2 : 40 })].concat(et.map(function (s, j) { return P(s, { hiza: 'iki', boy: 12, asili: { no: (j + 1) + '.', gen: 18 }, sonra: j === et.length - 1 ? 4 : 1 }); })))] },
+        { h: [H(lp('ETKİNLİK DEĞERLENDİRMESİ:', tt ? '' : bos((D.degerlendirmeler || [])[i]), { hiza: 'iki', once: 3, sonra: tt ? 40 : 4 }))] }
       ];
-      B.push({ t: 'tablo', gen: [G], kenar: true, sonra: 6, satirlar: sat });
+      B = B.concat(T().butun([
+        P(bos(D.yil) + ' EĞİTİM ÖĞRETİM YILI', { hiza: 'orta', b: true, boy: 12, yeniSayfa: i > 0 }),
+        P(UP(D.okul) + ' DEĞERLER EĞİTİMİ RAPORU', { hiza: 'orta', b: true, boy: 12, sonra: 8 }),
+        { t: 'tablo', gen: [G], kenar: true, sonra: 6, satirlar: sat },
+        imza()
+      ]));
     });
-    var brans = bos(D.brans) ? bos(D.brans) + ' Öğretmeni' : 'Öğretmen';
-    var imza = { t: 'tablo', gen: [G / 2, G / 2], kenar: false, once: 18, satirlar: [{ h: [H([P('', { once: 10 }), P(bos(D.ogretmen), { hiza: 'orta' }), P(brans, { hiza: 'orta', b: true })]), H([P(bos(D.tarih) ? T().tarihYaz(D.tarih) : '', { hiza: 'orta', once: 0 }), P(bos(D.mudur), { hiza: 'orta', once: 10 }), P('Okul Müdürü', { hiza: 'orta', b: true })])] }] };
-    B = B.concat(T().butun([P('', { once: 6 }), imza]));
     return { bloklar: B, eksik: [] };
   }
 
@@ -161,10 +175,6 @@
     var q0 = sessionStorage.getItem('fen_deger_ara') || '';
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak">← Evrak</a></div><h1>Değerler Eğitimi</h1>' +
       (buAy ? '<a class="deger-buay" href="#/evrak/degerler/' + buAy.id + '"><span class="dg-et">' + esc(AYLAR[ay - 1]) + ' ayının değeri</span><b>' + esc(buAy.ad) + '</b><span class="dg-t">' + esc(buAy.t) + '</span></a>' : '') +
-      '<details class="panel deger-takvim"' + (h.takvim ? '' : ' open') + '><summary><b>Okulumuzun değer takvimi</b> <span class="mut">(her okul kendi aylarını seçer)</span></summary>' +
-      '<div class="dg-takvim">' + DERS_AYLARI.map(function (a) {
-        return '<label>' + AYLAR[a - 1] + '<select data-ay="' + a + '"><option value="">—</option>' + liste().map(function (d) { return '<option value="' + d.id + '"' + (tk[a] === d.id ? ' selected' : '') + '>' + esc(d.ad) + '</option>'; }).join('') + '</select></label>';
-      }).join('') + '</div><div class="btns"><button type="button" class="btn" id="dgTK">Takvimi kaydet</button><button type="button" class="btn x" id="dgTV">Önerilen takvime dön</button></div><div id="dgTS"></div></details>' +
       '<div class="bg-ara"><input id="dgAra" type="search" placeholder="Değer ara… (' + liste().length + ' değer)" autocomplete="off" value="' + esc(q0) + '"></div><div id="dgL"></div>';
     function ciz() {
       var q = $('dgAra').value.trim(); sessionStorage.setItem('fen_deger_ara', q);
@@ -176,9 +186,6 @@
         '<h2 class="bg-bas">Diğer değerler</h2><div class="tiles">' + L.filter(function (d) { return !d.maarif; }).map(kart).join('') + '</div>') : '<p class="mut">Bulunamadı.</p>';
     }
     $('dgAra').oninput = ciz; ciz();
-    function takvimOku() { var o = {}; app.querySelectorAll('[data-ay]').forEach(function (s) { o[s.getAttribute('data-ay')] = s.value; }); return o; }
-    $('dgTK').onclick = function () { var h2 = hafiza(); h2.takvim = takvimOku(); hafizaYaz(h2); $('dgTS').innerHTML = '<p class="ok">Takvim kaydedildi.</p>'; ciz(); };
-    $('dgTV').onclick = function () { var h2 = hafiza(); delete h2.takvim; hafizaYaz(h2); listeEkrani(); };
   }
 
   function degerEkrani(d) {
@@ -186,21 +193,13 @@
     var h = hafiza(), k = (h.d || {})[d.id] || {}, B0 = ben();
     var ayV = k.ay || degerAylari(h.takvim, d.id)[0] || (DERS_AYLARI.indexOf(bugunAy()) >= 0 ? bugunAy() : 9);
     var subeL = (OPT.subeler ? OPT.subeler() : []).filter(Boolean), secS = k.siniflar || subeL.slice();
-    var PL = plan(d), duzen = k.duzen || 'iki', pAy = k.panoAyar || {}, GOR = [];
+    var PL = plan(d), pAy = k.panoAyar || {}, GOR = [];
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak/degerler">← Değerler Eğitimi</a></div>' +
       '<h1>' + esc(d.ad) + '</h1><p class="deger-tanim">' + esc(d.t) + '</p>' +
       '<section class="panel"><div class="grid2"><label>Ay <select id="dgAy">' + ayOpt(ayV) + '</select></label>' +
-      '<label>Rapor düzeni <select id="dgDz">' + [['iki', '2 tablo: 1.-2. ve 3.-4. hafta'], ['dort', '4 tablo: her hafta ayrı'], ['tek', '1 tablo: bütün ay']].map(function (o) { return '<option value="' + o[0] + '"' + (duzen === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>' +
+      '</div>' +
       '<fieldset class="bg-parca"><legend>Uygulanan sınıflar</legend><div id="dgSb">' + subeL.map(function (s) { return '<label class="sat"><input type="checkbox" data-sb="' + esc(s) + '"' + (secS.indexOf(s) >= 0 ? ' checked' : '') + '> ' + esc(s) + '</label>'; }).join('') + '</div>' +
       '<label>Başka sınıf (isteğe bağlı) <input id="dgSbE" value="' + esc(k.sinifEk || '') + '" placeholder="örn. 6/C"></label></fieldset></section>' +
-      '<section class="panel"><h2 style="margin-top:0">Haftalık etkinlikler</h2><div class="dg-haftalar">' + PL.map(function (w, i) {
-        var kayit = (k.haftalar || [])[i];
-        return '<div class="dg-hafta" data-h="' + i + '"><h3>' + (i + 1) + '. hafta</h3>' + w.map(function (o, j) {
-          var sec = kayit ? kayit.sec.indexOf(j) >= 0 : o.sec;
-          return '<label class="dg-et"><input type="checkbox" data-o="' + j + '"' + (sec ? ' checked' : '') + '> <span>' + esc(o.m) + '</span></label>'; }).join('') +
-          '<label class="dg-kendi">Kendi etkinliğin (her satıra bir tane) <textarea rows="2" data-kendi>' + esc(kayit ? kayit.kendi || '' : '') + '</textarea></label></div>';
-      }).join('') + '</div></section>' +
-      '<section class="panel"><h2 style="margin-top:0">Kazanım ve değerlendirme</h2><div id="dgKD"></div></section>' +
       '<section class="panel"><div class="btns"><button class="btn o" type="button" id="dgRK">' + (F.belgeler ? 'Raporu kaydet' : 'Raporu indir') + '</button></div><div id="dgRS"></div></section>' +
       '<section class="panel"><h2 style="margin-top:0">Okuma metni ve sözler</h2>' +
       (d.h ? '<details class="dg-metin"><summary><b>' + esc(d.h[0]) + '</b> <span class="mut">(okuma metni ve ' + (d.q || []).length + ' soru)</span></summary>' + String(d.h[1]).split(/\n\s*\n/).map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('') +
@@ -218,34 +217,12 @@
       '<div class="btns"><button class="btn o" type="button" id="dgPK">' + (F.belgeler ? 'Etkinlik ve pano belgesini kaydet' : 'Etkinlik ve pano belgesini indir') + '</button></div><div id="dgPS"></div></section>' +
       (F.belgeler ? '<section class="panel bkart-sayfa"><h2 style="margin-top:0">Bu karttaki belgeler</h2><div id="evBel" class="mut">Yükleniyor...</div></section>' : '');
 
-    function kdCiz() {
-      var n = bloklarSay($('dgDz').value), g = DUZEN[$('dgDz').value] || DUZEN.iki, eskiK = Array.prototype.map.call(app.querySelectorAll('[data-kz]'), function (x) { return x.value; }), eskiD = Array.prototype.map.call(app.querySelectorAll('[data-dg]'), function (x) { return x.value; });
-      var kz = eskiK.length ? eskiK : (k.kazanimlar || []), dg = eskiD.length ? eskiD : (k.degerlendirmeler || []);
-      $('dgKD').innerHTML = g.map(function (gr, i) {
-        var kv = kz[i] != null && (eskiK.length || (k.duzen || 'iki') === $('dgDz').value) ? kz[i] : varsayilanKazanim(d, i), dv = dg[i] != null && (eskiD.length || (k.duzen || 'iki') === $('dgDz').value) ? dg[i] : varsayilanDeg(d, i, n);
-        return '<div class="dg-blok"><h3>' + esc(haftaYaz(gr).replace('HAFTA', 'hafta')) + '</h3><label>İlgili kazanım <input list="dgKL" data-kz value="' + esc(kv) + '"></label>' +
-          '<label>Etkinlik değerlendirmesi <textarea rows="2" data-dg>' + esc(dv) + '</textarea></label></div>';
-      }).join('') + '<datalist id="dgKL">' + (d.k || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
-    }
-    kdCiz();
-    $('dgDz').onchange = function () { app.querySelectorAll('[data-kz],[data-dg]').forEach(function (x) { x.remove(); }); kdCiz(); };
-
-    function haftalarOku() {
-      return Array.prototype.map.call(app.querySelectorAll('.dg-hafta'), function (hd, i) {
-        var sec = [], m = [];
-        hd.querySelectorAll('[data-o]').forEach(function (c) { if (c.checked) { sec.push(+c.getAttribute('data-o')); m.push(PL[i][+c.getAttribute('data-o')].m); } });
-        var kendi = hd.querySelector('[data-kendi]').value;
-        kendi.split('\n').map(bos).filter(Boolean).forEach(function (s) { m.push(/[.!?…]$/.test(s) ? s : s + '.'); });
-        return { sec: sec, kendi: kendi, m: m };
-      });
-    }
     function sinifOku() { var L = []; app.querySelectorAll('[data-sb]').forEach(function (c) { if (c.checked) L.push(c.getAttribute('data-sb')); }); return L; }
     function sinifYaz(L, ek) { var a = L.concat(bos(ek) ? bos(ek).split(/\s*[,;]\s*/) : []).filter(Boolean); return a.map(function (s) { return s.replace('/', ''); }).join(' - '); }
     function panoAyarOku() { var o = { zemin: $('dgZ').value, duzen: $('dgAD').value }; app.querySelectorAll('[data-pano]').forEach(function (c) { o[c.getAttribute('data-pano')] = c.checked; }); return o; }
     function kaydetHafiza() {
       var h2 = hafiza(); h2.d = h2.d || {};
-      h2.d[d.id] = { ay: +$('dgAy').value, duzen: $('dgDz').value, siniflar: sinifOku(), sinifEk: $('dgSbE').value, haftalar: haftalarOku().map(function (x) { return { sec: x.sec, kendi: x.kendi }; }),
-        kazanimlar: Array.prototype.map.call(app.querySelectorAll('[data-kz]'), function (x) { return x.value; }), degerlendirmeler: Array.prototype.map.call(app.querySelectorAll('[data-dg]'), function (x) { return x.value; }),
+      h2.d[d.id] = { ay: +$('dgAy').value, siniflar: sinifOku(), sinifEk: $('dgSbE').value,
         pano: $('dgP').value, panoAyar: panoAyarOku(), metin: $('dgPM').checked, panoVar: $('dgPP').checked };
       hafizaYaz(h2);
     }
@@ -281,13 +258,14 @@
         } else { indirBayt(word, ad + '.docx'); if (pdf) indirBayt(pdf, ad + '.pdf'); son.innerHTML = '<p class="ok">İndirildi.</p>'; }
       } catch (e) { son.innerHTML = '<p class="bad">Oluşturulamadı: ' + esc(e.message) + '</p>'; } finally { btn.disabled = false; }
     }
-    function raporD() {
-      var b = ben(); return Object.assign({}, b, { ay: +$('dgAy').value, duzen: $('dgDz').value, siniflar: sinifYaz(sinifOku(), $('dgSbE').value), haftalar: haftalarOku().map(function (x) { return x.m; }),
-        kazanimlar: Array.prototype.map.call(app.querySelectorAll('[data-kz]'), function (x) { return x.value; }), degerlendirmeler: Array.prototype.map.call(app.querySelectorAll('[data-dg]'), function (x) { return x.value; }) });
+    async function raporD() {
+      var ay = +$('dgAy').value, HB = [];
+      try { HB = OPT.ayHaftalari ? (await OPT.ayHaftalari(AYLAR[ay - 1])) || [] : []; } catch (e) { HB = []; }
+      return Object.assign({}, ben(), raporIcerik(d, ay, HB), { siniflar: sinifYaz(sinifOku(), $('dgSbE').value) });
     }
-    $('dgRK').onclick = function () {
-      kaydetHafiza(); var R = raporBloklar(d, raporD()); R.tur = 'rapor';
-      kaydet(R, AYLAR[+$('dgAy').value - 1] + ' ' + d.ad + ' Değeri Raporu', $('dgRS'), this);
+    $('dgRK').onclick = async function () {
+      var btn = this; kaydetHafiza(); var R = raporBloklar(d, await raporD()); R.tur = 'rapor';
+      kaydet(R, AYLAR[+$('dgAy').value - 1] + ' ' + d.ad + ' Değeri Raporu', $('dgRS'), btn);
     };
     $('dgPK').onclick = async function () {
       kaydetHafiza(); var b = this, son = $('dgPS'), D = Object.assign({}, ben(), { ay: +$('dgAy').value, pano: $('dgP').value, panoAyar: panoAyarOku() });
@@ -306,5 +284,5 @@
 
   panoKaydet();
   F.degerler = { SIRA: SIRA, MAARIF: MAARIF, VARSAYILAN_TAKVIM: VARSAYILAN_TAKVIM, liste: liste, bul: bul, ara: ara, plan: plan, takvimDuz: takvimDuz, ayDegeri: ayDegeri, degerAylari: degerAylari,
-    raporBloklar: raporBloklar, metinBloklar: metinBloklar, panoGirdi: panoGirdi, panoKartlar: panoKartlar, panoMetni: panoMetni, haftaYaz: haftaYaz, render: render, DUZEN: DUZEN };
+    raporBloklar: raporBloklar, raporIcerik: raporIcerik, metinBloklar: metinBloklar, panoGirdi: panoGirdi, panoKartlar: panoKartlar, panoMetni: panoMetni, haftaYaz: haftaYaz, render: render, DUZEN: DUZEN };
 })(typeof window !== 'undefined' ? window : globalThis);

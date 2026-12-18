@@ -138,7 +138,7 @@
     if (a === 'oturma') return oturma();
     if (a === 'secim') return secim();
     if (a === 'belirli' && F.belirliGun && F.toplanti) return F.belirliGun.render(el, ctx, args.slice(1), { subeler: subeler, ogrenciler: ogrenciler });
-    if (a === 'degerler' && F.degerler && F.toplanti) return F.degerler.render(el, ctx, args.slice(1), { subeler: subeler });
+    if (a === 'degerler' && F.degerler && F.toplanti) return F.degerler.render(el, ctx, args.slice(1), { subeler: subeler, ayHaftalari: function (ay) { return ayHaftalari((subeler()[0] || ''), ay); } });
     if ((a === 'idari' || a === 'dosya' || a === 'eba') && F.dosyaUI) return F.dosyaUI.render(el, ctx, args);
     // FAZ 7: yıllık plan, BEP planı ve DYK yıllık planı şablonsuz (çerçeveden koddan)
     if (a === 'yillik') return yillikEkrani(args[1] === 'sinif' ? args[2] : '');

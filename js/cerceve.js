@@ -104,7 +104,29 @@
       if (!w.unite && onceki) w.unite = '';
       if (w.unite) onceki = w; out.push(w);
     }
+    ayTarihten(out);
     return out;
+  }
+  /* AY sütunu birleşik hücre olunca yalnız ilk satırda yazılı; sonraki ay yazısına kadar eski ay taşınıyordu
+     (Sosyal 5'te Aralık 10 hafta). Haftanın tarihi sütundaki ayı içermiyorsa ay tarihten (aralığın ortası) alınır;
+     tatil satırı kendi yazısındaki tarihten, yoksa önceki haftadan bir hafta sonrasından. */
+  var AY_AD = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+  function ayTarihten(out) {
+    var onceBas = null;
+    out.forEach(function (w) {
+      var a = tarihAraligi(w.tatil ? w.aciklama : w.tarih, 2026), sut = ayNo(String(w.ay || '').trim());
+      if (a) {
+        var m1 = a.bas.getMonth() + 1, m2 = a.bit.getMonth() + 1;
+        if (sut !== m1 && sut !== m2) w.ay = AY_AD[new Date((a.bas.getTime() + a.bit.getTime()) / 2).getMonth()];
+        if (!w.tatil) onceBas = a.bas;
+      } else if (w.tatil && onceBas) {
+        var m = new Date(onceBas.getTime() + 7 * 86400000).getMonth() + 1;
+        if (sut !== m) w.ay = AY_AD[m - 1];
+        onceBas = new Date(onceBas.getTime() + 7 * 86400000);
+      }
+      var n = ayNo(String(w.ay || '').trim());
+      if (n) w.ay = AY_AD[n - 1];
+    });
   }
   var AYLAR = { ocak: 1, şubat: 2, mart: 3, nisan: 4, mayıs: 5, haziran: 6, temmuz: 7, ağustos: 8, eylül: 9, ekim: 10, kasım: 11, aralık: 12, january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
     januar: 1, februar: 2, märz: 3, mai: 5, juni: 6, juli: 7, oktober: 10, dezember: 12 };

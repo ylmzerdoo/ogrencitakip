@@ -84,6 +84,26 @@
     }
     return false;
   }
+  /* görüşmenin SONUNA kaynak Word'ün imza bloğu ve kararlar sayfasının başlığı karışıyordu ("Sos Bil. Öğret.", "/09/2026",
+     "Okul Müdürü", "… ZÜMRE ÖĞRETMENLER KURULU TOPLANTISI"): sondan geriye yalnız böyle satırlar atılır */
+  var UNVAN_SATIR = /^(okul\s+)?(müdür(ü|\s+yrd\.?|\s+yardımcısı)?|zümre\s+başkanı|zümre\s+öğretmen(leri)?|(sınıf\s+|okul\s+)?rehber\s+öğretmeni|üye|başkan|yazman|katılımcılar?|imza|uygundur)$/i;
+  function satirArtik(s) {
+    var t = bos(s).replace(/[.:,;\s]+$/, ''); if (!t || artikMi(t)) return true;
+    if (/(EĞİTİM[\s-]*ÖĞRETİM\s+YILI|ZÜMRE\s+ÖĞRETMENLER\s+KURULU|TOPLANTI(SI|\s+TUTANAĞI))/.test(t) && (t.match(/[a-zçğıöşü]/g) || []).length <= (t.match(/[A-ZÇĞİÖŞÜ]/g) || []).length * 0.15) return true;
+    if (/^[\d\s./\-_…]*$/.test(t) || /^[_.…\s]*\d{1,2}?[./]+[_.\d\s]*[./]\s*\d{4}$/.test(t)) return true;
+    if (UNVAN_SATIR.test(t)) return true;
+    if (/^(\S+\s+){0,3}Öğret\.?$/i.test(t) || /^((\S+\s+){0,3}Öğret(\.|menİ?|meni)?\s*){2,}$/i.test(t)) return true;
+    if (/^(\{\{[A-Z_0-9]+\}\}\s*)+$/.test(t)) return true;
+    if (t.split(/\s+/).every(function (w) { var x = w.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, ''); return x.length >= 4 && !/[aeıioöuüAEIİOÖUÜ]/.test(x); })) return true;
+    if (t.length < 40 && !/[.!?;:]/.test(t) && /^([A-ZÇĞİÖŞÜ][a-zçğıöşü]+|[A-ZÇĞİÖŞÜ]{2,})(\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]+|[A-ZÇĞİÖŞÜ]{2,})){1,3}$/.test(t)) return true;
+    return false;
+  }
+  function sonArtik(b) {
+    if (b.t === 'p') return satirArtik(b.m);
+    if (b.t === 'l') return b.m.every(satirArtik);
+    if (b.t === 'tablo') return (b.s || []).every(function (r) { return r.every(function (c) { return String(c || '').split('\n').every(satirArtik); }); });
+    return false;
+  }
   var KONUSAN_VAR = /\{\{(KONUSMACI|KONUSAN(_[A-Z]+)?|BASKAN|MUDUR_YRD|SINIF_REHBERI|OKUL_REHBER|MUDUR)\}\}/;
   var OZEL_AD = /^(Atatürk|Türkiye|Türk|Türkçe|Maarif|Millî|Milli|Cumhuriyet|İstiklal|Fen|Matematik|İngilizce|Sosyal|Din|Beden|Görsel|Müzik|Bakanlık|Kur’an|Kuran|Allah|Peygamber)/;
   function kucukBas(s) {
@@ -126,6 +146,7 @@
         if (b.t === 'l') return { t: 'l', m: b.m.map(function (x) { return yaz(x, true); }).filter(function (x) { return !artikMi(x); }) };
         return b;
       }).filter(function (b) { return b.t === 'tablo' || (b.t === 'p' ? !artikMi(b.m) : b.m.length); });
+      while (g.bloklar.length && sonArtik(g.bloklar[g.bloklar.length - 1])) g.bloklar.pop();
       var hepsi = g.bloklar.map(function (b) { return b.t === 'p' ? b.m : b.t === 'l' ? b.m.join(' ') : ''; }).join(' ');
       if (KONUSAN_VAR.test(hepsi)) return;
       for (var i = 0; i < g.bloklar.length; i++) {
@@ -338,16 +359,28 @@
     var B = [], G = SAYFA.icGen;
     var der = UP(D.DERS), okulU = UP(D.OKUL);
     // --- dilekçe ---
-    B.push(P(okulU + ' MÜDÜRLÜĞÜNE', { hiza: 'orta', b: true, sonra: 24 }));
-    B.push(P(yaz(m.dilekce), { ilk: 35.4, sonra: 6 }));
-    B.push(P('Gereğini bilgilerinize arz ederim.', { ilk: 35.4, sonra: 12 }));
-    var katilan = [yrd].concat(kisiler).filter(Boolean);
-    B.push({ t: 'tablo', gen: [130, G - 130], kenar: true, butun: true, sonra: 18, satirlar: [{ h: [H(P('KATILIM SAĞLAYACAKLAR', { hiza: 'sol', b: true, boy: 11 })), H(P(katilan.join(' – '), { hiza: 'sol', boy: 11 }))] }] });
-    B.push({ t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: 18, satirlar: [{ h: [H(P('')), H([P(bsk, { hiza: 'orta' }), P(D.DERS + ' Zümre Başkanı', { hiza: 'orta' })])] }] });
-    B.push(P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 6, birlikte: true }));
-    m.gundem.forEach(function (g, i) { B.push(P(yaz(g), { asili: { no: (i + 1) + '.', gen: ASILI }, sonra: 0, satirBirlikte: true })); });
-    var onay = butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: 18 }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 6 }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
-    B = B.concat(onay);
+    /* dilekçe TEK SAYFA: gündem uzunsa yazı boyu küçülür (12 → 8,5 nk); onay bloğu son gündem maddesiyle birlikte.
+       PDF ölçücüsü (olc) varsa gerçek yükseklik ölçülür (Word ile aynı satır kırma), yoksa kaba tahmin */
+    var katilan = [yrd].concat(kisiler).filter(Boolean), dil = yaz(m.dilekce), gun = m.gundem.map(yaz);
+    function dilekce(dB) {
+      var L = [P(okulU + ' MÜDÜRLÜĞÜNE', { hiza: 'orta', b: true, sonra: dB < 12 ? 12 : 18 }),
+        P(dil, { ilk: 35.4, sonra: 4, boy: dB }),
+        P('Gereğini bilgilerinize arz ederim.', { ilk: 35.4, sonra: 8, boy: dB }),
+        { t: 'tablo', gen: [130, G - 130], kenar: true, butun: true, sonra: dB < 12 ? 8 : 12, satirlar: [{ h: [H(P('KATILIM SAĞLAYACAKLAR', { hiza: 'sol', b: true, boy: Math.min(11, dB) })), H(P(katilan.join(' – '), { hiza: 'sol', boy: Math.min(11, dB) }))] }] },
+        { t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: dB < 12 ? 6 : 12, satirlar: [{ h: [H(P('', { boy: dB })), H([P(bsk, { hiza: 'orta', boy: dB }), P(D.DERS + ' Zümre Başkanı', { hiza: 'orta', boy: dB })])] }] },
+        P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 4, birlikte: true, boy: dB })];
+      gun.forEach(function (g, i) { L.push(P(g, { asili: { no: (i + 1) + '.', gen: ASILI }, sonra: 0, satirBirlikte: true, boy: dB, birlikte: i === gun.length - 1 })); });
+      return L.concat(butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: dB < 12 ? 8 : 12, boy: dB }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 4, boy: dB }), P(D.MUDUR, { hiza: 'orta', once: 10, boy: dB }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: dB })]));
+    }
+    function satir(s, boy, girinti) { return Math.max(1, Math.ceil(String(s || '').length * 0.5 * boy / (G - (girinti || 0)))); }
+    var BOYLAR = [12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5], dL = null;
+    for (var bi = 0; bi < BOYLAR.length && !dL; bi++) {
+      var dB = BOYLAR[bi], aday = dilekce(dB), h;
+      if (olc && F.toplantiPdf && F.toplantiPdf.yukseklik) h = F.toplantiPdf.yukseklik(aday, olc);
+      else { var lh = dB * 1.15; h = 60 + satir(dil, dB, 35) * lh + 3 * lh + 70; gun.forEach(function (g) { h += satir(g, dB, ASILI) * lh; }); h += 4 * lh + 30; }
+      if (h <= SAYFA.icYuk - 4 || bi === BOYLAR.length - 1) dL = aday;
+    }
+    B = B.concat(dL);
     // --- tutanak ---
     var bas = [D.YIL + ' EĞİTİM-ÖĞRETİM YILI', okulU, der + ' DERSİ ' + UP(D.DONEM) + ' ZÜMRE ÖĞRETMENLERİ TOPLANTI TUTANAĞI'];
     bas.forEach(function (s, i) { B.push(P(s, { hiza: 'orta', b: true, yeniSayfa: i === 0, birlikte: true, sonra: i === 2 ? 12 : 0 })); });

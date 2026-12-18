@@ -260,7 +260,7 @@
     var rp = it.rp || '', prp = rp ? rp.replace(/^<w:rPr>/, '<w:rPr>').replace(/<w:rStyle\b[^>]*\/>/, '') : '';
     return '<w:p><w:pPr>' + (son ? '' : '<w:keepNext/>') + '<w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/>' + prp + '</w:pPr><w:r>' + rp + '<w:t xml:space="preserve">' + it.t + '</w:t></w:r></w:p>';
   }
-  var IMZA_YER = '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0" w:line="480" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr></w:p>';
+  var IMZA_YER = '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0" w:line="320" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr></w:p>';
   function sutunPara(items) {
     var o = '';
     items.forEach(function (it) { if (it.tur === 'bosluk') o += '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>'; else { if (it.tur === 'ad') o += IMZA_YER; o += imzaPara(it); } });
@@ -373,7 +373,7 @@
     var b0 = xml.indexOf('<w:body>'), b1 = xml.lastIndexOf('</w:body>'); if (b0 < 0 || b1 < 0) return xml;
     var L = ustOgeler(xml.slice(b0 + 8, b1)), deg = false;
     L.forEach(function (s, i) {
-      if (!/^<w:tbl\b/.test(s) || /w:line="480" w:lineRule="exact"/.test(s)) return; /* imza tablosu hariç */
+      if (!/^<w:tbl\b/.test(s) || /w:line="320" w:lineRule="exact"/.test(s)) return; /* imza tablosu hariç */
       var y = s.replace(/<w:p\b(?:[^>]*[^\/])?>(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, function (p) { return /<w:pStyle\b/.test(p) ? p : spacingEkle(p, 'w:after="60"'); });
       if (y !== s) { L[i] = y; deg = true; }
     });

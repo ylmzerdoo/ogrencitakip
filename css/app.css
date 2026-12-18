@@ -20,7 +20,7 @@ table.t input{margin:0;border:0;border-radius:0;padding:5px 4px;text-align:cente
 table.t input.nm{text-align:left;min-width:170px}table.t tr:hover td{background:#f8fafc}
 .scroll{overflow:auto;max-height:70vh;border-radius:8px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
-.tile{display:block;padding:16px;border-radius:12px;color:#fff;text-decoration:none;font-weight:700;border:0;cursor:pointer;font-size:15px;text-align:left}
+.tile{display:block;padding:16px;border-radius:12px;color:#fff;background:linear-gradient(135deg,#6366f1,#4338ca);text-decoration:none;font-weight:700;border:0;cursor:pointer;font-size:15px;text-align:left}
 .tile.proje{background:linear-gradient(135deg,#f97316,#c2410c)}.tile.dersici{background:linear-gradient(135deg,#84cc16,#4d7c0f)}
 .tile.dinleme{background:linear-gradient(135deg,#8b5cf6,#5b21b6)}.tile.konusma{background:linear-gradient(135deg,#ef4444,#991b1b)}
 .tile small{display:block;font-weight:400;opacity:.9}
@@ -45,7 +45,7 @@ table.sc td.tp{font-weight:700;background:#f1f5f9}
 
 /* öğretmen paneli */
 .tile.ic{background:linear-gradient(135deg,#0ea5e9,#1e4e8c)}
-.tile.kazanim{background:linear-gradient(135deg,#a855f7,#6d28d9)}
+.tile.kazanim{background:linear-gradient(135deg,#a855f7,#6d28d9)}.tile.sim{background:linear-gradient(135deg,#14b8a6,#0f766e)}
 .tile.bilgi{background:linear-gradient(135deg,#64748b,#334155)}
 .tile.sb{background:linear-gradient(135deg,#f97316,#c2410c);display:flex;align-items:flex-start;gap:8px}.tile.sb a{color:#fff;text-decoration:none;flex:1}
 .tile.sb .sil{background:rgba(0,0,0,.2);color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}
@@ -462,3 +462,8 @@ body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;paddin
 
 /* hazır simülasyonlar */
 .sim-gor{height:78vh;background:#eef3f9}.sim-top{display:grid;gap:6px;max-height:58vh;overflow:auto}.sim-top>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;border-bottom:1px solid #e2e8f0;padding:4px 0}.sim-top label{display:flex;gap:8px;align-items:center;margin:0}.sim-top input{width:20px;height:20px;flex:none}.sim-top select{width:100%;min-width:0}@media(max-width:640px){.sim-top>div{grid-template-columns:1fr}}
+
+/* not kutusu: rakam klavyesi + G (girmedi) düğmesi; quiz/etkinlik imzası yalnız öğretmen (sağda) */
+.not-kutu{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.not-kutu input.not{width:4.2em;text-align:center}
+.g-btn{min-width:34px;min-height:34px;padding:0 6px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;color:#334155;font-weight:700;cursor:pointer;touch-action:manipulation}.g-btn:active{background:#e2e8f0}
+@media print{.g-btn{display:none}}

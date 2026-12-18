@@ -165,6 +165,11 @@
   function dersYaz(g) { var d = ctx.S.bilgi.ders || ctx.BEN.ders || ''; return F.programTur ? F.programTur.dersAdi(d, g) : d; }
   // FAZ 17: quiz, etkinlik ölçeği ve raporun altında öğretmen / müdür imzası (PDF ve Word'de tek sayfada)
   function imza() { return '<div class="imza"><div>' + esc(ctx.S.bilgi.ogretmen || ctx.BEN.ogretmen || '') + '<br>Ders Öğretmeni</div><div>' + esc(ctx.S.bilgi.mudur || ctx.BEN.mudur || '') + '<br>Okul Müdürü</div></div>'; }
+  /* quiz ve etkinlik sonuçları: yalnız ders öğretmeni (müdür imzası yok) */
+  function imzaOgr() { return '<div class="imza"><div></div><div>' + esc(ctx.S.bilgi.ogretmen || ctx.BEN.ogretmen || '') + '<br>Ders Öğretmeni</div></div>'; }
+  /* not kutusu: telefonda yalnız rakam klavyesi; "girmedi" için yanında G düğmesi (basınca G, yeniden basınca boş) */
+  function notKutu(id, v, ilk) { return '<span class="not-kutu"><input class="not" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-id="' + id + '"' + (ilk != null ? ' data-ilk="' + esc(ilk) + '"' : '') + ' value="' + esc(v == null ? '' : v) + '" placeholder="-"><button type="button" class="g-btn no-print" data-g tabindex="-1" aria-label="Girmedi (G)">G</button></span>'; }
+  function gBagla(el) { el.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { var i = b.parentNode.querySelector('input.not'); if (!i) return; i.value = String(i.value).trim().toUpperCase() === 'G' ? '' : 'G'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }; }); }
   function baslik(g, b, alt, dosya) {
     var B = ctx.S.bilgi, dY = dersYaz(g), ad = dosya ? dosya : F.okunurAd ? F.okunurAd(g + '-' + O.subeKisa(b), String(dY).toLocaleLowerCase('tr-TR').replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toLocaleUpperCase('tr-TR'); }).replace(/\bVe\b/g, 've').replace(/^T\.c\./, 'T.C.'), alt) : F.dosyaAdi ? F.dosyaAdi(g + O.subeKisa(b), String(dY), alt) : '';
     return '<div class="bas" data-dosya="' + esc(ad) + '"><b>' + esc(((B.okul || '') + ' ' + (B.yil ? B.yil + ' EĞİTİM ÖĞRETİM YILI' : '')).trim()) + '</b><br>' + esc(String(dY).toLocaleUpperCase('tr-TR') + ' DERSİ') +
@@ -231,14 +236,14 @@
     var quizIcerik = tamam ? (V.d.icerikler[g] || []).filter(function (l) { return l.type === 'quiz' && l.unit === sec.u && l.section === sec.b; }) : [];
     el.innerHTML = '<div class="panel">' + seciciler(g) + (tamam ? '<div class="yazdir tek">' + baslik(g, b, 'Quiz · ' + esc(sec.u) + ' / ' + esc(sec.b)) +
       '<div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Quiz notu</th></tr></thead><tbody>' +
-      L.map(function (s) { var v = (s.quiz || {})[key]; return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td><input class="not" data-id="' + s.id + '" value="' + esc(v == null ? '' : v) + '" placeholder="-"></td></tr>'; }).join('') +
-      '</tbody></table></div>' + imza() + '</div><p class="mut no-print">0-100 arası not ya da girmeyen için <b>G</b> yaz.</p>' +
+      L.map(function (s) { var v = (s.quiz || {})[key]; return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td>' + notKutu(s.id, v) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' + imzaOgr() + '</div><p class="mut no-print">0-100 arası not; girmeyen için <b>G</b> düğmesi.</p>' +
       '<div class="btns no-print"><button class="btn o" id="kaydet">Kaydet</button>' +
       (quizIcerik.length ? '<button class="btn x" id="cevrim">Çevrim içi quiz sonuçlarını doldur</button>' : '') +
       '<button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div><div id="qd"></div>' : '<p class="mut">Ünite ve bölüm seç.</p>') + '</div>';
     seciciBagla(function () { quiz(el, g, b); });
     if (!tamam) return;
-    el.querySelectorAll('input.not').forEach(function (i) { i.onchange = function () { i.value = O.notDuzelt(i.value); }; });
+    el.querySelectorAll('input.not').forEach(function (i) { i.onchange = function () { i.value = O.notDuzelt(i.value); }; }); gBagla(el);
     var cv = document.getElementById('cevrim');
     if (cv) cv.onclick = async function () {
       var bitti = mesgul(cv, 'Getiriliyor...');
@@ -291,9 +296,9 @@
       alt.map(function (a) { return '<th title="' + esc(a.name) + '">' + esc(a.kisa) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       L.map(function (s) {
         var ilk = alt[0] && s.scale[alt[0].name], hz = ilk && ilk.totalScore != null ? ilk.totalScore : '';
-        return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td><input class="not" data-id="' + s.id + '" data-ilk="' + esc(hz) + '" value="' + esc(hz) + '" placeholder="-"></td>' +
+        return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td>' + notKutu(s.id, hz, hz) + '</td>' +
           alt.map(function (a, k) { var x = s.scale[a.name]; return '<td data-r="' + k + '">' + rozet(x ? x.totalScore : '', true) + '</td>'; }).join('') + '</tr>';
-      }).join('') + '</tbody></table></div>' + imza() + '</div><p class="mut no-print">Hızlı not (0-100 ya da G) bu etkinliğin <b>tüm</b> ölçeklerine ölçüt ölçüt dağıtılır. Yalnızca notunu değiştirdiğin öğrenciler kaydedilir; diğerlerinin puanı değişmez.</p>';
+      }).join('') + '</tbody></table></div>' + imzaOgr() + '</div><p class="mut no-print">Hızlı not (0-100 ya da G) bu etkinliğin <b>tüm</b> ölçeklerine ölçüt ölçüt dağıtılır. Yalnızca notunu değiştirdiğin öğrenciler kaydedilir; diğerlerinin puanı değişmez.</p>';
     else {
       var o = alt.filter(function (a) { return a.name === sec.o; })[0], K = O.kriterler(o), akr = /akran/i.test(o.name), ar = O.aralik(o.scale_type, o.name);
       govde = '<div class="yazdir tek">' + baslik(g, b, esc(o.name), pdfAd(g, b, sec.e, o.name)) + '<p class="kod">Kodlama: ' + esc(O.KODLAMA[o.scale_type] || (ar.min + '-' + ar.max)) + '</p><div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th>' + (akr ? '<th>Değerlendiren</th>' : '') +
@@ -302,7 +307,7 @@
           var x = s.scale[o.name] || {}, gir = x.totalScore === 'G'; // G: girmedi, ölçüt kutuları boş
           return '<tr data-id="' + s.id + '"><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td>' + (akr ? '<td class="mut">' + esc(O.akran(L, s, si)) + '</td>' : '') +
             K.map(function (c, k) { var v = !gir && x[k] != null ? x[k] : ''; return '<td><input class="kr" data-k="' + k + '" inputmode="numeric" data-ilk="' + esc(v) + '" value="' + esc(v) + '"></td>'; }).join('') + '<td>' + rozet(x.totalScore, true) + '</td></tr>';
-        }).join('') + '</tbody></table></div>' + imza() + '</div><p class="mut no-print">Her ölçüte ' + ar.min + '-' + ar.max + ' arası puan yaz. Toplam yüzdeye çevrilir.</p>';
+        }).join('') + '</tbody></table></div>' + imzaOgr() + '</div><p class="mut no-print">Her ölçüte ' + ar.min + '-' + ar.max + ' arası puan yaz. Toplam yüzdeye çevrilir.</p>';
     }
     el.innerHTML = '<div class="panel">' + seciciler(g, ekstra) + govde + (sec.e ? '<div class="btns no-print"><button class="btn o" id="kaydet">Kaydet</button><button type="button" class="btn g" data-indir="pdf">PDF İndir</button><button type="button" class="btn o" data-indir="word">Word İndir</button></div><div id="od"></div>' : '') + '</div>';
     seciciBagla(function () { olcek(el, g, b); });
@@ -312,7 +317,7 @@
     el.querySelectorAll('input.not').forEach(function (i) {
       i.oninput = function () { var tr = i.closest('tr'); alt.forEach(function (a, k) { var r = O.olcekDagit(i.value, a); tr.querySelector('[data-r="' + k + '"]').innerHTML = rozet(r ? r.totalScore : '', true); }); };
       i.onchange = function () { i.value = O.notDuzelt(i.value); };
-    });
+    }); gBagla(el);
     var kb = document.getElementById('kaydet'); if (!kb) return;
     kb.onclick = async function () {
       var bitti = mesgul(kb), hatalar = [], n = 0;

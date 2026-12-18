@@ -328,7 +328,8 @@
       if (!s || /\{\{/.test(s) || k === kendi || gorulen[k]) return false; gorulen[k] = 1; return true;
     });
     B = B.concat(harfli(ib.map(function (s) { return s.replace(/^\s*(\d+|[a-zçğıöşü])\s*[.)-]\s*/i, ''); }), { boy: KUC, sonra: 1 }));
-    B.push(kalinBas('YÜRÜRLÜK: Bu tüzük okul müdürünün onayı ile yürürlüğe girer.', { once: 8, sonra: 8, boy: KUC }));
+    /* YÜRÜRLÜK + yönetim kurulu imzaları + onay kendi sayfasında */
+    B.push(kalinBas('YÜRÜRLÜK: Bu tüzük okul müdürünün onayı ile yürürlüğe girer.', { once: 0, sonra: 12, boy: KUC, yeniSayfa: true, birlikte: true }));
     B[B.length - 1].parca = [{ m: 'YÜRÜRLÜK: ', b: true }, { m: 'Bu tüzük okul müdürünün onayı ile yürürlüğe girer.', b: false }];
     var yk = [P('Yönetim Kurulu', { hiza: 'orta', b: true, once: 6, birlikte: true }), imzaSatiri([[kisi('Başkan'), 'Başkan'], [kisi('Başkan Yardımcısı'), 'Başkan Yardımcısı']], { bosluk: 14 }), imzaSatiri([[kisi('Sekreter'), 'Sekreter'], [kisi('Sayman'), 'Sayman']], { bosluk: 14 })];
     ['Başkan', 'Başkan Yardımcısı', 'Sekreter', 'Sayman'].forEach(function (r) { if (!kisi(r)) uyari.push('Yönetim kurulu imzasında ' + r + ' boş: Üyeler adımında bu görevi bir öğrenciye ver.'); });
