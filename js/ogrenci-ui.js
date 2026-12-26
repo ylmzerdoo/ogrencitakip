@@ -180,6 +180,8 @@
       }).join('') || '<p class="mut">Bu bölümde henüz içerik yok.</p>') + '</div>' +
       '';
     cikisBagla();
+    // listeden açılan içerik: deney sayfası simülasyonu kendiliğinden açar (geri tuşuyla gelinince açmaz)
+    var lst = app.querySelector('.og-liste'); if (lst) lst.addEventListener('click', function (ev) { var a = ev.target.closest('a.og-k'); if (!a) return; var m = /\/ac\/([^\/?#]+)$/.exec(a.getAttribute('href') || ''); try { if (m) sessionStorage.setItem('fen_og_ac', decodeURIComponent(m[1])); } catch (x) {} });
   }
   function bolumAdresi(i, l) {
     var x = D[i], ui = -1, bi = -1;
@@ -245,8 +247,11 @@
       if (b.length >= e.n) tamam = true; if (tamam) K.kayit = { tamam: true };
       var dz = { yuzde: Math.round(Math.min(b.length, e.n) * 100 / e.n), tamam: tamam, konum: e.sn, izlenen: [e] }; cubuk({ yuzde: tamam ? 100 : dz.yuzde, tamam: tamam }); ozet(); K.yaz(dz);
     }
-    function ac() { F.simler.pencere(id, { biten: e, ilerleme: dinle }); }
-    document.getElementById('simAc').onclick = ac; ozet(); ac();
+    /* 2026-12-26 geri tuşu: simülasyon yalnız bölüm listesinden tıklanınca kendiliğinden açılır (fen_og_ac); geri/ileri ile bu sayfaya
+       dönülünce açılmaz (eskiden geçmişteki her deney sayfası simülasyonu yeniden açıyordu). Listeden açılmışsa kapatınca bölüme geri döner. */
+    var listeden = false; try { listeden = sessionStorage.getItem('fen_og_ac') === String(l.id); sessionStorage.removeItem('fen_og_ac'); } catch (x) {}
+    function ac(oto) { F.simler.pencere(id, { biten: e, ilerleme: dinle, kapat: function () { if (oto && listeden) history.back(); } }); }
+    document.getElementById('simAc').onclick = function () { ac(false); }; ozet(); if (listeden) ac(true);
     temizle = function () { var d = document.getElementById('simTam'); if (d && d._sil) d._sil(); };
   }
   function video(i, l, K, geri, alt) {
@@ -448,8 +453,26 @@
         var x = p.detay[qi], r = x.durum === 'dogru' ? 'ok' : x.durum === 'puansiz' ? 'mut' : 'bad';
         return '<div class="q-son ' + x.durum + '"><b>' + (q.number || qi + 1) + '.</b> ' + esc(String(q.question || '').slice(0, 90)) +
           '<span class="' + r + '">' + (x.durum === 'dogru' ? '✓ ' + esc(x.cevap) : x.durum === 'puansiz' ? 'Puanlanmadı' : (x.cevap ? '✗ ' + esc(x.cevap) : 'Boş') + ' · Doğru: ' + esc(x.dogruCevap)) + '</span></div>';
-      }).join('') + '</div><div class="btns"><a class="btn o" href="' + geri + '">Bölüme dön</a></div>';
+      }).join('') + '</div>' +
+      '<div class="panel cevap-anahtari"><h3 style="margin-top:0">Cevap anahtarı</h3><div class="ca-liste">' + Q.map(function (q, qi) {
+        var x = p.detay[qi]; return '<span class="ca ' + x.durum + '"><b>' + (q.number || qi + 1) + '</b> ' + (x.dogruCevap ? esc(x.dogruCevap) : '–') + '</span>';
+      }).join('') + '</div></div>' +
+      '<div class="panel siralama" id="qSira"><h3 style="margin-top:0">Sıralaman</h3><p class="mut">Yükleniyor...</p></div>' +
+      '<div class="btns"><a class="btn o" href="' + geri + '">Bölüme dön</a></div>';
     cikisBagla();
+    var d = S.dersler[i], zam = null;
+    async function sira() {
+      var el = document.getElementById('qSira'); if (!el) { clearInterval(zam); return; }
+      try {
+        var R = OG.quizSiralama(await V.quizHerkes(l.id), d.ogrenci.id, d.sube); el = document.getElementById('qSira'); if (!el) return;
+        el.innerHTML = '<h3 style="margin-top:0">Sıralaman</h3>' + (!R ? '<p class="mut">Sonucun henüz sıralamaya girmedi.</p>' :
+          '<div class="sira-kutu">' + (R.sube ? '<div><span class="sira-no">' + R.sube.sira + '.</span><span class="mut">' + esc(OG.subeKisa(d.sube)) + ' şubesinde ' + R.sube.n + ' öğrenci içinde</span></div>' : '') +
+          '<div><span class="sira-no">' + R.genel.sira + '.</span><span class="mut">Quizi çözen ' + R.genel.n + ' öğrenci içinde</span></div></div>' +
+          '<p class="mut" style="font-size:13px">Ortalama: %' + R.ort + ' · Senin puanın: %' + R.ben + '. Quizi çözen sayısı arttıkça sıralaman güncellenir.</p>');
+      } catch (e) { el.innerHTML = '<h3 style="margin-top:0">Sıralaman</h3><p class="bad">Sıralama okunamadı: ' + esc(e.message) + '</p>'; }
+    }
+    sira(); zam = setInterval(sira, 30000);
+    temizle = function () { clearInterval(zam); };
   }
 
   /* ---------- sonuçlar ---------- */

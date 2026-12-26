@@ -79,6 +79,8 @@
   Veri.prototype.quizSonucu = async function (ogrId, icerikId) {
     return OG.sonDeneme(hata(await this.c.from('quiz_results').select('*').eq('student_id', ogrId).eq('content_id', icerikId)) || []);
   };
+  // bir quizi bitiren bütün öğrencilerin sonuçları (sıralama için; yalnız puan, şube ve öğrenci kimliği)
+  Veri.prototype.quizHerkes = async function (icerikId) { return hata(await this.c.from('quiz_results').select('student_id, branch, grade, score, correct_count, total_questions, is_finished, finished_at').eq('content_id', icerikId)) || []; };
   Veri.prototype.quizSonuclarim = async function (ogrId) { return hata(await this.c.from('quiz_results').select('*').eq('student_id', ogrId)) || []; };
   Veri.prototype.quizKaydet =async function (satir) { hata(await this.c.from('quiz_results').insert([satir])); };
 

@@ -467,3 +467,13 @@ body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;paddin
 .not-kutu{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.not-kutu input.not{width:4.2em;text-align:center}
 .g-btn{min-width:34px;min-height:34px;padding:0 6px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;color:#334155;font-weight:700;cursor:pointer;touch-action:manipulation}.g-btn:active{background:#e2e8f0}
 @media print{.g-btn{display:none}}
+
+/* 2026-12-26 quiz sonucu: cevap anahtarı ve sıralama */
+.ca-liste{display:flex;flex-wrap:wrap;gap:6px}
+.ca{display:inline-flex;align-items:center;gap:6px;min-width:58px;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-size:15px}
+.ca b{color:#475569;font-weight:600}
+.ca.dogru{border-color:#86efac;background:#f0fdf4}
+.ca.yanlis,.ca.bos{border-color:#fca5a5;background:#fef2f2}
+.sira-kutu{display:flex;flex-wrap:wrap;gap:12px}
+.sira-kutu>div{flex:1 1 180px;display:flex;flex-direction:column;align-items:center;padding:12px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;text-align:center}
+.sira-no{font-size:34px;font-weight:700;color:#1e4e8c;line-height:1.1}

@@ -87,18 +87,13 @@
     return v && Array.isArray(v.questions) ? v.questions : [];
   }
 
-  /* İçerik sırası ve kilit (eski openContentList): bölümde video → slayt → (pdf) → deney → quiz.
-     Bir türün içerikleri bitmeden sonraki tür, aynı türde önceki bitmeden sonraki açılmaz. */
+  /* İçerik sırası (eski openContentList): bölümde video → slayt → (pdf) → deney → quiz.
+     2026-12-26: zincir kilidi kaldırıldı (kullanıcı kararı): her içerik her zaman ve tekrar tekrar açılır; yalnız sıra önerisi kalır.
+     Quiz yine tek deneme (quiz ekranı bitmiş sonucu gösterir). */
   var SIRA = ['video', 'pptx', 'pdf', 'experiment', 'quiz'];
   function erisim(dersler, bitti) {
     var liste = dersler.slice().sort(function (a, b) { return (SIRA.indexOf(a.type) - SIRA.indexOf(b.type)) || ((a.sort_order || 0) - (b.sort_order || 0)); });
-    var acik = true, neden = '';
-    var AD = { video: 'videoları', pptx: 'slaytları', pdf: 'PDF\'leri', experiment: 'deneyleri', quiz: 'quizleri' };
-    return liste.map(function (l) {
-      var r = { ders: l, kilitli: !acik, neden: acik ? '' : neden, bitti: !!bitti[l.id] };
-      if (acik && !bitti[l.id]) { acik = false; neden = 'Önce "' + l.title + '" bitmeli.'; }
-      return r;
-    });
+    return liste.map(function (l) { return { ders: l, kilitli: false, neden: '', bitti: !!bitti[l.id] }; });
   }
 
   /* Quiz puanı. Eski hata: doğru cevabı girilmemiş soru öğrenciye yanlış sayılıyordu. Burada puanlanmaz. */
@@ -119,6 +114,17 @@
   // birden çok bitmiş deneme varsa en sonuncusu (eski maybeSingle birden fazla kayıtta hata veriyordu)
   function sonDeneme(satirlar) {
     return (satirlar || []).filter(function (r) { return r.is_finished !== false; }).sort(function (a, b) { return String(b.finished_at || '').localeCompare(String(a.finished_at || '')); })[0] || null;
+  }
+  /* Quiz sıralaması (2026-12-26): quizi bitiren her öğrencinin son denemesi; puanı yüksek olan önde, eşit puan aynı sırada (1, 2, 2, 4).
+     satirlar: quiz_results (student_id, branch, score); dön: { genel: {sira, n}, sube: {sira, n} | null, ort, ben } */
+  function quizSiralama(satirlar, ogrId, sube) {
+    var son = {};
+    (satirlar || []).forEach(function (r) { if (r.is_finished === false || r.student_id == null) return; var k = String(r.student_id), o = son[k]; if (!o || String(r.finished_at || '') > String(o.finished_at || '')) son[k] = r; });
+    var L = Object.keys(son).map(function (k) { return son[k]; }), puan = function (r) { var n = parseFloat(r.score); return isNaN(n) ? 0 : n; };
+    var ben = son[String(ogrId)]; if (!ben) return null;
+    function sira(liste) { var p = puan(ben); return { sira: 1 + liste.filter(function (r) { return puan(r) > p; }).length, n: liste.length }; }
+    var sk = sube ? subeKisa(sube) : '', SL = sk ? L.filter(function (r) { return subeKisa(r.branch) === sk; }) : [];
+    return { genel: sira(L), sube: SL.length ? sira(SL) : null, ort: L.length ? Math.round(L.reduce(function (a, r) { return a + puan(r); }, 0) / L.length) : null, ben: puan(ben) };
   }
 
   /* Sonuçlar */
@@ -176,7 +182,7 @@
   }
   function youtubeId(url) { var m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/); return m ? m[1] : ''; }
 
-  var API = { normAd: normAd, subeKisa: subeKisa, girisEsle: girisEsle, okullar: okullar, bransKartlari: bransKartlari, uniteAdi: uniteAdi, bolumAdi: bolumAdi, icerikleriYerlestir: icerikleriYerlestir, turDuz: turDuz, quizVeri: quizVeri, erisim: erisim, quizPuanla: quizPuanla, pdfQuiz: pdfQuiz, kirpmaVar: kirpmaVar, siklar: siklar, sonDeneme: sonDeneme,
+  var API = { normAd: normAd, subeKisa: subeKisa, girisEsle: girisEsle, okullar: okullar, bransKartlari: bransKartlari, uniteAdi: uniteAdi, bolumAdi: bolumAdi, icerikleriYerlestir: icerikleriYerlestir, turDuz: turDuz, quizVeri: quizVeri, erisim: erisim, quizPuanla: quizPuanla, pdfQuiz: pdfQuiz, kirpmaVar: kirpmaVar, siklar: siklar, sonDeneme: sonDeneme, quizSiralama: quizSiralama,
     quizSonuclari: quizSonuclari, etkinlikSonuclari: etkinlikSonuclari, rozet: rozet, kayittan: kayittan, simKaydi: simKaydi, kayda: kayda, bolumYuzde: bolumYuzde, youtubeId: youtubeId };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.FEN = Object.assign(root.FEN || {}, { ogrenci: API });
