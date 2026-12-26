@@ -356,7 +356,7 @@
     /* 2026-12-18: SONUÇLAR quiz ve etkinlik ölçeği sonuçlarından (ogretmen.sonucDoldur) */
     if (metin && O.sonucDoldur) metin = O.sonucDoldur(metin, L, V.d.etkinlikler[g] || [], sec.u, sec.b).metin;
     var rp = document.getElementById('rp'); if (!rp) return;
-    rp.innerHTML = '<div class="yazdir tek">' + baslik(g, b, 'Analiz raporu') + '<p>Ünite: <b>' + esc(sec.u) + '</b> · Bölüm: <b>' + esc(sec.b) + '</b><br>Mevcut: ' + L.length + ' · Quiz ort.: ' + (r.quizOrt == null ? '-' : r.quizOrt) + ' · Ölçek ort.: ' + (r.olcekOrt == null ? '-' : '%' + r.olcekOrt) + '</p>' +
+    rp.innerHTML = '<div class="yazdir tek">' + basGizli(g, b, 'Analiz raporu') + '<p><span class="ekranda-gizli">Ünite: <b>' + esc(sec.u) + '</b> · Bölüm: <b>' + esc(sec.b) + '</b><br></span>Mevcut: ' + L.length + ' · Quiz ort.: ' + (r.quizOrt == null ? '-' : r.quizOrt) + ' · Ölçek ort.: ' + (r.olcekOrt == null ? '-' : '%' + r.olcekOrt) + '</p>' +
       '<table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Quiz</th><th>Ölçek</th><th>Genel</th></tr></thead><tbody>' +
       r.satirlar.map(function (s) { return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td>' + rozet(s.quiz) + '</td><td>' + rozet(s.olcek, true) + '</td><td>' + rozet(s.genel) + '</td></tr>'; }).join('') +
       '</tbody></table><p class="mut" style="font-size:12px">Genel = quiz ve ölçek ortalamasının yarı yarıya toplamı (biri yoksa diğeri).</p>' +

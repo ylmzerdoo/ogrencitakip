@@ -483,6 +483,6 @@ body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;paddin
 .sok-hepsi td{background:#eef4ff;font-weight:600}
 
 /* 2026-12-26 not girişi: başlık ekranda gizli (belgede görünür), telefonda tablo kendi içinde kaymaz, sayfa kayar */
-.bas.ekranda-gizli{display:none}body.belge-cikti .bas.ekranda-gizli{display:block}
-@media print{.bas.ekranda-gizli{display:block!important}}
-@media (max-width:700px){main .yazdir .scroll{max-height:none;overflow-y:visible;overflow-x:auto}main .yazdir table.t2 td,main .yazdir table.t2 th{padding:3px 4px}main .yazdir table.t2 td:first-child{width:1%;white-space:nowrap}main .yazdir table.t2 td[style*="left"]{white-space:normal;word-break:break-word}}
+.ekranda-gizli{display:none}body.belge-cikti .ekranda-gizli{display:revert}
+@media print{.ekranda-gizli{display:revert!important}}
+@media (max-width:700px){main .yazdir .scroll{max-height:none;overflow-y:visible;overflow-x:auto}main .yazdir table.t2 td,main .yazdir table.t2 th{padding:3px 4px}main .yazdir table.t2 td:first-child{width:1%;white-space:nowrap}main .yazdir table.t2 td[style*="left"]{white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:none;min-width:6.5em}main .yazdir .not-kutu{gap:3px}main .yazdir .not-kutu input.not{width:2.9em;padding:4px 2px;min-height:34px}main .yazdir .g-btn{min-width:28px;padding:0 4px}main .yazdir input.kr{width:2.4em;padding:4px 1px}main .yazdir table.t2 th{padding:4px 2px;font-size:10.5px;line-height:1.15;white-space:normal;overflow-wrap:normal;word-break:normal}main .yazdir table.t2 th:first-child{white-space:nowrap}main .yazdir table.t2 td{padding:3px 2px}main .yazdir .rz{min-width:0;padding:1px 4px;font-size:11px}main .yazdir table.t2 td:first-child,main .yazdir table.t2 th:first-child{font-size:12px}}
