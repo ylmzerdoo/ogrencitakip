@@ -196,7 +196,10 @@
     function kisiYaz(k) { return k.ad ? (k.sinif ? k.sinif + ' ' : '') + k.ad : NOK; }
     var kisiler = hz.map(function (s) { var i = s.search(/\s[-–]\s/); return i > 0 ? { ad: bos(s.slice(0, i)), brans: bos(s.slice(i + 3)) } : { ad: s, brans: '' }; });
     function imzalar(o) {
-      var n = kisiler.length, sut = Math.min(n, 3), w = G / sut, satir = [];
+      /* tek hazırlayan: sağ yarıda tarih + imza boşluğu + ad (tarih adla aynı sütunda, kaymaz); çokta tarih son sütunun üstünde */
+      var n = kisiler.length, sut = Math.max(2, Math.min(n, 3)), w = G / sut, satir = [];
+      if (o && o.tarih) satir.push({ h: new Array(sut).fill(0).map(function (_, c) { return H([P(c === sut - 1 ? o.tarih : '', { hiza: 'orta' })]); }) });
+      if (n === 1) { satir.push({ h: [H([P('')]), H([P('', { once: 22 }), P(kisiler[0].ad, { hiza: 'orta' }), P(kisiler[0].brans ? kisiler[0].brans + ' Öğretmeni' : 'Öğretmen', { hiza: 'orta', b: true })])] }); return { t: 'tablo', gen: [w, w], kenar: false, sonra: 0, satirlar: satir }; }
       for (var i = 0; i < n; i += sut) {
         var grup = kisiler.slice(i, i + sut); while (grup.length < sut) grup.push(null);
         satir.push({ h: grup.map(function (k) { return H(k ? [P('', { once: (o && o.bosluk) || 14 }), P(k.ad, { hiza: 'orta' }), P(k.brans ? k.brans + ' Öğretmeni' : 'Öğretmen', { hiza: 'orta', b: true })] : [P('')]); }) });
@@ -213,12 +216,11 @@
       else if (saat) saatY = ' saat ' + (F.kulupYon ? F.kulupYon.saatYaz(saat) : saat);
       B.push(P(uzunTarih(D.tarih) + ' günü' + saatY + (bos(D.yer) ? ' ' + bos(D.yer) + (/(da|de|ta|te)$/i.test(bos(D.yer)) ? '' : (F.evrak && F.evrak.bulunma ? F.evrak.bulunma(bos(D.yer)).slice(bos(D.yer).length) : 'da')) : '') + ' “' + prog + '”nı sunmak istiyoruz.', { ilk: 35.4, sonra: 6 }));
       B.push(P('Gereğini bilgilerinize arz ederiz.', { ilk: 35.4, sonra: 4 }));
-      B.push(P(tarihYaz(D.dilekceTarihi || D.tarih), { hiza: 'sag', sonra: 4 }));
-      B.push(imzalar());
+      B.push(imzalar({ tarih: tarihYaz(D.dilekceTarihi || D.tarih) }));
       B.push(P('PROGRAM AKIŞI', { hiza: 'sol', b: true, once: 18, sonra: 6, birlikte: true }));
       akis.forEach(function (a, i) { B.push(P(a.tur + (a.baslik ? ' (' + a.baslik + ')' : '') + (a.ogrenci ? ' – ' + (a.sinif ? a.sinif + ' ' : '') + a.ogrenci : ''), { asili: { no: (i + 1) + '.', gen: 21.3 }, sonra: 2, satirBirlikte: true })); });
       if (sunucular.some(function (k) { return k.ad; })) B.push(P((sunSay === 2 ? 'Sunucular: ' : 'Sunucu: ') + sunucular.map(kisiYaz).join(', '), { once: 6, sonra: 2 }));
-      B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(tarihYaz(D.dilekceTarihi || D.tarih), { hiza: 'orta' }), P(bos(D.mudur), { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+      B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(tarihYaz(D.dilekceTarihi || D.tarih), { hiza: 'orta' }), P(bos(D.mudur), { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     }
     if (parca.kapak) {
       B.push(sayfa(P(bos(D.yil) + ' EĞİTİM-ÖĞRETİM YILI', { hiza: 'orta', b: true, boy: 16, once: 150 })));
@@ -231,20 +233,19 @@
     if (parca.sunucu) {
       B.push(sayfa(P(okulU, { hiza: 'orta', b: true })));
       B.push(P(adU + ' PROGRAMI', { hiza: 'orta', b: true, sonra: sunSay === 2 ? 4 : 14 }));
-      if (sunSay === 2) B.push(P('1. Sunucu: ' + kisiYaz(sunucular[0]) + '     2. Sunucu: ' + kisiYaz(sunucular[1]), { hiza: 'orta', sonra: 12 }));
+      if (sunSay === 2) { B.push(P('1. Sunucu: ' + kisiYaz(sunucular[0]), { hiza: 'orta' })); B.push(P('2. Sunucu: ' + kisiYaz(sunucular[1]), { hiza: 'orta', sonra: 12 })); }
       var sira = 0;
-      function sp(m, o) { var p = P(m, o); if (sunSay === 2) p.parca.unshift({ m: (sira % 2 + 1) + '. Sunucu: ', b: true }); return p; }
+      function sp(m, o) { var p = P(m, o); if (sunSay === 2) p.parca.unshift({ m: (sira % 2 + 1) + '. Sunucu: ', b: true }); sira++; return p; }
       B.push(sp('Sayın müdürüm, değerli öğretmenlerim, sevgili öğrenci arkadaşlarım,', { sonra: 6 }));
       B.push(sp('Bugün burada ' + ad + ' programı için toplanmış bulunmaktayız.' + (D.slogan ? ' ' + bos(D.slogan) : ''), { ilk: sunSay === 2 ? 0 : 35.4, sonra: 6 }));
-      sira++;
       akis.forEach(function (a) {
         var tur = turTanı(a.tur), ilkG = sunSay === 2 ? 0 : 35.4, kim = a.ogrenci ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(a.ogrenci, 'i') : (/^(siir|yazi|soz|sunu)$/.test(tur) ? '……. sınıfından ' + NOK + '’i' : '');
-        if (tur === 'acilis') { B.push(sp('Şimdi sizleri, başta Türkiye Cumhuriyeti’nin kurucusu Gazi Mustafa Kemal ATATÜRK ve silah arkadaşları olmak üzere, vatanımızın bağımsızlığı ve birliği uğruna canlarını feda eden aziz şehitlerimiz için bir dakikalık saygı duruşuna, ardından İstiklal Marşı’mızı okumaya davet ediyorum.', { ilk: ilkG, sonra: 10 })); sira++; return; }
-        if (tur === 'kapanis') { B.push(sp('Programımız burada sona ermiştir. Katılımınız ve bizi dinlediğiniz için teşekkür ederiz.', { ilk: ilkG, once: 4, sonra: 6 })); sira++; return; }
+        if (tur === 'acilis') { B.push(sp('Şimdi sizleri, başta Türkiye Cumhuriyeti’nin kurucusu Gazi Mustafa Kemal ATATÜRK ve silah arkadaşları olmak üzere, vatanımızın bağımsızlığı ve birliği uğruna canlarını feda eden aziz şehitlerimiz için bir dakikalık saygı duruşuna, ardından İstiklal Marşı’mızı okumaya davet ediyorum.', { ilk: ilkG, sonra: 10 })); return; }
+        if (tur === 'kapanis') { B.push(sp('Programımız burada sona ermiştir. Katılımınız ve bizi dinlediğiniz için teşekkür ederiz.', { ilk: ilkG, once: 4, sonra: 6 })); return; }
         if (tur === 'konusma') {
           var kon = bos(a.ogrenci || D.konusmaci);
           B.push(sp('Günün anlam ve önemini belirten konuşmayı yapmak üzere ' + (kon ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(kon, 'i') : NOK + '’i') + ' kürsüye davet ediyorum.', { ilk: ilkG, sonra: 3, birlikte: true }));
-          B.push(sp('*** ' + (kon ? ekli(kon, 'e') : NOK + '’e') + ' teşekkür ediyoruz.', { ilk: ilkG, sonra: 10 })); sira++; return;
+          B.push(sp('*** ' + (kon ? ekli(kon, 'e') : NOK + '’e') + ' teşekkür ediyoruz.', { ilk: ilkG, sonra: 10 })); return;
         }
         var bas = a.baslik ? '“' + UP(a.baslik) + '” ' : '';
         if (tur === 'video') B.push(sp(bas ? bas + 'adlı videoyu izliyoruz.' : 'Şimdi hazırladığımız videoyu izliyoruz.', { ilk: ilkG, sonra: 10 }));
@@ -254,7 +255,6 @@
           B.push(sp(kim + ' ' + bas + fiil + ' için ' + (/^(siir|yazi|soz)$/.test(tur) ? 'kürsüye' : 'sahneye') + ' davet ediyorum.', { ilk: ilkG, sonra: 3, birlikte: true }));
           B.push(sp('*** ' + (kim === 'öğrencilerimizi' ? 'Arkadaşlarımıza' : 'Arkadaşımıza') + ' teşekkür ediyoruz.', { ilk: ilkG, sonra: 10 }));
         }
-        sira++;
       });
       if (!akis.some(function (a) { return turTanı(a.tur) === 'kapanis'; })) B.push(sp('Programımız burada sona ermiştir. Katılımınız için teşekkür ederiz.', { ilk: sunSay === 2 ? 0 : 35.4, once: 4 }));
     }

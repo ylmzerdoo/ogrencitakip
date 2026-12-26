@@ -432,7 +432,7 @@
         { t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: dB < 12 ? 6 : 12, satirlar: [{ h: [H(P('', { boy: dB })), H([P(bsk, { hiza: 'orta', boy: dB }), P(D.DERS + ' Zümre Başkanı', { hiza: 'orta', boy: dB })])] }] },
         P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 4, birlikte: true, boy: dB })];
       gun.forEach(function (g, i) { L.push(P(g, { asili: { no: (i + 1) + '.', gen: ASILI }, sonra: 0, satirBirlikte: true, boy: dB, birlikte: i === gun.length - 1 })); });
-      return L.concat(butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: dB < 12 ? 8 : 12, boy: dB }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 4, boy: dB }), P(D.MUDUR, { hiza: 'orta', once: 10, boy: dB }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: dB })]));
+      return L.concat(butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: dB < 12 ? 8 : 12, boy: dB }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 4, boy: dB }), P(D.MUDUR, { hiza: 'orta', once: dB < 12 ? 24 : 30, boy: dB }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: dB })]));
     }
     function satir(s, boy, girinti) { return Math.max(1, Math.ceil(String(s || '').length * 0.5 * boy / (G - (girinti || 0)))); }
     var BOYLAR = [12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5], dL = null;
@@ -469,23 +469,18 @@
     });
     gevset(gruplar, olc);
     // --- imzalar: 3'lü ızgara, ad üstünde imza boşluğu; UYGUNDUR/müdür aynı blokta ---
+    /* 2026-12-26: tek satır, resmî protokol sırası (soldan sağa makam artar): üyeler, zümre başkanı, müdür yardımcısı */
     var imz = [];
-    if (yrd) imz.push([yrd, 'Müdür Yardımcısı']);
-    if (bsk) imz.push([bsk, 'Zümre Başkanı']);
     uyeler.forEach(function (u) { imz.push([u, D.DERS + ' Öğretmeni']); });
-    var IB = [], w3 = G / 3, satirlar = [];
-    for (var i = 0; i < imz.length; i += 3) {
-      var r = imz.slice(i, i + 3), h = [];
-      // eksik sütunlar ortalansın: 1 kişi ortada, 2 kişi ilk iki sütunda değil kenarlarda
-      var yerl = r.length === 1 ? [null, r[0], null] : r.length === 2 ? [r[0], null, r[1]] : r;
-      yerl.forEach(function (k) { h.push(H(k ? [P('', { once: 0, sonra: 0, boy: BOY }), P('', { boy: BOY }), P(k[0], { hiza: 'orta', boy: 11 }), P(k[1], { hiza: 'orta', boy: 11, b: true })] : [P('')])); });
-      satirlar.push({ h: h });
-    }
+    if (bsk) imz.push([bsk, 'Zümre Başkanı']);
+    if (yrd) imz.push([yrd, 'Müdür Yardımcısı']);
+    var IB = [], nS = Math.max(imz.length, 1), w3 = G / nS, satirlar = [], ib = nS <= 4 ? 11 : nS <= 6 ? 10 : 9;
+    if (imz.length) satirlar.push({ h: imz.map(function (k) { return H([P('', { once: 0, sonra: 0, boy: BOY }), P('', { boy: BOY }), P(k[0], { hiza: 'orta', boy: ib }), P(k[1], { hiza: 'orta', boy: ib, b: true })]); }) });
     // imzalar yeni sayfaya yalnız düşmesin: son karar imza bloğuyla birlikte
     for (var s = B.length - 1; s >= 0 && B[s].t === 'p' && B[s].asili; s--) { B[s].birlikte = true; if (B[s].asili.no !== '•') break; }
     IB.push(P('', { once: 12 }));
-    if (satirlar.length) IB.push({ t: 'tablo', gen: [w3, w3, w3], kenar: false, sonra: 6, satirlar: satirlar });
-    IB = IB.concat([P('UYGUNDUR', { hiza: 'orta', b: true, once: 12 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
+    if (satirlar.length) IB.push({ t: 'tablo', gen: new Array(nS).fill(w3), kenar: false, sonra: 6, satirlar: satirlar });
+    IB = IB.concat([P('UYGUNDUR', { hiza: 'orta', b: true, once: 12 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
     B = B.concat(butun(IB));
     return { bloklar: B, eksik: Object.keys(eksik), sayac: sayac, kisiler: kisiler };
   }
@@ -497,6 +492,23 @@
   var SOK_DONEM = { '1b': '1. Dönem', '2b': '2. Dönem', ys: 'Sene Sonu' };
   var SOK_NO = { '1b': '1', '2b': '2', ys: '3' };
   function sokTur(t) { return String(t || '1b').replace(/-8$/, ''); }
+  /* 2026-12-26 ŞÖK öğrenci değerlendirmesi seçimle: her sütun için [etiket, tabloya yazılan cümle]; ilk seçenek varsayılan.
+     Çözüm sütununda '' = başarıya göre kendiliğinden. sokDeg(secim) → tablonun 8 değerlendirme hücresi. */
+  var SOK_SECIM = [
+    { k: 'kis', ad: 'Kişilik', s: [['Aktif, dürüst', 'Aktif, dürüst, iyi huylu birisidir.'], ['Sakin, saygılı', 'Sakin ve saygılı bir öğrencidir.'], ['Sessiz, içine kapanık', 'Sessiz, içine kapanık, saygılı bir öğrencidir.'], ['Dışa dönük, sosyal', 'Dışa dönük, sosyal bir öğrencidir.'], ['Çekingen', 'Çekingen bir öğrencidir; kendini ifade etmekte zorlanır.'], ['Hareketli', 'Hareketli, enerjik bir öğrencidir.'], ['Lider', 'Liderlik özellikleri olan, sorumluluk alan bir öğrencidir.'], ['Davranış sorunu', 'Davranış problemleri olan birisidir.']] },
+    { k: 'bes', ad: 'Beslenme', s: [['Dikkat eder', 'Beslenme durumuna dikkat eder.'], ['Normal', 'Beslenme durumu normaldir.'], ['Düzensiz', 'Beslenme düzeni düzensizdir.'], ['Yetersiz', 'Beslenmesi yetersizdir.']] },
+    { k: 'sag', ad: 'Sağlık', s: [['Şikâyeti yok', 'Şikâyeti yoktur.'], ['Takipte', 'Sağlık durumu takip edilmektedir.'], ['Kronik rahatsızlık', 'Kronik rahatsızlığı vardır.'], ['Sağlık sorunu var', 'Sağlık sorunu vardır.']] },
+    { k: 'sos', ad: 'Sosyal ilişkiler', s: [['İyi', 'Arkadaşları ile ilişkileri iyidir.'], ['Çok iyi', 'Arkadaşları ile ilişkileri pek iyidir, sevilen birisidir.'], ['Orta', 'Arkadaşları ile ilişkileri normaldir.'], ['Zayıf', 'Arkadaş ilişkilerinde sorun yaşamaktadır.']] },
+    { k: 'eko', ad: 'Ekonomik', s: [['Orta', 'Ekonomik durumu normaldir.'], ['İyi', 'Ekonomik durumu iyidir.'], ['Kötü', 'Ekonomik durumu zayıftır.']] },
+    { k: 'bas', ad: 'Başarı', s: [['Orta', 'Başarı durumu normaldir.'], ['İyi', 'Ders başarısı iyidir.'], ['Kötü', 'Ders başarısı düşüktür.']] },
+    { k: 'coz', ad: 'Çözüm', s: [['Başarıya göre', ''], ['Daha çok ders çalışmalı', 'Daha çok ders çalışmalı.'], ['Başarısını sürdürmeli', 'Mevcut başarısını sürdürmeli.'], ['Destekleme kursuna katılmalı', 'Destekleme ve yetiştirme kursuna katılmalı.'], ['Rehberlik servisine yönlendirilmeli', 'Rehberlik servisine yönlendirilmeli.'], ['Veli ile görüşülmeli', 'Veli ile görüşülmeli.'], ['Sosyal etkinliklere katılmalı', 'Sosyal etkinliklere katılması sağlanmalı.']] },
+    { k: 'gor', ad: 'Görevli', s: [['—', ''], ['Sınıf Rehber Öğretmeni', 'Sınıf Rehber Öğretmeni'], ['Okul Rehber Öğretmeni', 'Okul Rehber Öğretmeni'], ['Ders Öğretmenleri', 'Ders Öğretmenleri'], ['Okul İdaresi', 'Okul İdaresi']] }];
+  function sokDeg(sec) {
+    sec = sec || {};
+    var d = SOK_SECIM.map(function (c) { var i = +sec[c.k] || 0; return (c.s[i] || c.s[0])[1]; });
+    if (!d[6]) { var b = +sec.bas || 0; d[6] = b === 1 ? 'Mevcut başarısını sürdürmeli.' : b === 2 ? 'Destekleme ve yetiştirme kursuna katılmalı.' : 'Daha çok ders çalışmalı.'; }
+    return d;
+  }
   var SOK_BASLIK = ['Okul No', 'Öğrencinin Adı Soyadı', 'Kişilik durumu değerlendirmesi', 'Beslenme durumu değerlendirmesi', 'Sağlık durumu değerlendirmesi', 'Sosyal ilişkiler değerlendirmesi', 'Ekonomik durumu değerlendirmesi', 'Başarı durumu değerlendirmesi', 'Problemin çözümü için ne yapılacağı', 'Görevli personel, birim'];
   var VARSAYILAN_SOK_DILEKCE = '{{TARIH}} tarihinde saat {{SAAT}}’de {{SINIF}} sınıfı {{DONEM}} Şube Öğretmenler Kurulu (ŞÖK) toplantısının aşağıda belirtilen gündem maddeleri esas alınarak yapılması istenmektedir.';
   var VARSAYILAN_SOK_GIRIS = '{{OKUL}} {{SINIF}} sınıfı şube öğretmenleri, 2089 sayılı Tebliğler Dergisi’nde yayımlanan eğitim ve öğretim çalışmalarının planlı yürütülmesine ilişkin yönerge gereğince yukarıda belirtilen yer, tarih ve saatte toplanarak tespit ettiği gündem maddelerini görüşüp aşağıdaki kararları almıştır.';
@@ -651,7 +663,7 @@
     B.push({ t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: 18, satirlar: [{ h: [H(P('')), H([P(dTar, { hiza: 'orta' }), P(rehber, { hiza: 'orta', once: 24 }), P(D.SINIF + ' Sınıfı Rehber Öğretmeni', { hiza: 'orta' })])] }] });
     B.push(P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 6, birlikte: true }));
     m.gundem.forEach(function (g, i) { B.push(P(pyaz(g), { asili: { no: (i + 1) + '.', gen: ASILI }, satirBirlikte: true })); });
-    B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(dTar, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+    B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(dTar, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     // --- tutanak ---
     [D.YIL + ' EĞİTİM-ÖĞRETİM YILI', okulU, sinU + ' SINIFI', donU + ' ŞUBE ÖĞRETMENLER KURULU TOPLANTI TUTANAĞI'].forEach(function (s, i) { B.push(P(s, { hiza: 'orta', b: true, yeniSayfa: i === 0, birlikte: true, sonra: i === 3 ? 12 : 0 })); });
     var bilgi = [['Toplantı No', D.NO], ['Toplantı Tarihi', D.TARIH], ['Toplantı Saati', D.SAAT], ['Toplantı Yeri', D.YER]];
@@ -673,7 +685,8 @@
       { baslik: true, h: bas.map(function (s) { return H(hp(s, { b: true, boy: 8 }), { dolgu: 'D9D9D9' }); }) }];
     if (!og.length) { uyari.push('Şubede kayıtlı öğrenci yok: değerlendirme tablosu boş satırla çıktı.'); og = [{ no: '', ad: '' }]; }
     og.forEach(function (o, i) {
-      var e = orn.length ? orn[i % orn.length] : [];
+      // öğretmenin formda seçtiği değerlendirme (o.deg: 8 yazı) önce gelir; seçilmeyen hücreye örnek yazı
+      var e0 = orn.length ? orn[i % orn.length] : [], e = Array.isArray(o.deg) ? o.deg.map(function (s, c) { return bos(s) ? s : (e0[c] || ''); }) : e0;
       TS.push({ h: [H(hp(String(o.no || ''))), H(hp(UP(o.ad || ''), { hiza: 'sol' }))].concat([0, 1, 2, 3, 4, 5, 6, 7].map(function (c) { return H(hp(pyaz(e[c] || ''), { hiza: 'sol', boy: 8 })); })) });
     });
     B.push({ t: 'tablo', bolum: 'yatay', gen: gen, kenar: true, sonra: 6, satirlar: TS });
@@ -693,7 +706,7 @@
     kisiler.forEach(function (k) { satir(unvanYaz(k), k.ad); });
     if (D.OKUL_REHBER && D.OKUL_REHBER !== rehber) satir('Okul Rehber Öğretmeni', D.OKUL_REHBER);
     B = B.concat(butun([P('', { once: 6 }), { t: 'tablo', gen: [200, 160, G - 360], kenar: true, sonra: 6, satirlar: KS },
-      P('UYGUNDUR', { hiza: 'orta', b: true, once: 18 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+      P('UYGUNDUR', { hiza: 'orta', b: true, once: 18 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     if (!rehber) eksik.SINIF_REHBERI = 1;
     return { bloklar: B, eksik: Object.keys(eksik), sayac: sayac, kisiler: kisiler.map(function (k) { return k.ad; }), uyari: uyari };
   }
@@ -833,7 +846,7 @@
     ogrenciOku: function (s) { return satirlar(s).filter(function (x) { return bos(x); }).map(function (x) { var r = x.split('|').map(bos); while (r.length < 8) r.push(''); return r.slice(0, 8); }); }
   };
 
-  F.toplanti = { hazirla: hazirla, bosYer: bosYer, soyletir: soyletir, artikMi: artikMi, SAYFA_Y: SAYFA_Y, SOK_DONEM: SOK_DONEM, SOK_BASLIK: SOK_BASLIK, sokTur: sokTur, normSok: normSok, bransAnahtar: bransAnahtar, benzer: benzer,
+  F.toplanti = { hazirla: hazirla, bosYer: bosYer, soyletir: soyletir, artikMi: artikMi, SAYFA_Y: SAYFA_Y, SOK_DONEM: SOK_DONEM, SOK_BASLIK: SOK_BASLIK, SOK_SECIM: SOK_SECIM, sokDeg: sokDeg, sokTur: sokTur, normSok: normSok, bransAnahtar: bransAnahtar, benzer: benzer,
     VARSAYILAN_SOK_DILEKCE: VARSAYILAN_SOK_DILEKCE, VARSAYILAN_SOK_GIRIS: VARSAYILAN_SOK_GIRIS,
     TURLER: TURLER, SAYFA: SAYFA, HUCRE: HUCRE, normMetin: normMetin, ayristir: ayristir, denetle: denetle, degerler: degerler, bloklar: bloklar, wordYaz: wordYaz,
     ekUydur: ekUydur, doldurMetin: doldurMetin, karmaAd: karmaAd, tarihYaz: tarihYaz, VARSAYILAN_DILEKCE: VARSAYILAN_DILEKCE, metin: metin,

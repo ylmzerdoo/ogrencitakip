@@ -89,13 +89,36 @@
       sonuc.xml = xml.slice(0, t.start) + tYeni + xml.slice(t.end);
       /* Evrak düzeltme turu: rapor imzasıyla birlikte tek sayfa olmalı. 5 haftalı ayda (bir blok fazla) bütün satırların en az
          yüksekliği kısaltılır: yazı boyu değişmez, yalnız boş satırların yüksekliği azalır (Word'de imza 2. sayfaya düşüyordu). */
-      if (hs.length > 4) sonuc.xml = sonuc.xml.replace(/<w:trHeight w:val="(\d+)"(?![^>]*w:hRule="exact")/g, function (m, v) { return '<w:trHeight w:val="' + Math.round(+v * (hs.length > 5 ? 0.66 : 0.78)) + '"'; });
+      /* 2026-12-26: imza için yer açılsın diye 4 haftalık ayda da satırlar biraz kısalır (yazı boyu aynı) */
+      sonuc.xml = sonuc.xml.replace(/<w:trHeight w:val="(\d+)"(?![^>]*w:hRule="exact")/g, function (m, v) { return '<w:trHeight w:val="' + Math.round(+v * (hs.length > 5 ? 0.66 : hs.length > 4 ? 0.78 : 0.88)) + '"'; });
+      sonuc.xml = imzaTablo(sonuc.xml);
       sonuc.adet = hs.length; sonuc.madde = (ls || []).length;
       return sonuc;
     }
     return sonuc;
   }
-  var api = { maddeler: maddeler, yerlestir: yerlestir, takvimHaftalari: takvimHaftalari, doldur: doldur, kisa: kisa };
+  /* 2026-12-26: taslaktaki boşluklarla hizalanmış imza satırları (ad satırı + "SINIF ÖĞRETMENİ … OKUL MÜDÜRÜ" satırı) kenarlıksız
+     3 sütunlu tabloya çevrilir: her imzacı kendi sütununda ortalı, adın üstünde imza boşluğu. Ad uzunluğu hizayı bozmaz
+     (eskiden müdür adı unvanının sağına kayıyordu), PDF'te de aynı yerde durur. */
+  function metinAl(p) { return (p.match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>|<w:tab\/>/g) || []).map(function (s) { return s === '<w:tab/>' ? '    ' : s.replace(/<[^>]+>/g, ''); }).join(''); }
+  function kacis(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function imzaTablo(xml) {
+    var son = xml.lastIndexOf('</w:tbl>'); if (son < 0) return xml;
+    var kuyruk = xml.slice(son + 8), ps = kuyruk.match(/<w:p\b[\s\S]*?<\/w:p>/g) || [], ui = -1;
+    for (var i = 0; i < ps.length; i++) if (/SINIF ÖĞRETMENİ/.test(metinAl(ps[i])) && /MÜDÜRÜ/.test(metinAl(ps[i]))) { ui = i; break; }
+    if (ui < 1) return xml;
+    var unv = metinAl(ps[ui]).trim().split(/\s{2,}/), adlar = metinAl(ps[ui - 1]).replace(/&amp;/g, '&').trim().split(/\s{3,}/);
+    if (unv.length !== 3) return xml;
+    while (adlar.length < 3) adlar.push('');
+    var tw = /<w:tblW w:w="(\d+)" w:type="dxa"\/>/.exec(xml), W = tw ? +tw[1] : 9900, w = Math.floor(W / 3), rp = '<w:rPr><w:b/><w:bCs/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>';
+    function par(t, after) { return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="' + (after || 0) + '" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>' + rp + '</w:pPr>' + (t ? '<w:r>' + rp + '<w:t xml:space="preserve">' + kacis(t) + '</w:t></w:r>' : '') + '</w:p>'; }
+    var hucre = function (k) { return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/></w:tcPr>' + par('', 360) + par(adlar[k]) + par(unv[k]) + '</w:tc>'; };
+    var tablo = '<w:tbl><w:tblPr><w:tblW w:w="' + (w * 3) + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid><w:gridCol w:w="' + w + '"/><w:gridCol w:w="' + w + '"/><w:gridCol w:w="' + w + '"/></w:tblGrid>' +
+      '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + hucre(0) + hucre(1) + hucre(2) + '</w:tr></w:tbl>';
+    var a = kuyruk.indexOf(ps[ui - 1]), b = kuyruk.indexOf(ps[ui]) + ps[ui].length;
+    return xml.slice(0, son + 8) + kuyruk.slice(0, a) + tablo + kuyruk.slice(b);
+  }
+  var api = { imzaTablo: imzaTablo, maddeler: maddeler, yerlestir: yerlestir, takvimHaftalari: takvimHaftalari, doldur: doldur, kisa: kisa };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FEN = root.FEN || {}; root.FEN.rehberAylik = api;
 })(typeof window !== 'undefined' ? window : this);

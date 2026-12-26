@@ -326,7 +326,7 @@
       '<label>Okul rehber öğretmeni <input id="fOR" value="' + esc(hs.okulRehber || AYR.rehber || '') + '" placeholder="Yoksa boş bırak"></label>' +
       '</div><label>Şubede derse giren öğretmenler (her satıra: Ad SOYAD - Branş) <textarea id="fKat" rows="7" placeholder="Ali VELİ - Türkçe&#10;Ayşe KAYA - Matematik"></textarea></label>' +
       '<div id="fSag"></div><p id="fOg" class="mut"></p>' +
-      '</section><div class="btns"><button class="btn o" id="fKay">' + (F.belgeler ? '💾 Kaydet' : '⬇ Word indir') + '</button></div><div id="fSon"></div>' + belgelerHtml();
+      '</section><section class="panel" id="fOgP" hidden><h2 style="margin-top:0">Öğrenci değerlendirmeleri</h2><div id="fOgT"></div></section><div class="btns"><button class="btn o" id="fKay">' + (F.belgeler ? '💾 Kaydet' : '⬇ Word indir') + '</button></div><div id="fSon"></div>' + belgelerHtml();
     belgelerKutu(t);
     var model = null, ogr = [];
     async function subeDegisti() {
@@ -338,8 +338,21 @@
       $('fSag').innerHTML = model && kullanir(model, 'SAGLIK') ? '<label>Sağlık sorunu olan öğrenciler (tutanakta "Öğrencilerimizden … sağlık problemleriyle ilgili") <input id="fSg" value="' + esc((hs.saglik || {})[sb] || '') + '" placeholder="Boşsa: sağlık sorunu olanların"></label>' : '';
       ogr = []; try { ogr = Y.ogrenciler ? await Y.ogrenciler(sb) : []; } catch (e) { ogr = []; }
       if (gitti()) return;
-      $('fOg').textContent = !model ? 'Bu toplantının yapısı yönetici tarafından henüz hazırlanmadı.' : (ogr.length ? sb + ' şubesinden ' + ogr.length + ' öğrenci değerlendirme tablosuna yazılır.' : sb + ' şubesinde kayıtlı öğrenci yok: değerlendirme tablosu boş çıkar.');
+      $('fOg').textContent = !model ? 'Bu toplantının yapısı yönetici tarafından henüz hazırlanmadı.' : (ogr.length ? sb + ' şubesinden ' + ogr.length + ' öğrenci değerlendirme tablosuna yazılır; seçimleri aşağıdaki tablodan yap.' : sb + ' şubesinde kayıtlı öğrenci yok: değerlendirme tablosu boş çıkar.');
+      ogrTablo(sb);
     }
+    /* 2026-12-26: öğrenci değerlendirme tablosu formda: öğrenciler şubeden hazır, her hücre seçimle (Kişilik, Ekonomik iyi/orta/kötü…); üstteki satır sütunun tamamına uygular. Seçimler şubeye göre hatırlanır. */
+    var SEC = T().SOK_SECIM, ogSec = hs.og || {};
+    function secHtml(c, v, ek) { return '<select ' + ek + '>' + c.s.map(function (o, i) { return '<option value="' + i + '"' + (+v === i ? ' selected' : '') + '>' + esc(o[0]) + '</option>'; }).join('') + '</select>'; }
+    function ogrTablo(sb) {
+      var p = $('fOgP'), d = $('fOgT'); if (!model || !ogr.length) { p.hidden = true; d.innerHTML = ''; return; }
+      var kay = ogSec[sb] || {}; p.hidden = false;
+      d.innerHTML = '<div class="tablo-kay"><table class="t2 sok-og"><thead><tr><th>No</th><th>Adı Soyadı</th>' + SEC.map(function (c) { return '<th>' + esc(c.ad) + '</th>'; }).join('') + '</tr>' +
+        '<tr class="sok-hepsi"><td colspan="2">Tümüne uygula</td>' + SEC.map(function (c) { return '<td><select data-hepsi="' + c.k + '"><option value="">—</option>' + c.s.map(function (o, i) { return '<option value="' + i + '">' + esc(o[0]) + '</option>'; }).join('') + '</select></td>'; }).join('') + '</tr></thead><tbody>' +
+        ogr.map(function (o) { var k = String(o.no || o.ad), s = kay[k] || {}; return '<tr data-og="' + esc(k) + '"><td>' + esc(o.no || '') + '</td><td style="text-align:left">' + esc(o.ad || '') + '</td>' + SEC.map(function (c) { return '<td>' + secHtml(c, s[c.k] || 0, 'data-s="' + c.k + '"') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      d.querySelectorAll('[data-hepsi]').forEach(function (h) { h.onchange = function () { if (h.value === '') return; var c = h.getAttribute('data-hepsi'); d.querySelectorAll('select[data-s="' + c + '"]').forEach(function (x) { x.value = h.value; }); h.value = ''; }; });
+    }
+    function ogrSecimleri() { var o = {}; document.querySelectorAll('#fOgT tr[data-og]').forEach(function (tr) { var s = {}; tr.querySelectorAll('select[data-s]').forEach(function (x) { s[x.getAttribute('data-s')] = +x.value; }); o[tr.getAttribute('data-og')] = s; }); return o; }
     $('fSb').onchange = subeDegisti; await subeDegisti();
     $('fKay').onclick = async function () {
       var btn = this, son = $('fSon'), hata = [];
@@ -348,6 +361,7 @@
       var f = { yil: b.yil || '', okul: b.okul || '', ders: sokDersAdi(g), tarih: $('fTar').value, saat: $('fSaat').value.trim(), yer: $('fYer').value.trim(),
         mudur: b.mudur || '', mudurYrd: $('fYrd') ? $('fYrd').value.trim() : (yrd[0] || ''), sinif: sb, rehber: (BEN && BEN.ogretmen) || b.ogretmen || '',
         okulRehber: $('fOR').value.trim(), saglik: $('fSg') ? $('fSg').value.trim() : '', katilimcilar: kat, ogrenciler: ogr };
+      var osec = ogrSecimleri(); f.ogrenciler = ogr.map(function (o) { var s = osec[String(o.no || o.ad)]; return s ? Object.assign({}, o, { deg: T().sokDeg(s) }) : o; });
       if (!sb || !/^\d+\s*\/\s*\S/.test(sb)) hata.push('şube (5/A gibi)');
       if (!f.tarih) hata.push('toplantı tarihi'); if (!f.saat) hata.push('saat'); if (!f.yer) hata.push('toplantı yeri');
       if (!kat.length && (kullanir(model, 'KONUSMACI') || /\{\{KONUSAN/.test(JSON.stringify(model)))) hata.push('derse giren öğretmenler');
@@ -359,7 +373,7 @@
         var R = await uret(model, f);
         if (R.eksik.length) { son.innerHTML = '<p class="bad">Belge oluşturulmadı, doldurulamayan yer: ' + esc(R.eksik.join(', ')) + '</p>'; btn.disabled = false; return; }
         katH[sb] = $('fKat').value; var sg = hs.saglik || {}; if ($('fSg')) sg[sb] = $('fSg').value.trim();
-        H.sok = { tur: t, sube: sb, tarih: f.tarih, saat: f.saat, yer: f.yer, mudurYrd: f.mudurYrd, okulRehber: f.okulRehber, kat: katH, katSon: $('fKat').value, saglik: sg }; hafizaYaz(H); hs = H.sok;
+        H.sok = { tur: t, sube: sb, tarih: f.tarih, saat: f.saat, yer: f.yer, mudurYrd: f.mudurYrd, okulRehber: f.okulRehber, kat: katH, katSon: $('fKat').value, saglik: sg, og: Object.assign(ogSec, (function (x) { x[sb] = osec; return x; })({})) }; hafizaYaz(H); hs = H.sok;
         await kaydetVeyaIndir(son, R, sb.replace(/\s+/g, '').replace('/', '-') + ' ' + turAd(t), { sablonAd: turAd(t), sinif: sb });
         belgelerKutu(t);
       } catch (e) { son.innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; }

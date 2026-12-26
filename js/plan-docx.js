@@ -51,11 +51,18 @@
   // imza bloğu: [[unvan, ad], ...] yan yana; onay: {mudur, tarih} → ortada "UYGUNDUR"
   // FAZ 9: tek kişilik imza (DYK Kurs Öğretmeni) sayfanın sağ üçte birine; müdür onayı ortada kalır
   function imzalar(kisiler, onay) {
+    /* 2026-12-26 DYK: öğretmen solda, UYGUNDUR + müdür sağda AYNI satırda (satır bölünmez; müdür tek başına sonraki sayfaya düşmez) */
+    if (onay && onay.yan && kisiler.length === 1) {
+      var wy = Math.floor(GENIS / 3), k = kisiler[0], bosP = p('', { after: 0 });
+      var sol = p('', { after: 240 }) + p('', { after: 240 }) + bosP + p(k[1] || '', { align: 'center', size: 20 }) + p(k[0], { align: 'center', size: 20, bold: true });
+      var sag = p('UYGUNDUR', { align: 'center', bold: true, size: 20 }) + p(tarihYaz(onay.tarih), { align: 'center', size: 20 }) + p('', { after: 480 }) + p(onay.mudur || '', { align: 'center', size: 20 }) + p('Okul Müdürü', { align: 'center', bold: true, size: 20 });
+      return p('', { after: 200 }) + tablo([satir([hucre(sol, { w: wy, kenarsiz: true, dikey: 'bottom' }), hucre('', { w: wy, kenarsiz: true }), hucre(sag, { w: wy, kenarsiz: true, dikey: 'bottom' })])], [wy, wy, wy]);
+    }
     var tek = kisiler.length === 1, n = tek ? 3 : (kisiler.length || 1), w = Math.floor(GENIS / n);
     var hucreler = kisiler.map(function (k) { return hucre(p(k[1] || '', { align: 'center', size: 20 }) + p(k[0], { align: 'center', size: 20, bold: true }), { w: w, kenarsiz: true }); });
     if (tek) hucreler = [hucre('', { w: w, kenarsiz: true }), hucre('', { w: w, kenarsiz: true })].concat(hucreler);
     var h = p('', { after: 200 }) + tablo([satir(hucreler)], hucreler.map(function () { return w; }));
-    if (onay) h += p('', { after: 120 }) + p('UYGUNDUR', { align: 'center', bold: true, size: 20 }) + p(tarihYaz(onay.tarih), { align: 'center', size: 20 }) + p('', { after: 240 }) +
+    if (onay) h += p('', { after: 120 }) + p('UYGUNDUR', { align: 'center', bold: true, size: 20 }) + p(tarihYaz(onay.tarih), { align: 'center', size: 20 }) + p('', { after: 480 }) +
       p(onay.mudur || '', { align: 'center', size: 20 }) + p('Okul Müdürü', { align: 'center', bold: true, size: 20 });
     return h;
   }
@@ -136,7 +143,7 @@
     var baslik = p(UP(bos(b.okul)), { align: 'center', bold: true, size: 24 }) +
       p(UP(bos((b.yil ? b.yil + ' EĞİTİM-ÖĞRETİM YILI ' : '') + (b.sinif ? b.sinif + '. SINIF ' : '') + (b.ders || '') + ' DERSİ')), { align: 'center', bold: true, size: 24 }) +
       p('DESTEKLEME VE YETİŞTİRME KURSU YILLIK PLANI', { align: 'center', bold: true, size: 24, after: 160 });
-    return baslik + tablo(rows, gen) + imzalar([['Kurs Öğretmeni', b.ogretmen]], { mudur: b.mudur, tarih: b.tarih });
+    return baslik + tablo(rows, gen) + imzalar([['Kurs Öğretmeni', b.ogretmen]], { mudur: b.mudur, tarih: b.tarih, yan: true });
   }
 
   /* FAZ 10: sınıf listesi (A4 dikey). b: {okul, yil, ogretmen, ders, baslik?}; subeler: [{sube:'5/A', ogrenciler:[{no, ad}]}]. Her şube ayrı sayfada. */

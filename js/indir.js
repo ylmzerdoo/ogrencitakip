@@ -714,12 +714,28 @@
       return '<w:r>' + rp + '<w:t>' + SNO + '</w:t></w:r>';
     });
   }
+  /* 2026-12-26: kenar boşluğundan taşan tablo (rehberlik yıllık planı: 10632 twip genişlik, tblInd -601, yazı alanı 9072).
+     Word tabloyu sayfanın kenarlarına taşırır; docx-preview eksi girintiyi yok sayıp tabloyu sağdan kesiyordu.
+     PDF kopyasında sol/sağ kenar boşluğu tablo sığacak kadar daraltılır, tablo girintisi sıfırlanır (tablo genişliği Word'dekiyle aynı). */
+  function genisTablo(y) {
+    var sp = /<w:sectPr\b[\s\S]*?<\/w:sectPr>/g.exec(y); if (!sp || (y.match(/<w:sectPr\b/g) || []).length > 1) return y;
+    var pg = /<w:pgSz\b[^>]*w:w="(\d+)"/.exec(sp[0]), ml = /<w:pgMar\b[^>]*w:left="(\d+)"/.exec(sp[0]), mr = /<w:pgMar\b[^>]*w:right="(\d+)"/.exec(sp[0]);
+    if (!pg || !ml || !mr) return y;
+    var PW = +pg[1], TW = PW - ml[1] - mr[1], W = 0;
+    var re =/<w:tblPr>([\s\S]*?)<\/w:tblPr>\s*<w:tblGrid>([\s\S]*?)<\/w:tblGrid>/g, m;
+    while ((m = re.exec(y))) { var g = (m[2].match(/w:w="(\d+)"/g) || []).reduce(function (a, s) { return a + +s.replace(/\D/g, ''); }, 0), tw = /<w:tblW w:w="(\d+)" w:type="dxa"/.exec(m[1]); W = Math.max(W, g, tw ? +tw[1] : 0); }
+    if (!(W > TW + 20) || W > PW - 300) return y;
+    var yeni = Math.floor((PW - W) / 2) - 20;
+    y = y.replace(/<w:tblInd w:w="-\d+" w:type="dxa"\/>/g, '<w:tblInd w:w="0" w:type="dxa"/>');
+    return y.replace(sp[0], sp[0].replace(/(<w:pgMar\b[^>]*w:left=")\d+/, '$1' + yeni).replace(/(<w:pgMar\b[^>]*w:right=")\d+/, '$1' + yeni));
+  }
   async function docxTemizle(bytes) {
     var T = F.evrakDocx && (F.evrakDocx.pdfKirilma || F.evrakDocx.sayfaSonuTemizle), Z = root.JSZip;
     if (!Z) return bytes;
     try {
       var z = await Z.loadAsync(bytes), f = z.file('word/document.xml'); if (!f) return bytes; var x = await f.async('string'), y = T ? T(x) : x, deg = false;
       y = y.replace(/<w:tblpPr\b[^>]*\/>/g, '');
+      y = genisTablo(y);
       if (y !== x) { z.file('word/document.xml', y); deg = true; }
       var ad = Object.keys(z.files).filter(function (n) { return /^word\/(header|footer)\d*\.xml$/.test(n); });
       for (var i = 0; i < ad.length; i++) { var h = await z.file(ad[i]).async('string'), h2 = alanSayfa(h); if (h2 !== h) { z.file(ad[i], h2); deg = true; } }

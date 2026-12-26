@@ -477,3 +477,7 @@ body.gibi-mod .top{background:#7c2d12}.gibi-don{flex:none;min-height:36px;paddin
 .sira-kutu{display:flex;flex-wrap:wrap;gap:12px}
 .sira-kutu>div{flex:1 1 180px;display:flex;flex-direction:column;align-items:center;padding:12px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;text-align:center}
 .sira-no{font-size:34px;font-weight:700;color:#1e4e8c;line-height:1.1}
+/* 2026-12-26 ŞÖK öğrenci değerlendirme tablosu */
+.sok-og select{font-size:13px;min-width:96px;padding:4px 6px}
+.sok-og td,.sok-og th{padding:4px;white-space:nowrap}
+.sok-hepsi td{background:#eef4ff;font-weight:600}

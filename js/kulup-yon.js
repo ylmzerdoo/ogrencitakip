@@ -20,7 +20,9 @@
   /* "14.30" → "14.30’da", "14.00" → "14.00’te": ek, okunan son sayıya göre */
   var BIR = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'], ON = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli'];
   function saatYaz(s) {
-    s = bos(s).replace(':', '.'); var m = /^(\d{1,2})(?:\.(\d{2}))?$/.exec(s); if (!m) return s;
+    /* "11.000", "11:00", "11,00", "1100" → "11.00" (fazla rakam atılır) */
+    s = bos(s).replace(/[:,]/, '.'); var m = /^(\d{1,2})(?:\.?(\d{2})\d*)?$/.exec(s); if (!m) return s;
+    s = m[1] + (m[2] ? '.' + m[2] : '');
     var n = m[2] && +m[2] ? +m[2] : +m[1], soz = n % 10 ? BIR[n % 10] : ON[Math.floor(n / 10) % 6] || 'on';
     return s + '’' + T().ekUydur(soz, 'de');
   }
@@ -65,7 +67,7 @@
     '- Sosyal etkinlik çalışmalarının danışman öğretmenlerin gözetiminde kulüp üyesi öğrencilerle planlanıp yürütülmesine,',
     '- Çalışmalarda resmî, özel sivil toplum kurum ve kuruluşlarıyla öğrenci ve veli iş birliğinin sağlanmasına,',
     '- Sosyal etkinliklerle öğrencilerin estetik, etik ve duygusal yönden gelişmelerinin sağlanmasına özen gösterilir.',
-    '## ESASLAR',
+    '~## ESASLAR',
     'Madde 7 — Sosyal etkinlik çalışmaları aşağıda belirtilen esaslar çerçevesinde yapılır;',
     '- Danışman öğretmenler, ilgi, istek ve yetenekleri doğrultusunda ders yılı başında yapılan öğretmenler kurulunda belirlenir. Gerektiğinde bir öğrenci kulübüne veya toplum hizmeti çalışmasına birden fazla öğretmen görevlendirilebileceği gibi bir öğretmene birden fazla öğrenci kulübü veya toplum hizmeti çalışmasında da görev verilebilir. Ders yılı içinde kurulması istenen öğrenci kulüplerine de danışman öğretmenler ilgi, istek ve yetenekleri doğrultusunda okul müdürünce görevlendirilir.',
     '- Sosyal etkinlikler, okul yönetimi ve velilerin iş birliği ile okul içi ve okul dışı imkânlardan yararlanılarak öğrenci kulüpleri ve toplum hizmeti kapsamında yürütülür.',
@@ -82,7 +84,7 @@
     'Madde 9 — Öğretim yılı başındaki okul–aile birliği toplantısında, gönüllü velilerin görev ve sorumluluklarının tanıtımından sonra, öğrencilerin sosyal etkinlik çalışmalarına yardımcı olacak gönüllü velilerin seçimi yapılır. Aynı toplantıda Gönüllü Veli Başvuru Formları (EK–10) dağıtılır ve bu formların doldurularak daha sonra kurulacak olan sosyal etkinlikler kuruluna teslim edilmesi istenir.',
     'Naklen gelen öğrencilerin velilerinin de Kurulca uygun görüldüğü takdirde sosyal etkinlik çalışmalarına katılması sağlanır.',
     'Veli olmadığı hâlde bu çalışmalara gönüllü olarak katılmak isteyenlerin de Gönüllü Veli Formunu doldurarak okula başvurusu istenir. Uygun görülmesi hâlinde gönüllü veli olarak çalışmaları sağlanır.',
-    '# ÜÇÜNCÜ BÖLÜM',
+    '~# ÜÇÜNCÜ BÖLÜM',
     '# TOPLUM HİZMETİ VE ÇALIŞMA ESASLARI',
     '## TOPLUM HİZMETİ',
     'Madde 12 — Öğrencilerin; ailesine, çevreye ve topluma duyarlı, gönüllü çalışma bilincine sahip, sorun çözen ve çözüm üreten, resmî, özel, sivil toplum kurum ve kuruluşları ile iş birliği içinde çalışma becerilerini geliştirmiş birer fert olarak yetişmeleri için toplum hizmeti çalışmalarına yer verilir.',
@@ -195,7 +197,7 @@
     'Sosyal kulübün amacına uygun resim, sergi, film, slaytlar hazırlayıp gösterir.',
     'Sosyal kulüp saatlerinde eğitici konuşmalar hazırlar.',
     'Çocuklara haklarını öğretici yazılar ve resimler hazırlar ve bunu kulüp panosunda sergiler, sınıflarda açıklayıcı konuşmalar yapar.'];
-  var ISBIRLIGI_VARSAYILAN = ['Bilişim ve İnternet Kulübü', 'Sivil Savunma Kulübü', 'Gezi Kulübü', 'Yeşilay Kulübü', 'Spor Kulübü', 'Bilim-Fen ve Teknoloji Kulübü', 'Kütüphanecilik Kulübü', 'Tiyatro Kulübü', 'Kızılay Kulübü', 'Çevre Koruma Kulübü', 'Bilinçli Tüketici Kulübü'];
+  var ISBIRLIGI_VARSAYILAN = ['Bilişim ve İnternet Kulübü', 'Sivil Savunma Kulübü', 'Gezi Kulübü', 'Yeşilay Kulübü', 'Spor Kulübü', 'Bilim-Fen ve Teknoloji Kulübü', 'Kütüphanecilik Kulübü', 'Tiyatro Kulübü', 'Kızılay Kulübü'];
   /* plansız Bilim-Fen kulübü: taslaktaki çalışma takvimi (geçmiş zaman, taslağın kendi yazısı) */
   var BILIM_ORNEK = {
     'EYLÜL': ['Sınıfların eğitsel kulüp öğrenci seçimi yapıldı.', '{AD} Kulübü tanışma toplantısı yapıldı.', '{AD} Kulübü yönetim ve denetim kuralları oluşturuldu.'],
@@ -232,7 +234,7 @@
     return tablo(new Array(n).fill(w), [{ h: kisiler.map(function (k) { return H(k ? [P('', { boy: BOY, once: (o && o.bosluk) || 18 }), P(k[0] || NOKTA, { hiza: 'orta' }), P(k[1], { hiza: 'orta', b: true })] : [P('')]); }) }], { kenar: false, sonra: 0 });
   }
   function danisman(D) { return imzaSatiri([null, [D.ogretmen, 'Kulüp Danışman Öğretmeni']]); }
-  function onay(D) { return [P(tarih(D.tarih), { hiza: 'orta', once: 18 }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 4 }), P(D.mudur, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]; }
+  function onay(D) { return [P(tarih(D.tarih), { hiza: 'orta', once: 18 }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 4 }), P(D.mudur, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]; }
   function harfli(liste, o) { return liste.map(function (m, i) { return maddeP(HARF[i % HARF.length] + ')', m, o); }); }
   function numarali(liste, o) { return liste.map(function (m, i) { return maddeP((i + 1) + '.', m, o); }); }
 
@@ -295,17 +297,19 @@
       CT.push({ h: [H(hp(a, { b: true, hiza: 'orta' })), H(ls.length ? ls.map(function (l, i) { return hp((i + 1) + '. ' + l.replace(/^\s*\d+\s*[.)-]\s*/, ''), { sonra: 1 }); }) : [hp('')])] });
     });
     B.push(tablo([90, G() - 90], CT));
-    B = B.concat(butun([imzaSatiri([[D.ogretmen, 'Kulüp Danışman Öğretmeni'], null]), P('UYGUNDUR', { hiza: 'orta', b: true, once: 6 }), P(tarih(D.tarih), { hiza: 'orta' }), P(D.mudur, { hiza: 'orta', once: 12 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+    B = B.concat(butun([danisman(D), P('UYGUNDUR', { hiza: 'orta', b: true, once: 6 }), P(tarih(D.tarih), { hiza: 'orta' }), P(D.mudur, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
 
     /* 5) Sosyal Kulüpler Yönetmeliği (sabit metin + kulübe özgü bölümler) */
-    B.push(baslik('SOSYAL KULÜPLER YÖNETMELİĞİ', { yeniSayfa: true, sonra: 10 }));
-    B.push(tablo([150, G() - 150], [['OKULUN ADI', ': ' + okulU], ['SOSYAL KULÜBÜN ADI', ': ' + AD + ' KULÜBÜ']].map(function (r) { return { h: [H(hp(r[0], { b: true, boy: BOY })), H(hp(r[1], { b: true, boy: BOY }))] }; }), { kenar: false, butun: true, sonra: 10 }));
-    var harf = 0;
+    B.push(baslik('SOSYAL KULÜPLER YÖNETMELİĞİ', { yeniSayfa: true, sonra: 6 }));
+    B.push(tablo([150, G() - 150], [['OKULUN ADI', ': ' + okulU], ['SOSYAL KULÜBÜN ADI', ': ' + AD + ' KULÜBÜ']].map(function (r) { return { h: [H(hp(r[0], { b: true, boy: BOY })), H(hp(r[1], { b: true, boy: BOY }))] }; }), { kenar: false, butun: true, sonra: 4 }));
+    var harf = 0, YB = 10.5;
+    /* '~' önekli başlık yeni sayfada; başlıklar küçük (1. sayfaya amaç + ilkelerin tamamı, 2. sayfaya esaslar + kurul + gönüllü veliler sığar) */
     YON.forEach(function (s) {
-      if (/^# /.test(s)) { harf = 0; B.push(baslik(s.slice(2), { once: 8, sonra: 4 })); return; }
-      if (/^## /.test(s)) { harf = 0; B.push(P(s.slice(3), { hiza: 'sol', b: true, once: 6, sonra: 3, birlikte: true, boy: KUC })); return; }
-      if (/^- /.test(s)) { B.push(maddeP(HARF[harf++] + ')', s.slice(2), { boy: KUC, sonra: 1 })); return; }
-      harf = 0; B.push(kalinBas(s, { ilk: 21.3, sonra: 3, boy: KUC }));
+      var ys = /^~/.test(s); s = s.replace(/^~/, '');
+      if (/^# /.test(s)) { harf = 0; B.push(baslik(s.slice(2), { once: ys ? 0 : 3, sonra: 1, boy: KUC, yeniSayfa: ys })); return; }
+      if (/^## /.test(s)) { harf = 0; B.push(P(s.slice(3), { hiza: 'sol', b: true, once: ys ? 0 : 2, sonra: 1, birlikte: true, boy: YB, yeniSayfa: ys })); return; }
+      if (/^- /.test(s)) { B.push(maddeP(HARF[harf++] + ')', s.slice(2), { boy: YB, sonra: 0 })); return; }
+      harf = 0; B.push(kalinBas(s, { ilk: 21.3, sonra: 2, boy: YB }));
     });
     B.push(P(AD + ' KULÜBÜNÜN KURULUŞU', { hiza: 'sol', b: true, once: 8, sonra: 3, birlikte: true, boy: KUC }));
     B = B.concat(harfli(['Sosyal kulüp, yönetmelik hükümlerine göre sınıf ve şubelerden seçilen ' + (sayi || NOKTA) + ' öğrenciden oluşmuştur.', 'Sosyal kulübün danışman öğretmeni ' + bos(D.ogretmen) + '’' + (bos(D.ogretmen) ? T().ekUydur(bos(D.ogretmen), 'dir') : 'dir') + '.', 'Genel kurulca kulüp yönetimi için yönetim kuruluna seçilen üyeler kendi aralarında iş bölümü yaparak aşağıdaki görevleri almıştır.'], { boy: KUC, sonra: 1 }));
