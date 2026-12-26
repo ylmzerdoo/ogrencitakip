@@ -176,6 +176,9 @@
       '<br>' + g + '. Sınıf ' + esc(O.subeKisa(b)) + ' şubesi' + (alt ? ' · ' + alt : '') + '</div>';
   }
 
+  /* 2026-12-26: not girilen ekranlarda (quiz, etkinlik ölçeği) okul/ders başlığı ekranda yer kaplamasın; PDF/Word/yazdırmada görünür */
+  function basGizli() { return baslik.apply(null, arguments).replace('<div class="bas"', '<div class="bas ekranda-gizli"'); }
+
   /* --- liste: öğrenciler, artı/eksi --- */
   function liste(el, g, b) {
     var L = subeListesi(g, b);
@@ -234,7 +237,7 @@
   function quiz(el, g, b) {
     var L = subeListesi(g, b), key = sec.u + '_' + sec.b, tamam = sec.u && sec.b;
     var quizIcerik = tamam ? (V.d.icerikler[g] || []).filter(function (l) { return l.type === 'quiz' && l.unit === sec.u && l.section === sec.b; }) : [];
-    el.innerHTML = '<div class="panel">' + seciciler(g) + (tamam ? '<div class="yazdir tek">' + baslik(g, b, 'Quiz · ' + esc(sec.u) + ' / ' + esc(sec.b)) +
+    el.innerHTML = '<div class="panel">' + seciciler(g) + (tamam ? '<div class="yazdir tek">' + basGizli(g, b, 'Quiz · ' + esc(sec.u) + ' / ' + esc(sec.b)) +
       '<div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Quiz notu</th></tr></thead><tbody>' +
       L.map(function (s) { var v = (s.quiz || {})[key]; return '<tr><td>' + esc(s.no) + '</td><td style="text-align:left">' + esc(s.ad) + '</td><td>' + notKutu(s.id, v) + '</td></tr>'; }).join('') +
       '</tbody></table></div>' + imzaOgr() + '</div><p class="mut no-print">0-100 arası not; girmeyen için <b>G</b> düğmesi.</p>' +
@@ -292,7 +295,7 @@
     if (!tamam) govde = '<p class="mut">Ünite ve bölüm seç.</p>';
     else if (!tabanlar.length) govde = '<p class="mut">Bu bölümde tanımlı etkinlik ölçeği yok.</p>';
     else if (!sec.e) govde = '<p class="mut">Etkinlik seç.</p>';
-    else if (!sec.o) govde = '<div class="yazdir tek">' + baslik(g, b, esc(sec.e), pdfAd(g, b, sec.e)) + '<div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Hızlı not</th>' +
+    else if (!sec.o) govde = '<div class="yazdir tek">' + basGizli(g, b, esc(sec.e), pdfAd(g, b, sec.e)) + '<div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th><th>Hızlı not</th>' +
       alt.map(function (a) { return '<th title="' + esc(a.name) + '">' + esc(a.kisa) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       L.map(function (s) {
         var ilk = alt[0] && s.scale[alt[0].name], hz = ilk && ilk.totalScore != null ? ilk.totalScore : '';
@@ -301,7 +304,7 @@
       }).join('') + '</tbody></table></div>' + imzaOgr() + '</div><p class="mut no-print">Hızlı not (0-100 ya da G) bu etkinliğin <b>tüm</b> ölçeklerine ölçüt ölçüt dağıtılır. Yalnızca notunu değiştirdiğin öğrenciler kaydedilir; diğerlerinin puanı değişmez.</p>';
     else {
       var o = alt.filter(function (a) { return a.name === sec.o; })[0], K = O.kriterler(o), akr = /akran/i.test(o.name), ar = O.aralik(o.scale_type, o.name);
-      govde = '<div class="yazdir tek">' + baslik(g, b, esc(o.name), pdfAd(g, b, sec.e, o.name)) + '<p class="kod">Kodlama: ' + esc(O.KODLAMA[o.scale_type] || (ar.min + '-' + ar.max)) + '</p><div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th>' + (akr ? '<th>Değerlendiren</th>' : '') +
+      govde = '<div class="yazdir tek">' + basGizli(g, b, esc(o.name), pdfAd(g, b, sec.e, o.name)) + '<p class="kod">Kodlama: ' + esc(O.KODLAMA[o.scale_type] || (ar.min + '-' + ar.max)) + '</p><div class="scroll"><table class="t2"><thead><tr><th>No</th><th style="text-align:left">Ad Soyad</th>' + (akr ? '<th>Değerlendiren</th>' : '') +
         K.map(function (c) { return '<th class="kr">' + esc(c) + '</th>'; }).join('') + '<th>Toplam</th></tr></thead><tbody>' +
         L.map(function (s, si) {
           var x = s.scale[o.name] || {}, gir = x.totalScore === 'G'; // G: girmedi, ölçüt kutuları boş

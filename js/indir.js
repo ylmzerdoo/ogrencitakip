@@ -187,6 +187,7 @@
     });
     Array.prototype.forEach.call(c.querySelectorAll('.no-print, button, script, [data-indir]'), function (k) { k.remove(); });
     Array.prototype.forEach.call(c.querySelectorAll('.scroll, .tablo-kay'), function (k) { k.style.maxHeight = 'none'; k.style.overflow = 'visible'; });
+    Array.prototype.forEach.call(c.querySelectorAll('.ekranda-gizli'), function (k) { k.classList.remove('ekranda-gizli'); });
     Array.prototype.forEach.call(c.querySelectorAll('.sayfa-kes'), function (k) { k.style.height = '40px'; });
     Array.prototype.forEach.call(c.querySelectorAll('img'), function (k, i) {
       var o = el.querySelectorAll('img')[i];
@@ -229,7 +230,12 @@
       return d.olc >= y.olc;                         // tek sayfada hangi yönde daha büyük kalıyorsa
     } finally { d.k.dis.remove(); if (y) y.k.dis.remove(); }
   }
-  async function alanPdf(el, opt) {
+  /* 2026-12-26: ekranda gizlenen belge başlığı (.bas.ekranda-gizli, telefonda not girerken yer kaplamasın) belgeye yine girsin:
+     çıktı hazırlanırken body.belge-cikti sınıfı gizlemeyi kaldırır. */
+  async function belgeKipi(fn, el, opt) { var b = document.body, vardi = b.classList.contains('belge-cikti'); b.classList.add('belge-cikti'); try { return await fn(el, opt); } finally { if (!vardi) b.classList.remove('belge-cikti'); } }
+  function alanPdf(el, opt) { return belgeKipi(alanPdfIc, el, opt); }
+  function alanWord(el, opt) { return belgeKipi(alanWordIc, el, opt); }
+  async function alanPdfIc(el, opt) {
     opt = opt || {};
     if (!el) throw new Error('İndirilecek belge alanı bulunamadı.');
     var tek = tekMi(el), dik = await yonBul(el, opt), r = await kur(el, dik, tek);
@@ -354,7 +360,7 @@
       '<w:sectPr>' + sect + '<w:pgMar w:top="567" w:right="567" w:bottom="567" w:left="567" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>'));
     return await z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }
-  async function alanWord(el, opt) {
+  async function alanWordIc(el, opt) {
     opt = opt || {};
     if (!el) throw new Error('İndirilecek belge alanı bulunamadı.');
     // FAZ 17: yön PDF ile aynı kuralla; .tek alanda yazı boyu satır sayısına göre küçülür (tek sayfaya sığsın)
