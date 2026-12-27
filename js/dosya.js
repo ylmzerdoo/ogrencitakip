@@ -143,7 +143,8 @@
   var IDARI = {
     d1b: [['idari/takvim', 'İş takvimi'], ['idari/yillik', 'Yıllık planlar'], ['kulup/yonetmelik', 'Kulüp yönetmeliği'], ['idari/sok', 'Sınıf ŞÖK'], ['idari/zumre', 'Zümre tutanağı'], ['idari/ilzumre', 'İlçe zümre tutanağı']],
     d1s: [['kulup/aylik', 'Kulüp Ocak aylık raporu', ocak], ['kulup/rapor', 'Kulüp dönem sonu faaliyet raporu'], ['idari/proje', 'Ders içi etkinlik / proje ölçekleri'], ['rehber/aylik', 'Sınıf Ocak aylık faaliyet raporu', ocak],
-      ['rehber/donem', 'Sınıf dönem sonu raporu'], ['idari/bep', 'BEP değerlendirme raporları', planDegil], ['idari/dyk', 'DYK dönem sonu raporları', function (k) { return planDegil(k) && !/aylık|aylik/.test(belgeAdi(k)); }]]
+      ['rehber/donem', 'Sınıf dönem sonu raporu'], ['idari/bep', 'BEP değerlendirme raporları', planDegil], ['idari/dyk', 'DYK dönem sonu raporları', function (k) { return planDegil(k) && !/aylık|aylik/.test(belgeAdi(k)); }]],
+    d2b: [['idari/sok', '2. dönem başı ŞÖK'], ['idari/zumre', '2. dönem başı zümre']]
   };
   function maddeNo(k, did) { var y = yeriBul(k), t = y.bolum + '/' + y.dilim, n = -1; IDARI[did].forEach(function (x, i) { if (x[0] === t && (!x[2] || x[2](k))) n = i; }); return n; }
   /* Eski şablon formundan kalan zümre/ŞÖK belgeleri: yeni kartlar bunları göstermiyor, İdari ve Öğretmen Dosyası'nda da görünmez;
