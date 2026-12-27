@@ -209,13 +209,21 @@
         '<p class="note" style="margin-bottom:0">Yazılı, dinleme ve konuşma notları ayrı girilen Türkçe, İngilizce, Arapça gibi dil dersleri ile Din Kültürü, Görsel Sanatlar ve Teknoloji Tasarım derslerinde farklı e-okul aktarım sayfasına yönlendirilirsin.</p></div>';
     app.innerHTML = '<h1>Ders İçi Katılım ve Proje Ölçekleri</h1>' +
       '<div class="panel"><h2 style="margin-top:0">' + (giris ? 'Bilgilerin (sistemden geldi)' : 'Sabit bilgiler') + '</h2>' + bilgiKutu + '</div>' + dersBolumu +
-      '<p class="mut" id="devamH">' + (oto ? 'Sınıf / şubeyi seçince e-okul not ekranı açılır' + (oto === 'sosyal' || oto === 'inkilap' ? ' (8. sınıf şubelerinde ders kendiliğinden İnkılap Tarihi olur)' : '') + '.' : '') + '</p>';
+      '<p class="mut" id="devamH">' + (oto ? 'Sınıf / şubeyi seçince e-okul not ekranı açılır' + (oto === 'sosyal' || oto === 'inkilap' ? ' (8. sınıf şubelerinde ders kendiliğinden İnkılap Tarihi olur)' : '') + '.' : '') + '</p>' + olcekBelgeHtml();
+    olcekBelgeleri();
     app.querySelectorAll('[data-b]').forEach(function (i) { i.oninput = function () { S.bilgi[i.getAttribute('data-b')] = i.value; save(); }; });
     var ss = document.getElementById('sinifSec'); if (ss) ss.onchange = function () { S.sinifSec = ss.value; S.bilgi.sinif = ss.value; var once = S.dersId; otoDers(); save(); if (oto && ss.value) { location.hash = '#/eokul'; return; } if (S.dersId !== once) ana(); };
     app.querySelectorAll('.ders').forEach(function (bt) { bt.onclick = function () { dersSec(bt.getAttribute('data-d')); if (bt.getAttribute('data-d') === 'diger') ana(); else location.hash = '#/eokul'; }; });
   }
   function oku(l, v) { return '<label>' + esc(l) + '<div style="margin-top:4px;padding:9px 10px;background:#f1f5f9;border-radius:8px;min-height:38px">' + (v ? esc(v) : '<span class="mut">—</span>') + '</div></label>'; }
   function fld(k, l, v) { return '<label>' + esc(l) + '<input data-b="' + k + '" value="' + esc(v) + '" autocomplete="off"></label>'; }
+
+  /* bu ekrandan indirilen ölçekler (Öğretmen Dosyası'ndaki kayıtlar, aile 'olcek'); belge yoksa bölüm gizli */
+  function olcekBelgeHtml() { return '<div class="panel" id="olB" hidden><h2 style="margin-top:0">Oluşturduğum belgeler</h2><div id="olBel"></div></div>'; }
+  function olcekBelgeleri() {
+    var k = document.getElementById('olB'); if (!k || !BEN || !F.belgeler || !F.belgeler.kutu) return;
+    F.belgeler.kutu(document.getElementById('olBel'), function (x) { return x.aile === 'olcek'; }, '').then(function (n) { k.hidden = !n; }).catch(function () {});
+  }
 
   /* ---------- E-Okul ---------- */
   function eokul() {
@@ -282,7 +290,8 @@
       p.olcekler.map(function (o, i) { return '<a class="tile ' + o.tur + '" href="#/olcek/' + i + '">' + esc(o.ad) + '<small>' + esc(o.baslik) + '</small></a>'; }).join('') + '</div></div>' +
       '<div class="panel" id="oxP" style="display:none"><h2 style="margin-top:0">Excel ölçek şablonu</h2><p class="mut">Yöneticinin yüklediği ölçek Excel\'i bu sınıfın e-okul notlarıyla doldurulur (Anasayfa: okul, yıl, dönem, müdür, ders, öğretmen, sınıf; Eokul: öğrenciler ve notlar). Excel\'de açınca bütün ölçek sayfaları kendiliğinden hesaplanır.</p>' +
       '<div class="grid2"><label>Şablon<select id="oxS"></select></label><label>Dönem<select id="oxD"><option value="1">1. Dönem</option><option value="2">2. Dönem</option></select></label></div>' +
-      '<div class="btns"><button class="btn o" id="oxI">Excel ölçeği indir</button></div><div id="oxM"></div></div>';
+      '<div class="btns"><button class="btn o" id="oxI">Excel ölçeği indir</button></div><div id="oxM"></div></div>' + olcekBelgeHtml();
+    olcekBelgeleri();
     olcekExcelPaneli();
   }
   // FAZ 6: yöneticinin Branşlar > Ölçekler kartından yüklediği Excel ölçek şablonları (F.sablonlar aile 'olcek'; eski "Proje ölçeği")
