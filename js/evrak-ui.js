@@ -711,7 +711,8 @@
       mudur: f('MUDUR', 'MUDUR_KARMA', 'MUDUR_BUYUK') || (S.bilgi && S.bilgi.mudur) || '', tarih: f('TOPLANTI_TARIHI', 'TARIH_1', 'DILEKCE_TARIHI'), dilekceTarihi: f('DILEKCE_TARIHI', 'TARIH_2', 'TOPLANTI_TARIHI', 'TARIH_1'),
       saat: f('SAAT', 'TOPLANTI_SAATI'), yer: f('TOPLANTI_YERI', 'SINIF', 'TOPLANTI_YERI_DA'), ogrenciSayisi: f('OGRENCI_SAYISI') };
     if (/^\d{1,2}\/[A-ZÇĞİÖŞÜ]$/i.test(D.yer)) D.yer = D.yer + ' sınıfı';
-    var R = F.kulupYon.bloklar(D, kv || {}, uye || {});
+    var olc = null; try { olc = F.toplantiPdf ? await F.toplantiPdf.olcer() : null; } catch (e) { olc = null; }
+    var R = F.kulupYon.bloklar(D, kv || {}, uye || {}, olc);
     if (R.eksik.length) { d.className = 'bad'; d.textContent = 'Doldur: ' + R.eksik.join(', ') + ' (dosya indirilmedi)'; return; }
     var word = await F.toplanti.wordYaz(R.bloklar), pdf = null;
     try { pdf = F.toplantiPdf ? (await F.toplantiPdf.yaz(R.bloklar)).bayt : null; } catch (e) { pdf = null; }

@@ -111,7 +111,7 @@
     '- Öğrenciler, ilköğretimin 1, 2 ve 3 üncü sınıflarında yılda 5 saat; 4, 5, 6, 7 ve 8 inci sınıflarında 10 saatten az olmamak üzere ders yılı başında yapılan öğretmenler kurulunca belirlenen toplum hizmeti çalışmalarına katılırlar.',
     '- Öğrencinin seçtiği toplum hizmeti çalışmaları sonucunda velisinin izni alınır (EK–11).',
     '- Öğrenci kulübü kapsamında yapılacak toplum hizmeti çalışmalarında halk eğitim merkezleriyle diğer kurum ve kuruluşlar arasında iş birliği yapılarak bunların imkânlarından yararlanılır.',
-    '# DÖRDÜNCÜ BÖLÜM',
+    '~# DÖRDÜNCÜ BÖLÜM',
     '# SOSYAL ETKİNLİKLER İLE İLGİLİ GÖREVLER',
     '## OKUL MÜDÜRÜNÜN GÖREVLERİ',
     'Madde 14 — Müdür, sosyal etkinliklerin mevzuata uygun ve verimli olarak yürütülmesinden sorumludur. Müdür, gerekli gördüğü durumlarda görevlendireceği müdür yardımcılarına veya öğretmenlere yazılı olarak yetki ve sorumluluk verebilir.',
@@ -158,7 +158,7 @@
     '- Kulüp üyelerinin belirli zamanlarda toplanmasını sağlar.',
     '- Kulüp çalışmalarıyla ilgili yazışmaları yapar ve dosyalanmasını sağlar.',
     '- Kulüp üyelerince yapılacak proje çalışmalarında koordineyi sağlar.',
-    '## ÖĞRENCİLERİN GÖREVLERİ',
+    '~## ÖĞRENCİLERİN GÖREVLERİ',
     'Madde 19 — Öğrenciler;',
     '- En az bir öğrenci kulübüne üye olur ve en az bir toplum hizmeti yapar.',
     '- Toplantı ve çalışmalara düzenli olarak katılırlar.',
@@ -231,14 +231,20 @@
   /* imzalar: kenarsız tablo, her kişi bir sütunda (ad üstünde imza boşluğu) */
   function imzaSatiri(kisiler, o) {
     var n = kisiler.length, w = G() / n;
-    return tablo(new Array(n).fill(w), [{ h: kisiler.map(function (k) { return H(k ? [P('', { boy: BOY, once: (o && o.bosluk) || 18 }), P(k[0] || NOKTA, { hiza: 'orta' }), P(k[1], { hiza: 'orta', b: true })] : [P('')]); }) }], { kenar: false, sonra: 0 });
+    return tablo(new Array(n).fill(w), [{ h: kisiler.map(function (k) { return H(k ? [P('', { boy: (o && o.boy) || BOY, once: (o && o.bosluk) || 18 }), P(k[0] || NOKTA, { hiza: 'orta', boy: (o && o.boy) || BOY }), P(k[1], { hiza: 'orta', b: true, boy: (o && o.boy) || BOY })] : [P('')]); }) }], { kenar: false, sonra: 0 });
   }
   function danisman(D) { return imzaSatiri([null, [D.ogretmen, 'Kulüp Danışman Öğretmeni']]); }
   function onay(D) { return [P(tarih(D.tarih), { hiza: 'orta', once: 58 }), P('UYGUNDUR', { hiza: 'orta', b: true }), P(D.mudur, { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })]; }
   function harfli(liste, o) { return liste.map(function (m, i) { return maddeP(HARF[i % HARF.length] + ')', m, o); }); }
   function numarali(liste, o) { return liste.map(function (m, i) { return maddeP((i + 1) + '.', m, o); }); }
 
-  function bloklar(D, kulup, uye) {
+  /* olc: toplantiPdf.olcer() (isteğe bağlı) — tek sayfa olacak bölümlerin yazı boyu gerçek yükseklikle seçilir; yoksa ilk boy */
+  function bloklar(D, kulup, uye, olc) {
+    function sigdir(yap, boylar) {
+      var L = null, olcer = olc && F.toplantiPdf && F.toplantiPdf.yukseklik;
+      for (var q = 0; q < boylar.length; q++) { L = yap(boylar[q]); if (!olcer || olcer(L, olc) <= T().SAYFA.icYuk - 6) return L; }
+      return L;
+    }
     D = D || {}; kulup = kulup || {}; uye = uye || {};
     var eksik = [], uyari = [], B = [];
     [['okul', 'Okul adı'], ['mudur', 'Okul müdürü'], ['ogretmen', 'Danışman öğretmen'], ['tarih', 'Toplantı tarihi'], ['saat', 'Toplantı saati'], ['yer', 'Toplantı yeri']].forEach(function (k) { if (!bos(D[k[0]])) eksik.push(k[1]); });
@@ -290,48 +296,63 @@
     if (!Object.keys(gor).some(function (k) { return (gor[k] || []).length; })) uyari.push('Görev tablosu boş: Üyeler adımında öğrencilere görev (Başkan, Sekreter…) seç.');
 
     /* 4) çalışma takvimi */
-    B.push(baslik(AD + ' KULÜBÜNÜN ' + yil + ' ÖĞRETİM YILI ÇALIŞMA TAKVİMİ', { yeniSayfa: true, sonra: 10 }));
-    var CT = [satirH(['AYLAR', 'GERÇEKLEŞTİRİLEN FAALİYETLER'], true)];
-    AYLAR.forEach(function (a) {
-      var ls = (plan[a] || []).map(gecmis);
-      CT.push({ h: [H(hp(a, { b: true, hiza: 'orta' })), H(ls.length ? ls.map(function (l, i) { return hp((i + 1) + '. ' + l.replace(/^\s*\d+\s*[.)-]\s*/, ''), { sonra: 1 }); }) : [hp('')])] });
-    });
-    B.push(tablo([90, G() - 90], CT));
-    B = B.concat(butun([danisman(D), P('UYGUNDUR', { hiza: 'orta', b: true, once: 42 }), P(tarih(D.tarih), { hiza: 'orta' }), P(D.mudur, { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
-
+    /* takvim + imzalar her kulüpte TEK SAYFA: plan uzunsa yazı ve aralıklar küçülür */
+    B = B.concat(sigdir(function (kb) {
+      /* eksi boy: çok uzun planda ayın etkinlikleri tek paragrafta yan yana akar */
+      var yanyana = kb < 0; kb = Math.abs(kb);
+      var dar = kb < 10, ib = Math.min(BOY, kb + 1), o = { hiza: 'orta', boy: ib };
+      var CT = [{ baslik: true, h: ['AYLAR', 'GERÇEKLEŞTİRİLEN FAALİYETLER'].map(function (x) { return H(hp(x, { b: true, hiza: 'orta', boy: kb }), { dolgu: 'D9D9D9' }); }) }];
+      AYLAR.forEach(function (a) {
+        var ls = (plan[a] || []).map(gecmis);
+        if (yanyana && ls.length) ls = [ls.map(function (l, i) { return (i ? (i + 1) + '. ' : '') + l.replace(/^\s*\d+\s*[.)-]\s*/, ''); }).join(' ')];
+        CT.push({ h: [H(hp(a, { b: true, hiza: 'orta', boy: kb })), H(ls.length ? ls.map(function (l, i) { return hp((i + 1) + '. ' + l.replace(/^\s*\d+\s*[.)-]\s*/, ''), { sonra: dar ? 0 : 1, boy: kb }); }) : [hp('', { boy: kb })])] });
+      });
+      return [baslik(AD + ' KULÜBÜNÜN ' + yil + ' ÖĞRETİM YILI ÇALIŞMA TAKVİMİ', { yeniSayfa: true, sonra: dar ? 6 : 10 }), tablo([90, G() - 90], CT)]
+        .concat(butun([imzaSatiri([null, [D.ogretmen, 'Kulüp Danışman Öğretmeni']], { bosluk: dar ? 12 : 18, boy: ib }),
+          P('UYGUNDUR', Object.assign({ b: true, once: dar ? 26 : 42 }, o)), P(tarih(D.tarih), o), P(D.mudur, o), P('Okul Müdürü', Object.assign({ b: true }, o))]));
+    }, [11, 10.5, 10, 9.5, 9, 8.5, 8, -9, -8.5, -8, -7.5, -7]));
     /* 5) Sosyal Kulüpler Yönetmeliği (sabit metin + kulübe özgü bölümler) */
     B.push(baslik('SOSYAL KULÜPLER YÖNETMELİĞİ', { yeniSayfa: true, sonra: 6 }));
     B.push(tablo([150, G() - 150], [['OKULUN ADI', ': ' + okulU], ['SOSYAL KULÜBÜN ADI', ': ' + AD + ' KULÜBÜ']].map(function (r) { return { h: [H(hp(r[0], { b: true, boy: BOY })), H(hp(r[1], { b: true, boy: BOY }))] }; }), { kenar: false, butun: true, sonra: 4 }));
-    var harf = 0, YB = 10.5;
     /* '~' önekli başlık yeni sayfada; başlıklar küçük (1. sayfaya amaç + ilkelerin tamamı, 2. sayfaya esaslar + kurul + gönüllü veliler sığar) */
-    YON.forEach(function (s) {
-      var ys = /^~/.test(s); s = s.replace(/^~/, '');
-      if (/^# /.test(s)) { harf = 0; B.push(baslik(s.slice(2), { once: ys ? 0 : 3, sonra: 1, boy: KUC, yeniSayfa: ys })); return; }
-      if (/^## /.test(s)) { harf = 0; B.push(P(s.slice(3), { hiza: 'sol', b: true, once: ys ? 0 : 2, sonra: 1, birlikte: true, boy: YB, yeniSayfa: ys })); return; }
-      if (/^- /.test(s)) { B.push(maddeP(HARF[harf++] + ')', s.slice(2), { boy: YB, sonra: 0 })); return; }
-      harf = 0; B.push(kalinBas(s, { ilk: 21.3, sonra: 2, boy: YB }));
-    });
-    B.push(P(AD + ' KULÜBÜNÜN KURULUŞU', { hiza: 'sol', b: true, once: 8, sonra: 3, birlikte: true, boy: KUC }));
-    B = B.concat(harfli(['Sosyal kulüp, yönetmelik hükümlerine göre sınıf ve şubelerden seçilen ' + (sayi || NOKTA) + ' öğrenciden oluşmuştur.', 'Sosyal kulübün danışman öğretmeni ' + bos(D.ogretmen) + '’' + (bos(D.ogretmen) ? T().ekUydur(bos(D.ogretmen), 'dir') : 'dir') + '.', 'Genel kurulca kulüp yönetimi için yönetim kuruluna seçilen üyeler kendi aralarında iş bölümü yaparak aşağıdaki görevleri almıştır.'], { boy: KUC, sonra: 1 }));
-    B[B.length - 1].birlikte = true;
-    B.push(gorevTablo());
-    B.push(P(AD + ' KULÜBÜNÜN ÇALIŞMA ALANI', { hiza: 'sol', b: true, once: 8, sonra: 3, birlikte: true, boy: KUC }));
-    B.push(P('Kulüp şu alanlarda faaliyetlerde bulunur:', { ilk: 21.3, sonra: 2, boy: KUC, birlikte: true }));
+    function yonBlok(satirlar, YB) {
+      var harf = 0, L = [];
+      satirlar.forEach(function (s) {
+        var ys = /^~/.test(s); s = s.replace(/^~/, '');
+        if (/^# /.test(s)) { harf = 0; L.push(baslik(s.slice(2), { once: ys ? 0 : 3, sonra: 1, boy: Math.min(KUC, YB + 0.5), yeniSayfa: ys })); return; }
+        if (/^## /.test(s)) { harf = 0; L.push(P(s.slice(3), { hiza: 'sol', b: true, once: ys ? 0 : 2, sonra: 1, birlikte: true, boy: YB, yeniSayfa: ys })); return; }
+        if (/^- /.test(s)) { L.push(maddeP(HARF[harf++] + ')', s.slice(2), { boy: YB, sonra: 0 })); return; }
+        harf = 0; L.push(kalinBas(s, { ilk: 21.3, sonra: 2, boy: YB }));
+      });
+      return L;
+    }
+    /* sayfa düzeni (2026-12-27): DÖRDÜNCÜ BÖLÜM kendi sayfasında; ÖĞRENCİLERİN GÖREVLERİ … kuruluş + görev tablosu bir sayfada; ÇALIŞMA ALANI … iş birliği bir sayfada */
+    var i4 = YON.indexOf('~# DÖRDÜNCÜ BÖLÜM'), iOg = YON.indexOf('~## ÖĞRENCİLERİN GÖREVLERİ');
+    B = B.concat(yonBlok(YON.slice(0, i4), 10.5));
+    B = B.concat(sigdir(function (kb) { return yonBlok(YON.slice(i4, iOg), kb); }, [10.5, 10, 9.5, 9]));
+    function altBaslik(s, kb, ek) { return P(AD + ' KULÜBÜNÜN ' + s, Object.assign({ hiza: 'sol', b: true, once: 8, sonra: 3, birlikte: true, boy: kb }, ek || {})); }
+    B = B.concat(sigdir(function (kb) {
+      var tb = Math.min(KUC, kb + 0.5), L = yonBlok(YON.slice(iOg), Math.min(10.5, kb));
+      L.push(altBaslik('KURULUŞU', tb));
+      L = L.concat(harfli(['Sosyal kulüp, yönetmelik hükümlerine göre sınıf ve şubelerden seçilen ' + (sayi || NOKTA) + ' öğrenciden oluşmuştur.', 'Sosyal kulübün danışman öğretmeni ' + bos(D.ogretmen) + '’' + (bos(D.ogretmen) ? T().ekUydur(bos(D.ogretmen), 'dir') : 'dir') + '.', 'Genel kurulca kulüp yönetimi için yönetim kuruluna seçilen üyeler kendi aralarında iş bölümü yaparak aşağıdaki görevleri almıştır.'], { boy: tb, sonra: 1 }));
+      L[L.length - 1].birlikte = true;
+      L.push(gorevTablo(tb));
+      return L;
+    }, [10.5, 10, 9.5, 9, 8.5, 8, 7.5]));
     var alan = (kulup.alanlar || []).map(bos).filter(Boolean); if (!alan.length) alan = ALAN_VARSAYILAN;
-    B = B.concat(harfli(alan.map(function (s) { return s.replace(/^\s*(\d+|[a-zçğıöşü])\s*[.)-]\s*/i, ''); }), { boy: KUC, sonra: 1 }));
-    B.push(P(AD + ' KULÜBÜNÜN TUTACAĞI DEFTER VE DOSYALAR', { hiza: 'sol', b: true, once: 8, sonra: 3, birlikte: true, boy: KUC }));
-    B.push(P('Sosyal kulüp şu defter ve dosyaları tutar:', { ilk: 21.3, sonra: 2, boy: KUC, birlikte: true }));
-    B = B.concat(harfli(['Toplantı karar defteri.', 'Gelir-gider defteri.', 'Harcamalar dosyası.', 'Evrak dosyası ve zimmet defteri.', 'Demirbaş defteri.'], { boy: KUC, sonra: 1 }));
-    B.push(P(AD + ' KULÜBÜNÜN SORUMLU OLDUĞU KİŞİ VE KURULLAR', { hiza: 'sol', b: true, once: 8, sonra: 3, birlikte: true, boy: KUC }));
-    B.push(P('Sosyal kulüp yönetim kurulu;', { ilk: 21.3, sonra: 2, boy: KUC, birlikte: true }));
-    B = B.concat(harfli(['Okul müdürüne,', 'Görevli müdür yardımcısına,', 'Sosyal kulüp danışman öğretmenine,', 'Rehber öğretmenler kuruluna,', 'Kulüp başkanlar kuruluna,', 'Kulüp genel kuruluna karşı sorumludur.'], { boy: KUC, sonra: 1 }));
-    B.push(P(AD + ' KULÜBÜNÜN İŞ BİRLİĞİ YAPACAĞI DİĞER EĞİTİCİ KULÜPLER VE KURUMLAR', { hiza: 'sol', b: true, once: 8, sonra: 3, birlikte: true, boy: KUC }));
+    function nosuz(s) { return s.replace(/^\s*(\d+|[a-zçğıöşü])\s*[.)-]\s*/i, ''); }
     var kendi = ad.toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9]+/g, ''), gorulen = {};
     var ib = ((kulup.isbirligi || []).length ? kulup.isbirligi : ISBIRLIGI_VARSAYILAN).map(bos).filter(function (s) {
       var k = s.toLocaleLowerCase('tr').replace(/\s*kul[üu]b[üu]\s*$/, '').replace(/[^a-zçğıöşü0-9]+/g, '');
       if (!s || /\{\{/.test(s) || k === kendi || gorulen[k]) return false; gorulen[k] = 1; return true;
     });
-    B = B.concat(harfli(ib.map(function (s) { return s.replace(/^\s*(\d+|[a-zçğıöşü])\s*[.)-]\s*/i, ''); }), { boy: KUC, sonra: 1 }));
+    B = B.concat(sigdir(function (kb) {
+      var h = { boy: kb, sonra: 1 }, g = { ilk: 21.3, sonra: 2, boy: kb, birlikte: true };
+      return [altBaslik('ÇALIŞMA ALANI', kb, { once: 0, yeniSayfa: true }), P('Kulüp şu alanlarda faaliyetlerde bulunur:', g)].concat(harfli(alan.map(nosuz), h),
+        [altBaslik('TUTACAĞI DEFTER VE DOSYALAR', kb), P('Sosyal kulüp şu defter ve dosyaları tutar:', g)], harfli(['Toplantı karar defteri.', 'Gelir-gider defteri.', 'Harcamalar dosyası.', 'Evrak dosyası ve zimmet defteri.', 'Demirbaş defteri.'], h),
+        [altBaslik('SORUMLU OLDUĞU KİŞİ VE KURULLAR', kb), P('Sosyal kulüp yönetim kurulu;', g)], harfli(['Okul müdürüne,', 'Görevli müdür yardımcısına,', 'Sosyal kulüp danışman öğretmenine,', 'Rehber öğretmenler kuruluna,', 'Kulüp başkanlar kuruluna,', 'Kulüp genel kuruluna karşı sorumludur.'], h),
+        [altBaslik('İŞ BİRLİĞİ YAPACAĞI DİĞER EĞİTİCİ KULÜPLER VE KURUMLAR', kb)], harfli(ib.map(nosuz), h));
+    }, [11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5]));
     /* YÜRÜRLÜK + yönetim kurulu imzaları + onay kendi sayfasında */
     B.push(kalinBas('YÜRÜRLÜK: Bu tüzük okul müdürünün onayı ile yürürlüğe girer.', { once: 0, sonra: 12, boy: KUC, yeniSayfa: true, birlikte: true }));
     B[B.length - 1].parca = [{ m: 'YÜRÜRLÜK: ', b: true }, { m: 'Bu tüzük okul müdürünün onayı ile yürürlüğe girer.', b: false }];
@@ -414,8 +435,9 @@
 
     return { bloklar: B, eksik: eksik, uyari: uyari };
 
-    function gorevTablo() {
-      var R = [satirH(['GÖREV', 'SINIF', 'AD SOYAD'], true)];
+    function gorevTablo(kb) {
+      var hb = kb || KUC, hp = function (m, o) { return P(m, Object.assign({ hiza: 'sol', boy: hb }, o || {})); };
+      var R = [{ baslik: true, h: ['GÖREV', 'SINIF', 'AD SOYAD'].map(function (x) { return H(hp(x, { b: true, hiza: 'orta' }), { dolgu: 'D9D9D9' }); }) }];
       ROLLER.forEach(function (r) {
         var k = (gor[r] || []).filter(function (o) { return o && bos(o.ad); });
         R.push({ h: [H(hp(r, { b: true })), H(k.length ? k.map(function (o) { return hp(bos(o.sinif), { hiza: 'orta' }); }) : [hp('')]), H(k.length ? k.map(function (o) { return hp(UP(o.ad)); }) : [hp('')])] });
@@ -426,7 +448,7 @@
   }
 
   async function uret(D, kulup, uye) {
-    var R = bloklar(D, kulup, uye);
+    var R = bloklar(D, kulup, uye, F.toplantiPdf ? await F.toplantiPdf.olcer() : null);
     if (R.eksik.length) return R;
     R.word = await T().wordYaz(R.bloklar);
     if (F.toplantiPdf) R.pdf = (await F.toplantiPdf.yaz(R.bloklar)).bayt;
