@@ -170,8 +170,22 @@
     var zm = zeminSvg(t, z, 'zR'), R = renkler(t, zm.koyu), r = rng(o.tohum || 7), s = zm.svg, c = R[0], cd = koyu(c, .3);
     s += konfeti(r, R, 40, [140, 40, 1360, H - 60]);
     s += ikon(t.ikon[0], W / 2, 205, 300, c, 0, true);
-    var tarih = bos(o.tarih), T = sigdir(UP(o.baslik), 1080, 3, 96, 44), sl = bos(o.slogan), S = sl ? sigdir(UP(sl), 1120, 2, 62, 34) : null;
-    var bh = T.sat.length * T.boy * 1.14 + 60, by = 400 + (tarih ? 54 : 0), x0 = 150, x1 = W - 150;
+    var tarih = bos(o.tarih), sl = bos(o.slogan), by = 400 + (tarih ? 54 : 0), x0 = 150, x1 = W - 150, T, S, bh;
+    // slogan: köşe süslerinin üstünde biterse geniş, süslerin yanına inerse aralarına; hep okul adının üstünde
+    for (var tb = 96; ; tb -= 6) {
+      T = sigdir(UP(o.baslik), 1080, 3, tb, 44); bh = T.sat.length * T.boy * 1.14 + 60; S = null;
+      if (by + bh + 30 > H - 215 && tb > 48) continue; // şerit alt süslere değmesin
+      if (!sl) break;
+      var ust = by + bh + 40, tamam = false;
+      [[1120, H - 235, 40], [760, H - 84, 34]].forEach(function (g) {
+        for (var sb = 62; sb >= g[2] && !tamam; sb -= 2) {
+          var L = sar(UP(sl), sb, g[0]);
+          if (ust + L.length * sb * 1.2 <= g[1] && L.every(function (st) { return olc(st, sb) * 1.0 + sb * 0.14 <= g[0]; })) { S = { boy: sb, sat: L }; tamam = true; }
+        }
+      });
+      if (tamam) break;
+      if (tb <= 48) { S = sigdir(UP(sl), 760, 9, 34, 20, FONT, H - 84 - ust); break; }
+    }
     if (tarih) s += '<text x="' + W / 2 + '" y="' + (by - 22) + '" font-size="48" text-anchor="middle" font-family=\'' + FONT + '\' font-weight="900" fill="' + R[1 % R.length] + '" stroke="' + (zm.koyu ? '#141a2e' : '#fff') + '" stroke-width="8" paint-order="stroke">' + esc(UP(tarih)) + '</text>';
     s += '<path d="M' + (x0 - 120) + ' ' + (by + 30) + 'H' + (x0 + 10) + 'V' + (by + bh + 30) + 'H' + (x0 - 120) + 'L' + (x0 - 70) + ' ' + (by + 30 + bh / 2) + 'Z" fill="' + cd + '"/>';
     s += '<path d="M' + (x1 + 120) + ' ' + (by + 30) + 'H' + (x1 - 10) + 'V' + (by + bh + 30) + 'H' + (x1 + 120) + 'L' + (x1 + 70) + ' ' + (by + 30 + bh / 2) + 'Z" fill="' + cd + '"/>';
