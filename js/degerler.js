@@ -80,7 +80,7 @@
     var degU = UP(d.ad), ayU = UP(AYLAR[D.ay - 1]);
     function lp(et, val, o) { var p = P(val || '', Object.assign({ hiza: 'sol', boy: 12 }, o || {})); p.parca.unshift({ m: et + ' ', b: true }); return p; }
     var brans = bos(D.brans) ? bos(D.brans) + ' Öğretmeni' : 'Öğretmen';
-    function imza() { return { t: 'tablo', gen: [G / 2, G / 2], kenar: false, once: 18, satirlar: [{ h: [H([P('', { once: 10 }), P(bos(D.ogretmen), { hiza: 'orta' }), P(brans, { hiza: 'orta', b: true })]), H([P(bos(D.tarih) ? T().tarihYaz(D.tarih) : '', { hiza: 'orta', once: 0 }), P(bos(D.mudur), { hiza: 'orta', once: 6 }), P('Okul Müdürü', { hiza: 'orta', b: true })])] }] }; }
+    function imza() { return { t: 'tablo', gen: [G / 2, G / 2], kenar: false, once: 24, satirlar: [{ h: [H([P(''), P(bos(D.ogretmen), { hiza: 'orta' }), P(brans, { hiza: 'orta', b: true })]), H([P(bos(D.tarih) ? T().tarihYaz(D.tarih) : '', { hiza: 'orta', once: 0 }), P(bos(D.mudur), { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })])] }] }; }
     /* sabit 4 tablo, her biri kendi sayfasında (başlık + tablo + imza bölünmez); tatil haftasının tablosu boş kalır */
     gruplar.forEach(function (g, i) {
       var tt = tatil(i), et = []; if (!tt) g.forEach(function (w) { (HF[w] || []).map(bos).filter(Boolean).forEach(function (s) { et.push(s); }); });

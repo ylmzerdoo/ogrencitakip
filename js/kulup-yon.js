@@ -234,7 +234,7 @@
     return tablo(new Array(n).fill(w), [{ h: kisiler.map(function (k) { return H(k ? [P('', { boy: BOY, once: (o && o.bosluk) || 18 }), P(k[0] || NOKTA, { hiza: 'orta' }), P(k[1], { hiza: 'orta', b: true })] : [P('')]); }) }], { kenar: false, sonra: 0 });
   }
   function danisman(D) { return imzaSatiri([null, [D.ogretmen, 'Kulüp Danışman Öğretmeni']]); }
-  function onay(D) { return [P(tarih(D.tarih), { hiza: 'orta', once: 18 }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 4 }), P(D.mudur, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]; }
+  function onay(D) { return [P(tarih(D.tarih), { hiza: 'orta', once: 58 }), P('UYGUNDUR', { hiza: 'orta', b: true }), P(D.mudur, { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })]; }
   function harfli(liste, o) { return liste.map(function (m, i) { return maddeP(HARF[i % HARF.length] + ')', m, o); }); }
   function numarali(liste, o) { return liste.map(function (m, i) { return maddeP((i + 1) + '.', m, o); }); }
 
@@ -297,7 +297,7 @@
       CT.push({ h: [H(hp(a, { b: true, hiza: 'orta' })), H(ls.length ? ls.map(function (l, i) { return hp((i + 1) + '. ' + l.replace(/^\s*\d+\s*[.)-]\s*/, ''), { sonra: 1 }); }) : [hp('')])] });
     });
     B.push(tablo([90, G() - 90], CT));
-    B = B.concat(butun([danisman(D), P('UYGUNDUR', { hiza: 'orta', b: true, once: 6 }), P(tarih(D.tarih), { hiza: 'orta' }), P(D.mudur, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+    B = B.concat(butun([danisman(D), P('UYGUNDUR', { hiza: 'orta', b: true, once: 42 }), P(tarih(D.tarih), { hiza: 'orta' }), P(D.mudur, { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
 
     /* 5) Sosyal Kulüpler Yönetmeliği (sabit metin + kulübe özgü bölümler) */
     B.push(baslik('SOSYAL KULÜPLER YÖNETMELİĞİ', { yeniSayfa: true, sonra: 6 }));

@@ -432,7 +432,7 @@
         { t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: dB < 12 ? 6 : 12, satirlar: [{ h: [H(P('', { boy: dB })), H([P(bsk, { hiza: 'orta', boy: dB }), P(D.DERS + ' Zümre Başkanı', { hiza: 'orta', boy: dB })])] }] },
         P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 4, birlikte: true, boy: dB })];
       gun.forEach(function (g, i) { L.push(P(g, { asili: { no: (i + 1) + '.', gen: ASILI }, sonra: 0, satirBirlikte: true, boy: dB, birlikte: i === gun.length - 1 })); });
-      return L.concat(butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: dB < 12 ? 8 : 12, boy: dB }), P('UYGUNDUR', { hiza: 'orta', b: true, once: 4, boy: dB }), P(D.MUDUR, { hiza: 'orta', once: dB < 12 ? 24 : 30, boy: dB }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: dB })]));
+      return L.concat(butun([P(tarihYaz(f.dilekceTarihi || f.tarih), { hiza: 'orta', once: dB < 12 ? 36 : 46, boy: dB }), P('UYGUNDUR', { hiza: 'orta', b: true, boy: dB }), P(D.MUDUR, { hiza: 'orta', boy: dB }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: dB })]));
     }
     function satir(s, boy, girinti) { return Math.max(1, Math.ceil(String(s || '').length * 0.5 * boy / (G - (girinti || 0)))); }
     var BOYLAR = [12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5], dL = null;
@@ -480,7 +480,7 @@
     for (var s = B.length - 1; s >= 0 && B[s].t === 'p' && B[s].asili; s--) { B[s].birlikte = true; if (B[s].asili.no !== '•') break; }
     IB.push(P('', { once: 12 }));
     if (satirlar.length) IB.push({ t: 'tablo', gen: new Array(nS).fill(w3), kenar: false, sonra: 6, satirlar: satirlar });
-    IB = IB.concat([P('UYGUNDUR', { hiza: 'orta', b: true, once: 12 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
+    IB = IB.concat([P('UYGUNDUR', { hiza: 'orta', b: true, once: 48 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })]);
     B = B.concat(butun(IB));
     return { bloklar: B, eksik: Object.keys(eksik), sayac: sayac, kisiler: kisiler };
   }
@@ -663,7 +663,7 @@
     B.push({ t: 'tablo', gen: [G / 2, G / 2], kenar: false, butun: true, sonra: 18, satirlar: [{ h: [H(P('')), H([P(dTar, { hiza: 'orta' }), P(rehber, { hiza: 'orta', once: 24 }), P(D.SINIF + ' Sınıfı Rehber Öğretmeni', { hiza: 'orta' })])] }] });
     B.push(P('GÜNDEM MADDELERİ', { hiza: 'orta', b: true, sonra: 6, birlikte: true }));
     m.gundem.forEach(function (g, i) { B.push(P(pyaz(g), { asili: { no: (i + 1) + '.', gen: ASILI }, satirBirlikte: true })); });
-    B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(dTar, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+    B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 60 }), P(dTar, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     // --- tutanak ---
     [D.YIL + ' EĞİTİM-ÖĞRETİM YILI', okulU, sinU + ' SINIFI', donU + ' ŞUBE ÖĞRETMENLER KURULU TOPLANTI TUTANAĞI'].forEach(function (s, i) { B.push(P(s, { hiza: 'orta', b: true, yeniSayfa: i === 0, birlikte: true, sonra: i === 3 ? 12 : 0 })); });
     var bilgi = [['Toplantı No', D.NO], ['Toplantı Tarihi', D.TARIH], ['Toplantı Saati', D.SAAT], ['Toplantı Yeri', D.YER]];
@@ -712,7 +712,7 @@
       S.push({ h: [H(kp('Görevi', { b: true }), { dolgu: 'D9D9D9' }), H(kp('Adı Soyadı', { b: true }), { dolgu: 'D9D9D9' }), H(kp('İmza', { b: true, hiza: 'orta' }), { dolgu: 'D9D9D9' })] });
       IM.forEach(function (r) { S.push({ h: [H(kp(r[0])), H(kp(r[1])), H(kp(''))] }); });
       var L = [{ t: 'tablo', bolum: 'dikey', gen: [200, 160, G - 360], kenar: true, sonra: 6, satirlar: S },
-        P('UYGUNDUR', { hiza: 'orta', b: true, once: kb >= 11 ? 14 : 8, boy: kb }), P(D.TARIH, { hiza: 'orta', boy: kb }), P(D.MUDUR, { hiza: 'orta', once: kb >= 11 ? 36 : 28, boy: kb }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: kb })];
+        P('UYGUNDUR', { hiza: 'orta', b: true, once: kb >= 11 ? 50 : 36, boy: kb }), P(D.TARIH, { hiza: 'orta', boy: kb }), P(D.MUDUR, { hiza: 'orta', boy: kb }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: kb })];
       butun(L);
       if (akar) { L[0].butun = false; L[0].birlikte = true; }
       return L;

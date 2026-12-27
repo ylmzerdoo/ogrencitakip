@@ -220,7 +220,7 @@
       B.push(P('PROGRAM AKIŞI', { hiza: 'sol', b: true, once: 18, sonra: 6, birlikte: true }));
       akis.forEach(function (a, i) { B.push(P(a.tur + (a.baslik ? ' (' + a.baslik + ')' : '') + (a.ogrenci ? ' – ' + (a.sinif ? a.sinif + ' ' : '') + a.ogrenci : ''), { asili: { no: (i + 1) + '.', gen: 21.3 }, sonra: 2, satirBirlikte: true })); });
       if (sunucular.some(function (k) { return k.ad; })) B.push(P((sunSay === 2 ? 'Sunucular: ' : 'Sunucu: ') + sunucular.map(kisiYaz).join(', '), { once: 6, sonra: 2 }));
-      B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 24 }), P(tarihYaz(D.dilekceTarihi || D.tarih), { hiza: 'orta' }), P(bos(D.mudur), { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+      B = B.concat(butun([P('UYGUNDUR', { hiza: 'orta', b: true, once: 60 }), P(tarihYaz(D.dilekceTarihi || D.tarih), { hiza: 'orta' }), P(bos(D.mudur), { hiza: 'orta' }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
     }
     if (parca.kapak) {
       B.push(sayfa(P(bos(D.yil) + ' EĞİTİM-ÖĞRETİM YILI', { hiza: 'orta', b: true, boy: 16, once: 150 })));

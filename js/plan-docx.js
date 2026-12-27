@@ -55,14 +55,15 @@
     if (onay && onay.yan && kisiler.length === 1) {
       var wy = Math.floor(GENIS / 3), k = kisiler[0], bosP = p('', { after: 0 });
       var sol = p('', { after: 240 }) + p('', { after: 240 }) + bosP + p(k[1] || '', { align: 'center', size: 20 }) + p(k[0], { align: 'center', size: 20, bold: true });
-      var sag = p('UYGUNDUR', { align: 'center', bold: true, size: 20 }) + p(tarihYaz(onay.tarih), { align: 'center', size: 20 }) + p('', { after: 480 }) + p(onay.mudur || '', { align: 'center', size: 20 }) + p('Okul Müdürü', { align: 'center', bold: true, size: 20 });
+      /* müdür onayı bitişik satırlar, imza boşluğu UYGUNDUR'un üstünde */
+      var sag = p('', { after: 480 }) + p('UYGUNDUR', { align: 'center', bold: true, size: 20 }) + p(tarihYaz(onay.tarih), { align: 'center', size: 20 }) + p(onay.mudur || '', { align: 'center', size: 20 }) + p('Okul Müdürü', { align: 'center', bold: true, size: 20 });
       return p('', { after: 200 }) + tablo([satir([hucre(sol, { w: wy, kenarsiz: true, dikey: 'bottom' }), hucre('', { w: wy, kenarsiz: true }), hucre(sag, { w: wy, kenarsiz: true, dikey: 'bottom' })])], [wy, wy, wy]);
     }
     var tek = kisiler.length === 1, n = tek ? 3 : (kisiler.length || 1), w = Math.floor(GENIS / n);
     var hucreler = kisiler.map(function (k) { return hucre(p(k[1] || '', { align: 'center', size: 20 }) + p(k[0], { align: 'center', size: 20, bold: true }), { w: w, kenarsiz: true }); });
     if (tek) hucreler = [hucre('', { w: w, kenarsiz: true }), hucre('', { w: w, kenarsiz: true })].concat(hucreler);
     var h = p('', { after: 200 }) + tablo([satir(hucreler)], hucreler.map(function () { return w; }));
-    if (onay) h += p('', { after: 120 }) + p('UYGUNDUR', { align: 'center', bold: true, size: 20 }) + p(tarihYaz(onay.tarih), { align: 'center', size: 20 }) + p('', { after: 480 }) +
+    if (onay) h += p('', { after: 600 }) + p('UYGUNDUR', { align: 'center', bold: true, size: 20 }) + p(tarihYaz(onay.tarih), { align: 'center', size: 20 }) +
       p(onay.mudur || '', { align: 'center', size: 20 }) + p('Okul Müdürü', { align: 'center', bold: true, size: 20 });
     return h;
   }
