@@ -181,7 +181,7 @@
   function numarala(ls) { return ls.map(function (l, i) { return (i + 1) + '. ' + sade(l); }); }
   // "AYLAR | FAALİYETLER" tablosu
   function planTablo(tbl, plan, gecmis, sira) {
-    var rs = T.satirlar(tbl), bas = -1, var_ = Object.keys(plan || {}).length > 0, adet = 0, isler = [];
+    var rs = T.satirlar(tbl), bas = -1, var_ = Object.keys(plan || {}).length > 0, adet = 0, isler = [], eylul = false;
     rs.forEach(function (r, i) { if (bas < 0 && /\bAYLAR\b|^AY\b/.test(UP(duz(r.xml)))) bas = i; });
     if (bas < 0) return { xml: tbl, adet: 0, sira: sira };
     for (var i = bas + 1; i < rs.length; i++) {
@@ -200,7 +200,8 @@
           // Bölünen satırlarda liste numarası kaldırılır, her ayın maddeleri 1'den yazıyla numaralanır.
           var otoNum = /<w:numPr>/.test(cs[hk2].xml);
           if (var_) { ls = (plan[a] || []).map(function (l) { return gecmis ? yapildi(l) : sade(l); }); if (otoNum || numarali(mevcut[0] || '')) ls = numarala(ls); }
-          else ls = mevcut.slice(ai * parca, (ai + 1) * parca); // plansız kulüp: taslaktaki yazılar aylara bölünür
+          if (var_ && a === 'EYLÜL' && !ls.length && plan.__eylul && gecmis) { ls = mevcut.filter(function (l) { return /öğrenci seçimi|tanışma toplantısı/i.test(l); }); eylul = ls.length > 0; if (otoNum || numarali(mevcut[0] || '')) ls = numarala(ls); }
+          if (!var_) ls = mevcut.slice(ai * parca, (ai + 1) * parca); // plansız kulüp: taslaktaki yazılar aylara bölünür
           dd[hk2] = ls.length ? ls.join('\n') : '—';
           var sx = T.satirYaz(r0.xml, dd);
           return otoNum ? numsuz(sx) : sx;
@@ -220,7 +221,7 @@
       if (Object.keys(d).length) isler.push({ r: rs[i], d: d });
     }
     for (var j = isler.length - 1; j >= 0; j--) tbl = tbl.slice(0, isler[j].r.start) + (isler[j].xml != null ? isler[j].xml : T.satirYaz(isler[j].r.xml, isler[j].d)) + tbl.slice(isler[j].r.end);
-    return { xml: tbl, adet: adet, sira: sira };
+    return { xml: tbl, adet: adet, sira: sira, eylul: eylul };
   }
   // Aylık rapor: "FAALİYET TARİHİ | YAPILAN ÇALIŞMALAR" — veri satırları seçilen ayın etkinlikleri olur (ilk veri satırı örnek)
   /* haftalar (çerçeveden, tatil dahil): etkinlikler tatil olmayan haftalara sırayla dağıtılır, FAALİYET TARİHİ o haftanın tarihi */
@@ -348,15 +349,68 @@
       return '<w:pPr>' + (k < 0 ? ic + ind : ic.slice(0, k) + ind + ic.slice(k)) + '</w:pPr>';
     }).replace(/<w:numPr>[\s\S]*?<\/w:numPr>/g, '');
   }
+  /* 2026-12-27: dönem / yıl sonu / aylık rapor. Taslakta imzalar boşluk karakteriyle hizalı: ad uzayınca "Okul Müdürü" satıra sığmayıp bölünüyordu.
+     İki sütunlu kenarlıksız tabloya çevrilir: imza boşluğu üstte; tarih, ad, unvan bitişik. */
+  function imzaTablosu(xml) {
+    var son = xml.lastIndexOf('</w:tbl>'); if (son < 0) return { xml: xml, adet: 0 }; son += 8;
+    var kuy = xml.slice(son), ps = T.ust(kuy, 'w:p').map(function (p) { return { start: p.start, end: p.end, m: bosluk(T.metin(p.xml)) }; }), ui = -1;
+    ps.forEach(function (p, i) { if (ui < 0 && /Danışman Öğretmen/i.test(p.m) && /Okul Müdürü/i.test(p.m)) ui = i; });
+    if (ui < 0) return { xml: xml, adet: 0 };
+    var a = ui, b = ui, tum = ps[ui].m;
+    if (ui > 0 && /\{\{(OGRETMEN|MUDUR)/.test(ps[ui - 1].m)) { a = ui - 1; tum += ' ' + ps[a].m; }
+    if (ui + 1 < ps.length && /\{\{(OGRETMEN|MUDUR)/.test(ps[ui + 1].m)) { b = ui + 1; tum += ' ' + ps[b].m; }
+    var ogr = /\{\{OGRETMEN(_KARMA|_BUYUK)?\}\}/.exec(tum), mud = /\{\{MUDUR(_KARMA|_BUYUK)?\}\}/.exec(tum), tarih = '';
+    if (!ogr || !mud) return { xml: xml, adet: 0 };
+    if (a > 0 && /^\{\{[A-Z0-9_]*TARIH[A-Z0-9_]*\}\}$/.test(ps[a - 1].m)) { a--; tarih = ps[a].m; }
+    while (a > 0 && !ps[a - 1].m) a--;
+    while (b + 1 < ps.length && !ps[b + 1].m && kuy.slice(ps[b + 1].start, ps[b + 1].end).indexOf('<w:sectPr') < 0) b++;
+    var rp = '<w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorHAnsi"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>', w = 4820;
+    var par = function (t, once, bagli) { return '<w:p><w:pPr>' + (bagli ? '<w:keepNext/>' : '') + '<w:spacing w:before="' + (once || 0) + '" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>' + rp + '</w:pPr>' + (t ? '<w:r>' + rp + '<w:t xml:space="preserve">' + t + '</w:t></w:r>' : '') + '</w:p>'; };
+    var hucre = function (ls) { return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/></w:tcPr>' + ls.map(function (t, i) { return par(t, 0, i < ls.length - 1); }).join('') + '</w:tc>'; };
+    var sol = [ogr[0], 'Danışman Öğretmen'], sag = [mud[0], 'Okul Müdürü']; if (tarih) { sol.unshift('\u00a0'); sag.unshift(tarih); }
+    var nil = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function (k) { return '<w:' + k + ' w:val="nil"/>'; }).join('');
+    var tb = par('', 480, true) + '<w:tbl><w:tblPr><w:tblW w:w="' + 2 * w + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>' + nil + '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid><w:gridCol w:w="' + w + '"/><w:gridCol w:w="' + w + '"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>' + hucre(sol) + hucre(sag) + '</w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+    return { xml: xml.slice(0, son) + kuy.slice(0, ps[a].start) + tb + kuy.slice(ps[b].end), adet: 1 };
+  }
+  /* AYLAR tablosu: bütün aylar aynı yazı boyunda, tablo + imza tek sayfaya sığacak en büyük boy (12 → 8 nk) */
+  function ayTabloBoy(tbl) {
+    var rs = T.satirlar(tbl); if (rs.length < 3) return tbl;
+    var veri = rs.slice(1).map(function (r) { var c = T.hucreler(r.xml); return c.length ? T.ust(c[c.length - 1].xml, 'w:p').map(function (p) { return bosluk(T.metin(p.xml)); }) : []; });
+    var boy = 12, sat = 1134, liste = [12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8];
+    for (var i = 0; i < liste.length; i++) {
+      boy = liste[i]; sat = boy >= 11 && veri.length <= 5 ? 1134 : veri.length <= 5 ? 900 : 780;
+      var h = veri.reduce(function (t, ls) { return t + Math.max(sat / 20, ls.reduce(function (n, l) { return n + Math.max(1, Math.ceil(l.length * boy * 0.45 / 405)); }, 0) * boy * 1.24) + 1; }, 0);
+      if (h <= 530) break;
+    }
+    var hp = String(Math.round(boy * 2)), ayHp = String(Math.min(24, Math.round(boy * 2) + 2, sat < 900 ? 18 : sat < 1134 ? 20 : 24));
+    var boyla = function (x, v) {
+      return x.replace(/<w:(?:sz|szCs)\b[^>]*\/>/g, '').replace(/<w:rPr>([\s\S]*?)<\/w:rPr>/g, function (m, ic) {
+        var ek = '<w:sz w:val="' + v + '"/><w:szCs w:val="' + v + '"/>', y = /<w:(highlight|u|effect|bdr|shd|fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath|rPrChange)\b/.exec(ic);
+        return '<w:rPr>' + (y ? ic.slice(0, y.index) + ek + ic.slice(y.index) : ic + ek) + '</w:rPr>';
+      }).replace(/<w:r(\s[^>]*)?>(?!\s*<w:rPr)/g, function (m) { return m + '<w:rPr><w:sz w:val="' + v + '"/><w:szCs w:val="' + v + '"/></w:rPr>'; });
+    };
+    for (var j = rs.length - 1; j >= 1; j--) {
+      var cs = T.hucreler(rs[j].xml), r = rs[j].xml;
+      for (var k = cs.length - 1; k >= 0; k--) r = r.slice(0, cs[k].start) + boyla(cs[k].xml, k ? hp : ayHp) + r.slice(cs[k].end);
+      r = r.replace(/<w:trHeight\b[^>]*\/>/, '<w:trHeight w:val="' + sat + '"/>');
+      tbl = tbl.slice(0, rs[j].start) + r + tbl.slice(rs[j].end);
+    }
+    /* hücre kenar payı açıkça yazılır (site PDF'inde yazı çizgiye yapışıyordu) */
+    if (!/<w:tblCellMar>/.test(tbl)) tbl = tbl.replace(/(<w:tblLook\b)/, '<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar>$1');
+    return tbl;
+  }
   // kulup: {ad, alanlar, plan, ay ('Ekim')}. Dönen: {xml, rapor:[{tur, satir}], uyari:[]}
   function doldur(xml, kulup) {
     kulup = kulup || {};
     var plan = parantez(adDuzelt(kulup.plan || {}, kulup.ad)), var_ = Object.keys(plan).length > 0, rapor = [], uyari = [], sira = 0;
+    var im = imzaTablosu(xml); xml = im.xml;
+    if (var_ && !(plan['EYLÜL'] || []).length) plan.__eylul = 1; /* planda Eylül yok: taslağın Eylül maddeleri */
     var tl = T.ust(xml, 'w:tbl'), yeni = {};
     tl.forEach(function (t, i) {
       var rs = T.satirlar(t.xml), bas = UP(rs.slice(0, 2).map(function (r) { return duz(r.xml); }).join(' '));
       if (/\bAYLAR\b/.test(bas) && /FAALİYET|ETKİNLİK|ÇALIŞMA/.test(bas)) {
-        var r = planTablo(t.xml, plan, /GERÇEKLEŞTİRİLEN|YAPILAN/.test(bas), sira); sira = r.sira; yeni[i] = r.xml;
+        var r = planTablo(t.xml, plan, /GERÇEKLEŞTİRİLEN|YAPILAN/.test(bas), sira); sira = r.sira; yeni[i] = im.adet ? ayTabloBoy(r.xml) : r.xml;
+        if (r.eylul) uyari.push('Kulübün planında Eylül ayı yok; Eylül satırına kulüp seçimi ve tanışma toplantısı yazıldı.');
         if (r.adet) rapor.push({ tur: 'kulupPlan', satir: r.adet });
       } else if (/FAALİYET TARİHİ/.test(bas) && /YAPILAN ÇALIŞMA/.test(bas)) {
         var ay = UP(kulup.ay || ''), ls = plan[ay] || [];
@@ -445,7 +499,7 @@
     return { xml: xml, adet: isler.length, eksik: eksik };
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  var API = { isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR, haftaTarihleri: haftaTarihleri, aylikTablo: aylikTablo, parantezKapat: parantezKapat,
+  var API = { imzaTablosu: imzaTablosu, ayTabloBoy: ayTabloBoy, isbirligiBul: isbirligiBul, sayfaBol: sayfaBol, imza: imza, coz: coz, doldur: doldur, yapildi: yapildi, aylar: aylar, ayEtiketiMi: ayEtiketiMi, maddeler: maddeler, baslik: baslik, AYLAR: AYLAR, haftaTarihleri: haftaTarihleri, aylikTablo: aylikTablo, parantezKapat: parantezKapat,
     planHazirla: function (plan, ad) { return parantez(adDuzelt(plan || {}, ad)); } };
   if (nodeda && module.exports) module.exports = API; else root.FEN = Object.assign(root.FEN || {}, { kulup: API });
 })(typeof window !== 'undefined' ? window : globalThis);
