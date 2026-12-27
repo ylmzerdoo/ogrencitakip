@@ -191,7 +191,9 @@
     var parca = Object.assign({ dilekce: true, kapak: true, sunucu: true, pano: true }, D.parcalar || {});
     var ad = bos(D.ad || gun.ad), adU = UP(ad), okulU = UP(D.okul), prog = ad + (/program/i.test(ad) ? '' : ' Programı');
     var akis = (D.akis && D.akis.length ? D.akis : AKIS_VARSAYILAN).map(satirNorm).filter(Boolean);
-    var sunSay = +D.sunucuSay === 2 ? 2 : 1, sunucular = (D.sunucular || []).slice(0, sunSay).map(function (s) { return { sinif: bos(s && s.sinif), ad: bos(s && s.ad) }; });
+    /* 2026-12-27: sunucu sayısı seçilen öğrenci sayısıdır (iki ad → iki sunucu sırayla); hiç ad yoksa sunucuSay kadar noktalı yer */
+    var sunucular = (D.sunucular || []).slice(0, 2).map(function (s) { return { sinif: bos(s && s.sinif), ad: bos(s && s.ad) }; }).filter(function (k) { return k.ad; });
+    var sunSay = sunucular.length || (+D.sunucuSay === 2 ? 2 : 1), sunAdli = sunucular.length > 0, etiketli = sunAdli || sunSay === 2;
     while (sunucular.length < sunSay) sunucular.push({ sinif: '', ad: '' });
     function kisiYaz(k) { return k.ad ? (k.sinif ? k.sinif + ' ' : '') + k.ad : NOK; }
     var kisiler = hz.map(function (s) { var i = s.search(/\s[-–]\s/); return i > 0 ? { ad: bos(s.slice(0, i)), brans: bos(s.slice(i + 3)) } : { ad: s, brans: '' }; });
@@ -232,14 +234,16 @@
     }
     if (parca.sunucu) {
       B.push(sayfa(P(okulU, { hiza: 'orta', b: true })));
-      B.push(P(adU + ' PROGRAMI', { hiza: 'orta', b: true, sonra: sunSay === 2 ? 4 : 14 }));
+      B.push(P(adU + ' PROGRAMI', { hiza: 'orta', b: true, sonra: etiketli ? 4 : 14 }));
+      if (sunSay === 1 && sunAdli) B.push(P('Sunucu: ' + kisiYaz(sunucular[0]), { hiza: 'orta', sonra: 12 }));
       if (sunSay === 2) { B.push(P('1. Sunucu: ' + kisiYaz(sunucular[0]), { hiza: 'orta' })); B.push(P('2. Sunucu: ' + kisiYaz(sunucular[1]), { hiza: 'orta', sonra: 12 })); }
       var sira = 0;
-      function sp(m, o) { var p = P(m, o); if (sunSay === 2) p.parca.unshift({ m: (sira % 2 + 1) + '. Sunucu: ', b: true }); sira++; return p; }
+      /* her konuşmanın önünde sunucunun adı; iki sunucu her konuşmada yer değiştirir */
+      function sp(m, o) { var p = P(etiketli ? m.replace(/^\*{3} /, '') : m, o), s = sunucular[sira % sunSay]; if (etiketli) p.parca.unshift({ m: (s.ad || (sira % 2 + 1) + '. Sunucu') + ': ', b: true }); sira++; return p; }
       B.push(sp('Sayın müdürüm, değerli öğretmenlerim, sevgili öğrenci arkadaşlarım,', { sonra: 6 }));
-      B.push(sp('Bugün burada ' + ad + ' programı için toplanmış bulunmaktayız.' + (D.slogan ? ' ' + bos(D.slogan) : ''), { ilk: sunSay === 2 ? 0 : 35.4, sonra: 6 }));
+      B.push(sp('Bugün burada ' + ad + ' programı için toplanmış bulunmaktayız.' + (D.slogan ? ' ' + bos(D.slogan) : ''), { ilk: etiketli ? 0 : 35.4, sonra: 6 }));
       akis.forEach(function (a) {
-        var tur = turTanı(a.tur), ilkG = sunSay === 2 ? 0 : 35.4, kim = a.ogrenci ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(a.ogrenci, 'i') : (/^(siir|yazi|soz|sunu)$/.test(tur) ? '……. sınıfından ' + NOK + '’i' : '');
+        var tur = turTanı(a.tur), ilkG = etiketli ? 0 : 35.4, kim = a.ogrenci ? (a.sinif ? a.sinif + ' sınıfından ' : '') + ekli(a.ogrenci, 'i') : (/^(siir|yazi|soz|sunu)$/.test(tur) ? '……. sınıfından ' + NOK + '’i' : '');
         if (tur === 'acilis') { B.push(sp('Şimdi sizleri, başta Türkiye Cumhuriyeti’nin kurucusu Gazi Mustafa Kemal ATATÜRK ve silah arkadaşları olmak üzere, vatanımızın bağımsızlığı ve birliği uğruna canlarını feda eden aziz şehitlerimiz için bir dakikalık saygı duruşuna, ardından İstiklal Marşı’mızı okumaya davet ediyorum.', { ilk: ilkG, sonra: 10 })); return; }
         if (tur === 'kapanis') { B.push(sp('Programımız burada sona ermiştir. Katılımınız ve bizi dinlediğiniz için teşekkür ederiz.', { ilk: ilkG, once: 4, sonra: 6 })); return; }
         if (tur === 'konusma') {
@@ -256,7 +260,7 @@
           B.push(sp('*** ' + (kim === 'öğrencilerimizi' ? 'Arkadaşlarımıza' : 'Arkadaşımıza') + ' teşekkür ediyoruz.', { ilk: ilkG, sonra: 10 }));
         }
       });
-      if (!akis.some(function (a) { return turTanı(a.tur) === 'kapanis'; })) B.push(sp('Programımız burada sona ermiştir. Katılımınız için teşekkür ederiz.', { ilk: sunSay === 2 ? 0 : 35.4, once: 4 }));
+      if (!akis.some(function (a) { return turTanı(a.tur) === 'kapanis'; })) B.push(sp('Programımız burada sona ermiştir. Katılımınız için teşekkür ederiz.', { ilk: etiketli ? 0 : 35.4, once: 4 }));
     }
     var kon = String(D.konusma || '').split(/\n\s*\n|\r?\n/).map(bos).filter(Boolean);
     if (kon.length) {
@@ -379,7 +383,7 @@
     var h = hafiza(), k = h[gun.no] || {}, ben = (S && S.bilgi) || {}, hz0 = hazir(gun, ust, k.tarih || bugun());
     var hzV = k.hazirlayanlar || h.hazirlayanlar || ((ben.ogretmen || (BEN && BEN.ogretmen) || '') + (BEN && BEN.ders ? ' - ' + BEN.ders : ''));
     var akis = (k.akis && k.akis.length ? k.akis : hz0.akis).map(satirNorm).filter(Boolean);
-    var sunSay = +(k.sunucuSay || hz0.sunucu) === 2 ? 2 : 1, sun = (k.sunucular || []).concat([{}, {}]).slice(0, 2);
+    var sun = (k.sunucular || []).concat([{}, {}]).slice(0, 2);
     var subeL = (OPT.subeler ? OPT.subeler() : []).filter(Boolean), pAy = k.panoAyar || {}, GOR = [];
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak/belirli">← Belirli Gün ve Haftalar</a></div>' +
       '<h1>' + esc(gun.ad) + '</h1><p class="mut">' + esc(gun.tarih) + '</p>' +
@@ -391,8 +395,8 @@
       '<label>Yer <input id="bgY" value="' + esc(k.yer || '') + '" placeholder="Okul bahçesi"></label>' +
       '<label>Dilekçe tarihi <input type="date" id="bgD" value="' + esc(k.dilekceTarihi || bugun()) + '"></label></div>' +
       '<label>Hazırlayan öğretmenler (her satıra: Ad SOYAD - Branş) <textarea id="bgH" rows="3">' + esc(hzV) + '</textarea></label></section>' +
-      '<section class="panel"><h2 style="margin-top:0">Sunucu</h2><label class="bg-ss">Sunucu sayısı <select id="bgSS"><option value="1"' + (sunSay === 1 ? ' selected' : '') + '>1 sunucu</option><option value="2"' + (sunSay === 2 ? ' selected' : '') + '>2 sunucu</option></select></label>' +
-      '<div id="bgSun">' + [0, 1].map(function (i) { return '<div class="bg-sat bg-sun" data-i="' + i + '"' + (i >= sunSay ? ' hidden' : '') + '><b class="bg-no">' + (i + 1) + '. sunucu</b>' + kisiHtml('', sun[i] || {}, 'Sunucu öğrenci') + '</div>'; }).join('') + '</div></section>' +
+      '<section class="panel"><h2 style="margin-top:0">Sunucular</h2>' +
+      '<div id="bgSun">' + [0, 1].map(function (i) { return '<div class="bg-sat bg-sun" data-i="' + i + '"><b class="bg-no">' + (i + 1) + '. sunucu</b>' + kisiHtml('', sun[i] || {}, 'Sunucu öğrenci') + '</div>'; }).join('') + '</div></section>' +
       '<section class="panel"><h2 style="margin-top:0">Program akışı</h2><div class="bg-bas-sat mut"><span>Tür</span><span>Başlık</span><span>Şube</span><span>Öğrenci</span></div><div id="bgAk">' + akis.map(satirHtml).join('') + '</div>' +
       '<div class="btns"><button type="button" class="btn x" id="bgEk">+ Madde ekle</button></div></section>' +
       '<section class="panel"><h2 style="margin-top:0">İçerikler</h2>' +
@@ -434,19 +438,17 @@
     $('bgGL').onclick = function (e) { var b = e.target.closest('[data-gsil]'); if (!b) return; var g = GOR.splice(+b.getAttribute('data-gsil'), 1)[0]; if (g) URL.revokeObjectURL(g.url); gorselListe(); };
     $('bgP').oninput = onizle; $('bgZ').onchange = onizle; $('bgDz').onchange = onizle; app.querySelectorAll('[data-pano]').forEach(function (c) { c.onchange = onizle; });
     onizle();
-    $('bgSS').onchange = function () { var n = +$('bgSS').value; app.querySelectorAll('.bg-sun').forEach(function (d) { d.hidden = +d.getAttribute('data-i') >= n; }); };
     $('bgEk').onclick = function () { var d = document.createElement('div'); d.innerHTML = satirHtml({ tur: 'Şiir' }); var s = d.firstChild; $('bgAk').appendChild(s); bagla(s.parentNode); s.querySelector('.bg-bas').focus(); };
     $('bgHz').onclick = async function () {
       var u2 = await ustOku(gun.no), hz = hazir(gun, u2, $('bgT').value);
       $('bgK').value = hz.konusma; $('bgM').value = hz.metinler; $('bgP').value = hz.pano; onizle();
       var eski = akisOku(), sec = {}; eski.forEach(function (a) { sec[UP(a.tur + '|' + a.baslik)] = a; });
       $('bgAk').innerHTML = hz.akis.map(function (a) { var e = sec[UP(a.tur + '|' + (a.baslik || ''))]; return satirHtml(e ? Object.assign({}, a, { sinif: e.sinif, ogrenci: e.ogrenci }) : a); }).join(''); bagla($('bgAk'));
-      $('bgSS').value = String(hz.sunucu); $('bgSS').onchange();
     };
     function akisOku() { return Array.prototype.map.call($('bgAk').querySelectorAll('.bg-sat'), function (r) { var o = {}; r.querySelectorAll('[data-f]').forEach(function (i) { o[i.getAttribute('data-f')] = bos(i.value); }); return o; }).filter(function (a) { return a.tur; }); }
     function sunOku() { return Array.prototype.map.call(app.querySelectorAll('.bg-sun'), function (r) { return { sinif: bos(r.querySelector('[data-f=sinif]').value).replace('-', '/'), ad: bos(r.querySelector('[data-f=ogrenci]').value) }; }); }
     if ($('bgOrt')) $('bgOrt').onclick = async function () {
-      var v = { akis: akisOku().map(function (a) { return { tur: a.tur, baslik: a.baslik }; }), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, sunucu: +$('bgSS').value };
+      var v = { akis: akisOku().map(function (a) { return { tur: a.tur, baslik: a.baslik }; }), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value };
       try { await F.depo.kaydet(ustAnahtar(gun.no), v); $('bgOrtSon').innerHTML = F.depo.uyari ? '<p class="bad">' + esc(F.depo.uyari) + '</p>' : '<p class="ok">Kaydedildi. Öğretmenler bu günü açınca bu içerik gelir (öğrenci seçimleri kaydedilmez).</p>'; }
       catch (e) { $('bgOrtSon').innerHTML = '<p class="bad">Kaydedilemedi: ' + esc(e.message) + '</p>'; }
     };
@@ -456,7 +458,7 @@
     $('bgKay').onclick = async function () {
       var b = this, son = $('bgSon'), par = {}; app.querySelectorAll('[data-parca]').forEach(function (c) { par[c.getAttribute('data-parca')] = c.checked; });
       var v = { tarih: $('bgT').value, saat: $('bgS').value.trim(), yer: $('bgY').value.trim(), dilekceTarihi: $('bgD').value, hazirlayanlar: $('bgH').value.split('\n').map(bos).filter(Boolean),
-        akis: akisOku(), sunucuSay: +$('bgSS').value, sunucular: sunOku(), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, parcalar: par, panoAyar: panoAyarOku() };
+        akis: akisOku(), sunucuSay: 2, sunucular: sunOku(), konusma: $('bgK').value, metinler: $('bgM').value, pano: $('bgP').value, parcalar: par, panoAyar: panoAyarOku() };
       var h2 = hafiza(); h2[gun.no] = v; h2.hazirlayanlar = $('bgH').value; hafizaYaz(h2);
       var D = Object.assign({ okul: ben.okul || '', yil: ben.yil || '', mudur: ben.mudur || '' }, v);
       var R = bloklar(gun, D);
