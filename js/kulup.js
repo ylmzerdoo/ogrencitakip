@@ -364,7 +364,8 @@
     if (a > 0 && /^\{\{[A-Z0-9_]*TARIH[A-Z0-9_]*\}\}$/.test(ps[a - 1].m)) { a--; tarih = ps[a].m; }
     while (a > 0 && !ps[a - 1].m) a--;
     while (b + 1 < ps.length && !ps[b + 1].m && kuy.slice(ps[b + 1].start, ps[b + 1].end).indexOf('<w:sectPr') < 0) b++;
-    var rp = '<w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorHAnsi"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>', w = 4820;
+    /* yazı tipi taslaktaki imza satırınınki (aylık rapor Times, dönem raporu Calibri) */
+    var rp = '<w:rPr>' + (/<w:rFonts[^>]*minorHAnsi/.test(kuy.slice(ps[ui].start, ps[ui].end)) ? '<w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorHAnsi"/>' : '') + '<w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>', w = 4820;
     var par = function (t, once, bagli) { return '<w:p><w:pPr>' + (bagli ? '<w:keepNext/>' : '') + '<w:spacing w:before="' + (once || 0) + '" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>' + rp + '</w:pPr>' + (t ? '<w:r>' + rp + '<w:t xml:space="preserve">' + t + '</w:t></w:r>' : '') + '</w:p>'; };
     var hucre = function (ls) { return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/></w:tcPr>' + ls.map(function (t, i) { return par(t, 0, i < ls.length - 1); }).join('') + '</w:tc>'; };
     var sol = [ogr[0], 'Danışman Öğretmen'], sag = [mud[0], 'Okul Müdürü']; if (tarih) { sol.unshift('\u00a0'); sag.unshift(tarih); }
@@ -396,14 +397,16 @@
       tbl = tbl.slice(0, rs[j].start) + r + tbl.slice(rs[j].end);
     }
     /* hücre kenar payı açıkça yazılır (site PDF'inde yazı çizgiye yapışıyordu) */
-    if (!/<w:tblCellMar>/.test(tbl)) tbl = tbl.replace(/(<w:tblLook\b)/, '<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar>$1');
-    return tbl;
+    return hucrePayi(tbl);
   }
+  function hucrePayi(tbl) { return /<w:tblCellMar>/.test(tbl) ? tbl : tbl.replace(/(<w:tblLook\b)/, '<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar>$1'); }
   // kulup: {ad, alanlar, plan, ay ('Ekim')}. Dönen: {xml, rapor:[{tur, satir}], uyari:[]}
   function doldur(xml, kulup) {
     kulup = kulup || {};
     var plan = parantez(adDuzelt(kulup.plan || {}, kulup.ad)), var_ = Object.keys(plan).length > 0, rapor = [], uyari = [], sira = 0;
     var im = imzaTablosu(xml); xml = im.xml;
+    /* aylık: "Rapor Tarihi: 18.01.2027" sağda satıra sığmıyordu, sekme durağı sola alınır */
+    if (im.adet) xml = xml.replace(/<w:p\b(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, function (m) { return /Rapor Tarihi/.test(m) && /Rapor No/.test(m) ? m.replace(/(<w:tab w:val="left" w:pos=")(\d+)"/, function (q, a, b) { return a + Math.min(+b, 6900) + '"'; }) : m; });
     if (var_ && !(plan['EYLÜL'] || []).length) plan.__eylul = 1; /* planda Eylül yok: taslağın Eylül maddeleri */
     var tl = T.ust(xml, 'w:tbl'), yeni = {};
     tl.forEach(function (t, i) {
@@ -419,7 +422,7 @@
           ls = T.satirlar(t.xml).slice(1).map(function (r) { var c = T.hucreler(r.xml); return c.length ? paragrafYazilari(c[c.length - 1].xml).join(' ').trim() : ''; }).filter(function (s) { return s && !/YAPILAN ÇALIŞMA/i.test(s); });
           uyari.push('Kulübün planında ' + kulup.ay + ' ayı için etkinlik yok; aylık rapor tablosuna taslağın örnek çalışmaları yazıldı.');
         }
-        var r2 = aylikTablo(t.xml, ls.map(yapildi), kulup.haftalar); /* "YAPILAN ÇALIŞMALAR": geçmiş zaman */ yeni[i] = r2.xml; if (r2.adet) rapor.push({ tur: 'kulupAylik', satir: r2.adet });
+        var r2 = aylikTablo(t.xml, ls.map(yapildi), kulup.haftalar); /* "YAPILAN ÇALIŞMALAR": geçmiş zaman */ yeni[i] = hucrePayi(r2.xml); if (r2.adet) rapor.push({ tur: 'kulupAylik', satir: r2.adet });
       }
     });
     var out = xml; Object.keys(yeni).map(Number).sort(function (a, b) { return b - a; }).forEach(function (i) { out = out.slice(0, tl[i].start) + yeni[i] + out.slice(tl[i].end); });
