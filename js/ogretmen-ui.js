@@ -1,6 +1,7 @@
 /* Öğretmen paneli ekranları. Adresler:
    #/panel                         (FAZ 7: eski "Öğretmen Paneli" yığını yok → #/ana)
-   #/panel/sinif/<g>               sınıf sayfası: ders içerikleri, Kazanım Çalışması, şubeler
+   #/panel/sinif/<g>               sınıf sayfası: ders içerikleri, şubeler
+   #/panel/kazanim[/<g>[/<hafta>]]  Kazanım: sınıf seçilir, çerçeveden haftanın kazanımları
    #/panel/sube/<sınıf>/<şube>/<sekme>   sekme: liste | quiz | olcek | rapor | ilerleme
    #/panel/icerik/<sınıf>          ders içerikleri (pptx, pdf, video, deney, quiz) */
 (function (root) {
@@ -44,7 +45,8 @@
     try { await veri(!V); } catch (e) { app.innerHTML = '<h1>Öğretmen Paneli</h1><p class="bad">Veriler alınamadı: ' + esc(e.message) + '</p>'; return; }
     if (args[0] === 'sube' && args[1] && args[2]) return sube(args[1], decodeURIComponent(args[2]), args[3] || '');
     if (args[0] === 'icerik' && args[1]) return icerik(args[1]);
-    if (args[0] === 'sinif' && SINIFLAR.indexOf(args[1]) >= 0 && args[2] === 'kazanim') return kazanimCalisma(args[1], args[3]);
+    if (args[0] === 'sinif' && SINIFLAR.indexOf(args[1]) >= 0 && args[2] === 'kazanim') { location.replace('#/panel/kazanim/' + args[1] + (args[3] ? '/' + args[3] : '')); return; }
+    if (args[0] === 'kazanim') return kazanimCalisma(SINIFLAR.indexOf(args[1]) >= 0 ? args[1] : '', args[2]);
     // FAZ 7: yıllık plan Evrak > Yıllık Plan'da; sınıfsız #/panel (eski "Öğretmen Paneli" yığını) yok → Ana Sayfa
     if (args[0] === 'sinif' && SINIFLAR.indexOf(args[1]) >= 0 && args[2] === 'yillik') { location.replace('#/evrak/yillik'); return; }
     if (args[0] === 'sinif' && SINIFLAR.indexOf(args[1]) >= 0) return ana(args[1]);
@@ -61,7 +63,7 @@
       var ic = (d.icerikler[g] || []).length;
       return '<div class="panel">' + (tek ? '' : '<h2 style="margin-top:0">' + g + '. Sınıflar</h2>') + '<div class="tiles">' +
         '<a class="tile ic" href="#/panel/icerik/' + g + '">Ders içerikleri</a>' +
-        '<a class="tile kazanim" href="#/panel/sinif/' + g + '/kazanim">Kazanım</a>' + (simVar(g) ? '<a class="tile sim" href="sim/index.html#' + (simDers(g) ? 'd-' + simDers(g) + '-' : 's') + g + '">' + (simDers(g) ? 'Canlandırmalar' : 'Deney simülasyonları') + '</a>' : '') +
+        (simVar(g) ? '<a class="tile sim" href="sim/index.html#' + (simDers(g) ? 'd-' + simDers(g) + '-' : 's') + g + '">' + (simDers(g) ? 'Canlandırmalar' : 'Deney simülasyonları') + '</a>' : '') +
         subeler.map(function (b) {
           return '<div class="tile sb"><a href="' + subeAdres(g, b) + '">' + esc(O.subeKisa(b)) + ' şubesi</a>' +
             '<button class="sil" data-sil="' + esc(b) + '" data-g="' + g + '" title="Şubeyi sil">Sil</button></div>';
@@ -103,9 +105,11 @@
   function egitimYili() { var m = /(20\d\d)/.exec(ctx.BEN.yil || ''); if (m) return +m[1]; var n = new Date(); return n.getMonth() >= 7 ? n.getFullYear() : n.getFullYear() - 1; }
   // Kazanım Çalışması (eski office.js openWeekGains): bu haftanın ünite / konu / kazanımları; önceki-sonraki hafta
   async function kazanimCalisma(g, no) {
-    var geri = '<div class="btns no-print"><a class="btn x" href="#/panel/sinif/' + g + '">← ' + g + '. Sınıf</a></div>';
-    app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım</h1><p class="mut">Okunuyor...</p>';
-    var C; try { C = await cerceveHaftalari(g); } catch (e) { app.innerHTML = geri + '<h1>' + g + '. sınıf · Kazanım</h1><div class="note">' + esc(e.message) + '</div>'; return; }
+    var yer = location.hash, geri = '<div class="btns no-print"><a class="btn x" href="#/ana">← Ana Sayfa</a></div><h1>Kazanım</h1><div class="alt-sekme kz-sinif no-print">' + SINIFLAR.map(function (s) { return '<a href="#/panel/kazanim/' + s + '"' + (s === g ? ' class="on"' : '') + '>' + s + '. Sınıf</a>'; }).join('') + '</div>';
+    if (!g) { app.innerHTML = geri; return; }
+    app.innerHTML = geri + '<p class="mut">Okunuyor...</p>';
+    var C; try { C = await cerceveHaftalari(g); } catch (e) { if (location.hash === yer) app.innerHTML = geri + '<div class="note">' + esc(e.message) + '</div>'; return; }
+    if (location.hash !== yer) return; /* bu arada başka sınıf / sayfa açıldı */
     var H = C.haftalar.filter(function (w) { return !w.tatil && w.hafta; }), nos = H.map(function (w) { return w.hafta; });
     if (!H.length) { app.innerHTML = geri + '<div class="note">Çerçevede hafta okunamadı.</div>'; return; }
     var su = F.cerceve.suAnkiHafta(C.haftalar, egitimYili()), goster = +no || su || nos[0], i = nos.indexOf(goster); if (i < 0) { i = 0; goster = nos[0]; }
@@ -114,11 +118,11 @@
     // ünite, konu ve süreç bileşenlerinde de yalnız ana satırlar (a) b) c) alt maddeleri yok)
     var unite = CS(w.unite), konu = CS(w.konu), surec = CS(w.surecHam);
     if (!surec.replace(/[A-ZÇĞİÖŞÜ]{1,4}(?:\.[A-ZÇĞİÖŞÜ]{1,4})*\.\d+(?:\.\d+){1,3}\.?/g, '').trim()) surec = '';
-    var adr = function (n) { return '#/panel/sinif/' + g + '/kazanim/' + n; };
+    var adr = function (n) { return '#/panel/kazanim/' + g + '/' + n; };
     function blok(bas, ic, cls) { return ic ? '<section class="kz-blok ' + (cls || '') + '"><h3>' + bas + '</h3>' + ic + '</section>' : ''; }
     var satir = function (x) { return esc(x).replace(/\n/g, '<br>'); };
     var kazHtml = kz.length ? '<ul class="kz-liste">' + kz.map(function (k) { return '<li>' + (k.kod ? '<span class="kz-kod">' + esc(k.kod) + '</span>' : '') + '<span>' + esc(k.metin || '') + '</span></li>'; }).join('') + '</ul>' : '';
-    app.innerHTML = geri + '<h1>' + g + '. Sınıf · Kazanım</h1>' +
+    app.innerHTML = geri +
       '<nav class="kz-nav no-print">' +
         (i > 0 ? '<a class="btn x" href="' + adr(nos[i - 1]) + '" aria-label="Önceki hafta">‹<span class="uzun"> Önceki</span></a>' : '<span class="btn x bos" aria-hidden="true">‹</span>') +
         '<div class="kz-hafta"><b>' + goster + '. Hafta</b><small>' + esc(w.tarih || '') + '</small>' + (w.hafta === su ? '<em>Bu hafta</em>' : su ? '<a href="' + adr(su) + '">Bu haftaya dön</a>' : '') + '</div>' +

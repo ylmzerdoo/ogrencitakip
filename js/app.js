@@ -41,6 +41,7 @@
       // FAZ 10: yönetici ana sayfasında İdari İşlemler ve Bilgilerim kartı yok (rotalar duruyor); öğretmende ve "öğretmen gibi" girişte var
       (yon ? '' : '<a class="tile proje" href="#/evrak/idari">İdari İşlemler<small>Dönemlere göre hazırladığın belgeler ve EBA sınav raporları</small></a>') +
       '<a class="tile dersici" href="#/evrak/dosya">Öğretmen Dosyası<small>Dosya yükle, idari evrak, sınıf rehberlik, kulüp, mevzuat</small></a>' +
+      (BEN && !yon ? '<a class="tile kazanim" href="#/panel/kazanim">Kazanım</a>' : '') +
       (yon ? '<a class="tile konusma" href="#/notlar">Ders İçi Katılım ve Proje Ölçekleri<small>E-okul notlarını yapıştır, ölçekleri indir</small></a>' : '') +
       '</div>' +
       (yon ? '' : '<h2>Sınıflar</h2><div class="tiles">' + ['5', '6', '7', '8'].map(function (g) {
