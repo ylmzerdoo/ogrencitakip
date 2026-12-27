@@ -146,7 +146,7 @@
   function adla(re) { return function (k) { return re.test(belgeAdi(k)); }; }
   function planDegil(k) { return !/plan/.test(belgeAdi(k)); }
   var IDARI = {
-    d1b: [['idari/takvim', 'İş takvimi'], ['idari/yillik', 'Yıllık planlar'], ['kulup/yonetmelik', 'Kulüp yönetmeliği'], ['idari/sok', 'Sınıf ŞÖK'], ['idari/zumre', 'Zümre tutanağı'], ['idari/ilzumre', 'İlçe zümre tutanağı']],
+    d1b: [['idari/takvim', 'İş takvimi'], ['idari/yillik', 'Yıllık planlar'], ['kulup/yonetmelik', 'Kulüp yönetmeliği'], ['idari/sok', 'Sınıf ŞÖK'], ['idari/zumre', 'Zümre tutanağı'], ['idari/ilzumre', 'İlçe zümre tutanağı'], ['idari/bep', 'BEP planları', function (k) { return !planDegil(k); }]],
     d1s: [['kulup/aylik', 'Kulüp Ocak aylık raporu', ocak], ['kulup/rapor', 'Kulüp dönem sonu faaliyet raporu'], ['idari/proje', 'Ders içi etkinlik / proje ölçekleri'], ['rehber/aylik', 'Sınıf Ocak aylık faaliyet raporu', ocak],
       ['rehber/donem', 'Sınıf dönem sonu raporu'], ['idari/bep', 'BEP değerlendirme raporları', planDegil], ['idari/dyk', 'DYK dönem sonu raporları', dykRapor]],
     d2b: [['idari/sok', '2. dönem başı ŞÖK'], ['idari/zumre', '2. dönem başı zümre']],

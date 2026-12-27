@@ -199,7 +199,7 @@
     app.innerHTML = geri('#/evrak/idari', 'İdari İşlemler') + '<h1>' + d.ad + '</h1>' + bulutNotu() + bulutUyari() + '<div id="dL"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) { $('dL').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
     var T = D.donemListesi(L, did, true), G = T.filter(function (g) { return g.kayitlar.length; }), B = T.filter(function (g) { return !g.kayitlar.length; });
-    $('dL').innerHTML = G.length ? G.map(function (g) { return '<div class="panel madde"><h2 style="margin-top:0">' + (g.no ? '<span class="madde-no">' + g.no + '</span>' : '') + esc(g.bant) + '</h2>' + tablo(g.kayitlar) + '</div>'; }).join('') + (B.length ? '<div class="panel"><h2 style="margin-top:0">Henüz belgesi olmayanlar</h2><ul class="bos-madde">' + B.map(function (g) { return '<li><span class="madde-no">' + g.no + '</span>' + esc(g.bant) + '</li>'; }).join('') + '</ul></div>' : '') : '<div class="panel"><p class="mut">Bu döneme ait belge yok.</p></div>';
+    $('dL').innerHTML = T.length ? G.map(function (g) { return '<div class="panel madde"><h2 style="margin-top:0">' + (g.no ? '<span class="madde-no">' + g.no + '</span>' : '') + esc(g.bant) + '</h2>' + tablo(g.kayitlar) + '</div>'; }).join('') + (B.length ? '<div class="panel"><h2 style="margin-top:0">Henüz belgesi olmayanlar</h2><ul class="bos-madde">' + B.map(function (g) { return '<li><span class="madde-no">' + g.no + '</span>' + esc(g.bant) + '</li>'; }).join('') + '</ul></div>' : '') : '<div class="panel"><p class="mut">Bu döneme ait belge yok.</p></div>';
     baglaTablo($('dL'), L, function () { idariDonem(did); });
   }
 
