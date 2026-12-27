@@ -690,23 +690,42 @@
       TS.push({ h: [H(hp(String(o.no || ''))), H(hp(UP(o.ad || ''), { hiza: 'sol' }))].concat([0, 1, 2, 3, 4, 5, 6, 7].map(function (c) { return H(hp(pyaz(e[c] || ''), { hiza: 'sol', boy: 8 })); })) });
     });
     B.push({ t: 'tablo', bolum: 'yatay', gen: gen, kenar: true, sonra: 6, satirlar: TS });
-    // --- kararlar + katılanlar (dikey sayfa) ---
-    [D.YIL + ' EĞİTİM-ÖĞRETİM YILI ' + okulU, sinU + ' SINIFI', donU + ' ŞUBE ÖĞRETMENLER KURULU ALINAN KARARLAR'].forEach(function (s, i) { B.push(P(s, { hiza: 'orta', b: true, bolum: i === 0 ? 'dikey' : null, birlikte: true, sonra: i === 2 ? 12 : 0 })); if (i === 0) B[B.length - 1].bolum = 'dikey'; });
-    m.karar.forEach(function (k, i) {
-      var kk = [P(pyaz(k.m), { asili: { no: (i + 1) + '.', gen: ASILI }, sonra: (k.alt || []).length ? 0 : 4 })];
-      (k.alt || []).forEach(function (a, j) { kk.push(P(pyaz(a), { asili: { no: '•', gen: 14 }, sol: ASILI, sonra: j === k.alt.length - 1 ? 4 : 0 })); });
-      B = B.concat(butun(kk));
-    });
-    for (var s = B.length - 1; s >= 0 && B[s].t === 'p' && B[s].asili; s--) { B[s].birlikte = true; if (B[s].asili.no !== '•') break; }
-    var kp = function (t, o) { return P(t, Object.assign({ hiza: 'sol', boy: 11, once: 5, sonra: 5 }, o || {})); };
-    var KS = [{ baslik: true, h: [H(kp('Görevi', { b: true }), { dolgu: 'D9D9D9' }), H(kp('Adı Soyadı', { b: true }), { dolgu: 'D9D9D9' }), H(kp('İmza', { b: true, hiza: 'orta' }), { dolgu: 'D9D9D9' })] }];
-    function satir(g, ad) { KS.push({ h: [H(kp(g)), H(kp(ad)), H(kp(''))] }); }
-    if (yrd) satir('Okul Müdür Yardımcısı', yrd);
-    satir(D.SINIF + ' Sınıfı Rehber Öğretmeni' + (D.DERS ? ' (' + D.DERS + ')' : ''), rehber);
-    kisiler.forEach(function (k) { satir(unvanYaz(k), k.ad); });
-    if (D.OKUL_REHBER && D.OKUL_REHBER !== rehber) satir('Okul Rehber Öğretmeni', D.OKUL_REHBER);
-    B = B.concat(butun([P('', { once: 6 }), { t: 'tablo', gen: [200, 160, G - 360], kenar: true, sonra: 6, satirlar: KS },
-      P('UYGUNDUR', { hiza: 'orta', b: true, once: 18 }), P(D.TARIH, { hiza: 'orta' }), P(D.MUDUR, { hiza: 'orta', once: 36 }), P('Okul Müdürü', { hiza: 'orta', b: true })]));
+    // --- alınan kararlar + imzalar: TEK TABLO, tek sayfa (dikey sayfa) ---
+    /* Yazılar bir kez üretilir (konuşan dağıtımı sayaçlı); sığana kadar yazı boyu ve satır payı küçülür (12 → 8,5 nk).
+       En küçük boyda da sığmazsa her karar kendi satırında, tablo sayfalara akar. */
+    var KR = m.karar.map(function (k) { return { m: pyaz(k.m), alt: (k.alt || []).map(pyaz) }; }), IM = [];
+    if (yrd) IM.push(['Okul Müdür Yardımcısı', yrd]);
+    IM.push([D.SINIF + ' Sınıfı Rehber Öğretmeni' + (D.DERS ? ' (' + D.DERS + ')' : ''), rehber]);
+    kisiler.forEach(function (k) { IM.push([unvanYaz(k), k.ad]); });
+    if (D.OKUL_REHBER && D.OKUL_REHBER !== rehber) IM.push(['Okul Rehber Öğretmeni', D.OKUL_REHBER]);
+    function kararTablo(kb, akar) {
+      var sb = Math.min(11, kb), pay = kb >= 12 ? 5 : kb >= 11 ? 4 : kb >= 10 ? 3 : 2, ka = kb >= 11 ? 4 : 2;
+      var kp = function (t, o) { return P(t, Object.assign({ hiza: 'sol', boy: sb, once: pay, sonra: pay }, o || {})); };
+      var bp = function (t) { return P(t, { hiza: 'orta', b: true, boy: kb }); };
+      var S = [{ h: [H([bp(D.YIL + ' EĞİTİM-ÖĞRETİM YILI ' + okulU), bp(sinU + ' SINIFI'), bp(donU + ' ŞUBE ÖĞRETMENLER KURULU ALINAN KARARLAR')], { span: 3, dolgu: 'D9D9D9' })] }];
+      var KP = KR.map(function (k, i) {
+        return [P(k.m, { asili: { no: (i + 1) + '.', gen: ASILI }, boy: kb, sonra: k.alt.length ? 0 : ka })]
+          .concat(k.alt.map(function (a, j) { return P(a, { asili: { no: '•', gen: 14 }, sol: ASILI, boy: kb, sonra: j === k.alt.length - 1 ? ka : 0 }); }));
+      });
+      if (akar) KP.forEach(function (x) { S.push({ h: [H(x, { span: 3 })] }); });
+      else if (KP.length) S.push({ h: [H([].concat.apply([], KP), { span: 3 })] });
+      S.push({ h: [H(kp('Görevi', { b: true }), { dolgu: 'D9D9D9' }), H(kp('Adı Soyadı', { b: true }), { dolgu: 'D9D9D9' }), H(kp('İmza', { b: true, hiza: 'orta' }), { dolgu: 'D9D9D9' })] });
+      IM.forEach(function (r) { S.push({ h: [H(kp(r[0])), H(kp(r[1])), H(kp(''))] }); });
+      var L = [{ t: 'tablo', bolum: 'dikey', gen: [200, 160, G - 360], kenar: true, sonra: 6, satirlar: S },
+        P('UYGUNDUR', { hiza: 'orta', b: true, once: kb >= 11 ? 14 : 8, boy: kb }), P(D.TARIH, { hiza: 'orta', boy: kb }), P(D.MUDUR, { hiza: 'orta', once: kb >= 11 ? 36 : 28, boy: kb }), P('Okul Müdürü', { hiza: 'orta', b: true, boy: kb })];
+      butun(L);
+      if (akar) { L[0].butun = false; L[0].birlikte = true; }
+      return L;
+    }
+    function kararYuk(L, kb) {
+      if (olc && F.toplantiPdf && F.toplantiPdf.yukseklik) return F.toplantiPdf.yukseklik(L, olc);
+      var lh = kb * 1.15, sat = function (s, gen) { return Math.max(1, Math.ceil(String(s || '').length * 0.5 * kb / gen)); }, h = 11 * lh + 90;
+      KR.forEach(function (k) { [k.m].concat(k.alt).forEach(function (s) { h += sat(s, G - 34) * lh + 2; }); });
+      IM.forEach(function (r) { h += sat(r[0], 185) * lh + 10; }); return h;
+    }
+    var KB = [12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5], KL = null;
+    for (var kbi = 0; kbi < KB.length && !KL; kbi++) { var adayK = kararTablo(KB[kbi]); if (kararYuk(adayK, KB[kbi]) <= SAYFA.icYuk - 6) KL = adayK; }
+    B = B.concat(KL || kararTablo(10, true));
     if (!rehber) eksik.SINIF_REHBERI = 1;
     return { bloklar: B, eksik: Object.keys(eksik), sayac: sayac, kisiler: kisiler.map(function (k) { return k.ad; }), uyari: uyari };
   }
