@@ -3,7 +3,9 @@
 (function (root) {
   var P = (root.FEN && root.FEN.program) || (typeof require !== 'undefined' ? require('./program.js') : null);
   var S = (root.FEN && root.FEN.secim) || (typeof require !== 'undefined' ? require('./secim.js') : null);
-  var KOD = /^([A-ZÇĞİÖŞÜ]{2,5}\.\d+\.\d+\.\d+(?:\.\d+)?)\.?\s*(.*)$/;
+  /* öğrenme çıktısı kodu: FB.5.1.1 · "TT 7.9.1" · "BTY6.4.2" · Türkçe T.D.5.3 · İngilizce ENG.5.1.L1 ("ENG7.1. L2" da). KB/SDB/OB… beceri kodları çıktı değildir */
+  var KOD = /^((?!KB|SDB|OB|[A-ZÇĞİÖŞÜ]+AB)(?:T\.\s?[DOKY]\.\s?\d+\.\d+|ENG\.?\s?\d+\.\s?\d+\.\s?[A-Z]{1,2}\s?\d+|[A-ZÇĞİÖŞÜ]{2,5}[. ]{0,2}\d+\.\d+\.\d+(?:\.\d+)?))\.?(?!\d)\s*(.*)$/;
+  function kodDuz(k) { return String(k).replace(/\s+/g, ' ').replace(/([A-ZÇĞİÖŞÜ]) (?=\d)/, '$1.').replace(/\s/g, '').replace(/^([A-ZÇĞİÖŞÜ]{2,5})(?=\d)/, '$1.'); }
   function tr(s) { return s.toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim(); }
   function temiz(l) { return l.replace(/^[>D□■•]\s+/, '').replace(/^\s*[^\wÇĞİÖŞÜçğıöşü(]+\s*/, '').trim(); }
   var ETIKET = {}; P.KANON.forEach(function (k) { k[1].forEach(function (e) { ETIKET[e] = k[0]; }); });
@@ -37,7 +39,7 @@
       var m = /^(\d+)\.\s*Bölüm\s*:\s*(.+)$/i.exec(l);
       if (m) { bolum = m[2].trim(); cur = null; return; }
       var k = KOD.exec(l);
-      if (k) { cur = { bolum: bolum, kod: k[1], metin: k[2], surec: [], _s: false }; out.push(cur); return; }
+      if (k) { cur = { bolum: bolum, kod: kodDuz(k[1]), metin: k[2], surec: [], _s: false }; out.push(cur); return; }
       if (!cur) return;
       if (/^[a-zçğıö<0]\)\s/.test(l) || /^[o<0]\s+\S/.test(l)) { cur.surec.push(l.replace(/^[a-zçğıö<o0]\)?\s*/, '')); cur._s = true; return; }
       if (cur._s && cur.surec.length) cur.surec[cur.surec.length - 1] += ' ' + l; else cur.metin += ' ' + l;
@@ -45,15 +47,16 @@
     out.forEach(function (c) { delete c._s; c.metin = c.metin.replace(/\s+/g, ' ').trim(); c.surec = c.surec.map(function (s, i) { return 'abcçdefgğh'.charAt(i) + ') ' + s; }); });
     return out;
   }
-  function uygulamalar(satir) { // kod başlığına göre {kod: metin}
+  function uygulamalar(satir, kodlar) { // kod başlığına göre {kod: metin}; başlıkla aynı satırda metin de olabilir (Beden: "BES.5.1.1. Öğrencilerin …")
     var o = {}, cur = null;
-    satir.forEach(function (l) { var k = /^([A-ZÇĞİÖŞÜ]{2,5}\.\d+\.\d+\.\d+(?:\.\d+)?)\.?$/.exec(l); if (k) { cur = k[1]; o[cur] = []; } else if (cur) o[cur].push(l); });
+    satir.forEach(function (l) { var k = KOD.exec(l), kd = k && kodDuz(k[1]); if (k && (!k[2] || (kodlar && kodlar.indexOf(kd) >= 0 && /^[A-ZÇĞİÖŞÜ]/.test(k[2])))) { cur = kd; o[cur] = (o[cur] || []).concat(k[2] || []); } else if (cur) o[cur].push(l); });
     Object.keys(o).forEach(function (k) { o[k] = o[k].join(' '); }); return o;
   }
   function uniteKur(bolumler) { // bolumler: [{tur,satir[]}]
     var u = { ham: {}, ciktilar: [], uyg: {} };
     bolumler.forEach(function (b) { u.ham[b.tur] = (u.ham[b.tur] || []).concat(b.satir); });
-    u.ciktilar = ciktilar(u.ham.cikti || []); u.uyg = uygulamalar(u.ham.uygulama || []);
+    u.ciktilar = ciktilar(u.ham.cikti || []); u.uyg = uygulamalar(u.ham.uygulama || [], u.ciktilar.map(function (c) { return c.kod; }));
+    u.uygGenel = Object.keys(u.uyg).length ? '' : (u.ham.uygulama || []).join('\n'); /* Türkçe: uygulamalar koda göre değil, tema için yazılmış */
     ['zengin', 'destek', 'on', 'kopru', 'kabul'].forEach(function (t) { u[t] = madde(u.ham[t] || []); });
     u.kanit = (u.ham.kanit || []).join(' ').split(/(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ])/).map(function (x) { return x.trim(); }).filter(Boolean);
     ['alan', 'kavramsal', 'egilim', 'sdb', 'deger', 'okuryazarlik', 'disiplin', 'beceri_iliski', 'kavram', 'ders_saati'].forEach(function (t) { u[t] = (u.ham[t] || []).join(' '); });
@@ -115,7 +118,25 @@
     };
   }
   // ---- Çerçeve birincil kaynak: w = cerceve.oku() haftası; u = uniteKur() (yoksa null) ----
-  var CK = /^([A-ZÇĞİÖŞÜ]{1,4}\.\d+(?:\.\d+){2,3})\.?\s*(.*)$/;
+  var CK = /^([A-ZÇĞİÖŞÜ]{1,4}\.\d+(?:\.\d+){2,3}|T\.[DOKY]\.\d+\.\d+|E(?:NG\.)?\d+\.\d+\.[A-Z]{1,2}\d+)\.?\s*(.*)$/;
+  /* Türkçe ve İngilizce kazanım hücresi: İngilizce kodlar aynı satırda art arda olabilir, beceri başlıkları (Listening…) atılır, "a) …" satırları süreç bileşenidir */
+  function dilBol(t) {
+    var s = String(t || ''); if (!/(^|\s)(T\.[DOKY]\.\d+\.\d|E(NG\.)?\d+\.\d+\.[A-Z])/.test(s)) return { ham: s, surec: {} };
+    var ham = [], surec = {}, cur = '', alt = false;
+    s.replace(/\s+(?=E(?:NG\.)?\d+\.\d+\.[A-Z]{1,2}\d+)/g, '\n').split(/\n+/).forEach(function (l) {
+      l = l.trim(); if (!l || /^(listening|spoken interaction|spoken production|speaking|reading|writing|dinleme|dinleme\/izleme|okuma|konuşma|yazma)$/i.test(l)) return;
+      var m = CK.exec(l); if (m) { cur = m[1]; alt = false; ham.push(l); surec[cur] = surec[cur] || []; return; }
+      if (cur && /^[a-zçğıöşü]\)\s/.test(l)) { alt = true; surec[cur].push(l); return; }
+      if (alt && surec[cur].length) surec[cur][surec[cur].length - 1] += ' ' + l; else ham.push(l);
+    });
+    Object.keys(surec).forEach(function (k) { if (!surec[k].length) delete surec[k]; });
+    return { ham: ham.join('\n'), surec: surec };
+  }
+  /* bir haftada 5'ten çok kazanım varsa (İngilizce: temanın 20+ çıktısı her hafta) uygulama metinleri toplam 9000 karaktere, cümle sonundan kısaltılır */
+  function uygKisalt(L) {
+    var top = L.reduce(function (a, x) { return a + x.metin.length; }, 0); if (L.length <= 5 || top <= 9000) return L;
+    return L.map(function (x) { var sinir = Math.max(160, Math.floor(x.metin.length * 9000 / top)), c = x.metin.replace(/([.!?]) +(?=[A-ZÇĞİÖŞÜ])/g, '$1 \n').split('\n'), o = ''; for (var i = 0; i < c.length && (!o || (o + c[i]).length <= sinir); i++) o += c[i]; return { kod: x.kod, metin: o.trim() }; });
+  }
   function jac(a, b) { var A = Object.keys(govdeSet(a)), B = govdeSet(b), i = 0; A.forEach(function (x) { if (B[x]) i++; }); var n = A.length + Object.keys(B).length - i; return n ? i / n : 0; }
   function satirBirlestir(t) { var out = []; String(t || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (l) { if (CK.test(l) || !out.length) out.push(l); else out[out.length - 1] += ' ' + l; }); return out; }
   function surecCerceve(t) { // "FB.5.1.1.\na) ...\nb) ..." -> {kodC: [a) ..., b) ...]}
@@ -153,7 +174,8 @@
     return haftalar;
   }
   function haftaC(w, u, opt) {
-    var kz = satirBirlestir(w.kazanimHam).map(function (l) { var m = CK.exec(l); return m ? { kodC: m[1], metin: m[2].trim() } : null; }).filter(Boolean), sc = surecCerceve(w.surecHam), uy = [];
+    var dil = dilBol(w.kazanimHam), kz = satirBirlestir(dil.ham).map(function (l) { var m = CK.exec(l); return m ? { kodC: m[1], metin: m[2].trim() } : null; }).filter(Boolean), sc = Object.assign({}, dil.surec, surecCerceve(w.surecHam)), uy = [];
+    if (dil.ham !== w.kazanimHam) kz = kz.filter(function (k, i) { return kz.findIndex(function (x) { return x.kodC === k.kodC; }) === i; });
     var prog = u ? u.ciktilar.reduce(function (a, c) { if (!a.some(function (x) { return x.kod === c.kod; })) a.push(c); return a; }, []) : [];
     kz.forEach(function (k) { var best = null, bs = 0; prog.forEach(function (c) { var sk = jac(k.metin, c.metin); if (sk > bs) { bs = sk; best = c; } }); var kp = k.kodC.split('.'), sira = kp.length === 4 ? +kp[3] : 0, oto = sira && prog.length && prog[0].kod.split('.').length === 5 && prog.filter(function (c) { return c.kod.split('.')[2] === kp[2]; })[sira - 1];
       var ayni = prog.filter(function (c) { return c.kod === k.kodC; })[0], sa = ayni ? jac(k.metin, ayni.metin) : 0;
@@ -167,8 +189,8 @@
     var P = u || {};
     return { hafta: w.hafta, ay: w.ay, tarih: w.tarih, saat: w.saat, unite: w.unite, konu: w.konu, icerik: w.konu, ders_saati: P.ders_saati || '',
       kazanimlar: kz.map(function (k) { return { kod: k.kod, metin: k.metin }; }),
-      surec: kz.map(function (k) { var ls = sc[k.kodC] || (k.metinProg ? k.metinProg.surec : []); return { kod: k.kod, surec: ls }; }),
-      uygulama: kodlar.map(function (k) { return u.uyg[k] ? { kod: k, metin: u.uyg[k] } : null; }).filter(Boolean),
+      surec: kz.map(function (k) { var ls = sc[k.kodC] || (k.metinProg && kz.length <= 12 ? k.metinProg.surec : []); return { kod: k.kod, surec: ls }; }).filter(function (s) { return s.surec.length || kz.length <= 12; }),
+      uygulama: u && u.uygGenel ? u.uygGenel.split('\n').map(function (x) { return { kod: '', metin: x }; }) : uygKisalt(kodlar.map(function (k) { return u.uyg[k] ? { kod: k, metin: u.uyg[k] } : null; }).filter(Boolean)),
       alan: P.alan || '', kavramsal: P.kavramsal || '', egilim: P.egilim || '', sdb: w.sdb.replace(/\n+/g, ', '), deger: w.deger.replace(/\n+/g, ', '), okuryazarlik: w.okuryazarlik.replace(/\n+/g, ', '),
       disiplin: P.disiplin || '', beceri_iliski: P.beceri_iliski || '',
       kavram: u ? kavramSec(P.kavram, kz.map(function (k) { return k.metin; }).concat(kz.map(function (k) { return (sc[k.kodC] || []).join(' '); }), kodlar.map(function (k) { return u.uyg[k] || ''; })).join(' ')) : '',

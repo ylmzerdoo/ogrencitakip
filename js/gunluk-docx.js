@@ -19,7 +19,7 @@
     var kz = p.kazanimlar.map(function (k) { return k.kod + ' ' + k.metin; });
     var sr = []; p.surec.forEach(function (s) { sr.push(s.kod); s.surec.forEach(function (x) { sr.push(x); }); });
     h.push(tablo([sat('ÖĞRENME ÇIKTILARI', kz), sat('SÜREÇ BİLEŞENLERİ', sr), sat('ANAHTAR KAVRAMLAR', p.kavram), sat('TEMEL KABULLER', p.kabul), sat('ÖN DEĞERLENDİRME SÜRECİ', p.on), sat('KÖPRÜ KURMA', p.kopru),
-      sat('ÖĞRENME-ÖĞRETME UYGULAMALARI', p.uygulama.map(function (u) { return u.kod + ': ' + u.metin; })), sat('ZENGİNLEŞTİRME', p.zengin), sat('DESTEKLEME', p.destek), sat('ÖĞRENME KANITLARI (ÖLÇME VE DEĞERLENDİRME)', p.kanit)], { birlikte: true }));
+      sat('ÖĞRENME-ÖĞRETME UYGULAMALARI', p.uygulama.map(function (u) { return (u.kod ? u.kod + ': ' : '') + u.metin; })), sat('ZENGİNLEŞTİRME', p.zengin), sat('DESTEKLEME', p.destek), sat('ÖĞRENME KANITLARI (ÖLÇME VE DEĞERLENDİRME)', p.kanit)], { birlikte: true }));
     h.push(tablo([hucre(ust.ogretmen + '\n' + (ust.dersOgretmenUnvan || 'Ders Öğretmeni'), 5100, { ort: 1 }) + hucre('UYGUNDUR\n' + ust.mudur + '\nOkul Müdürü', 5100, { ort: 1 })], { bolunmez: true }));
     return h.join('');
   }

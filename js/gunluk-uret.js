@@ -7,14 +7,15 @@
     var ad = Object.keys(sheets).filter(function (n) { var m = /(?:^|\D)([3-8])(?!\d)/.exec(n); return m && m[1] === String(sinif); });
     return ad.length ? ad[0] : null;
   }
-  function uniteNo(t) { var m = /(\d+)\s*\.?\s*(?:ünite|unite|tema|theme|öğrenme alanı|ogrenme alani)/i.exec(String(t || '')); return m ? m[1] : ''; }
+  function uniteNo(t) { var m = /(\d+)\s*\.?\s*(?:ünite|unite|tema|theme|öğrenme alanı|ogrenme alani)/i.exec(String(t || '')) || /\btheme\s*(\d+)/i.exec(String(t || '')); return m ? m[1] : ''; } /* 'THEME 9: SCHOOL LIFE & EDUCATION' adından değil numarasından (adı Theme 1 ile başlıyor) */
   function birlestir(A) { // birden çok üniteyi tek ünite gibi göster (haftada ünite geçişi)
     var u = Object.assign({}, A[0]); u.ciktilar = [].concat.apply([], A.map(function (x) { return x.ciktilar; })); u.uyg = Object.assign.apply(null, [{}].concat(A.map(function (x) { return x.uyg; })));
     ['zengin', 'destek', 'on', 'kopru', 'kabul', 'kanit'].forEach(function (t) { u[t] = [].concat.apply([], A.map(function (x) { return x[t]; })); u['_a_' + t] = [].concat.apply([], A.map(function (x) { return x['_a_' + t]; })); });
-    u.kavram = A.map(function (x) { return x.kavram; }).join(', '); u.paylastir = A[0].paylastir; return u;
+    u.kavram = A.map(function (x) { return x.kavram; }).join(', '); u.uygGenel = A.map(function (x) { return x.uygGenel; }).filter(Boolean).join('\n'); u.paylastir = A[0].paylastir; return u;
   }
   function uniteSec(w, programlar) { // haftanın kazanım kodlarından (3. sayı = ünite), yoksa ünite adından
     var kodNo = [], m, re = /[A-ZÇĞİÖŞÜ]{1,4}\.\d+\.(\d+)\.\d+/g; while ((m = re.exec(w.kazanimHam || ''))) if (kodNo.indexOf(m[1]) < 0) kodNo.push(m[1]);
+    re = /ENG\.?\s?\d+\.(\d+)\.\s?[A-Z]{1,2}\d/g; while ((m = re.exec(w.kazanimHam || ''))) if (kodNo.indexOf(m[1]) < 0) kodNo.push(m[1]);
     var bul = function (no) { return programlar.filter(function (p) { return String(p.meta.no) === String(no); })[0]; };
     var adaylar = kodNo.map(bul).filter(Boolean);
     if (!adaylar.length) { var n = uniteNo(w.unite); var p = n && bul(n); if (!p) { var s = sade(w.unite); p = programlar.filter(function (q) { return q.meta.baslik && s.indexOf(sade(q.meta.baslik)) >= 0; })[0]; } if (p) adaylar = [p]; }

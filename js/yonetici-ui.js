@@ -341,12 +341,14 @@
         KAYIT = [];
         for (var j = 0; j < P.length; j++) {
           var ps = await F.depo.liste('program/' + P[j].id + '/');
-          for (var i = 0; i < ps.length; i++) { var s = ps[i].split('/')[2]; if (P[j].siniflar.indexOf(s) < 0 && P.length > 1) continue; var p = null; try { p = await F.depo.oku(ps[i]); } catch (e) {} KAYIT.push({ k: ps[i], kayitId: P[j].id, sinif: s, no: p && p.meta ? String(p.meta.no || '') : ps[i].split('/')[3], baslik: p && p.meta ? p.meta.baslik || '' : '' }); }
+          ps = ps.filter(function (k) { return P[j].siniflar.indexOf(k.split('/')[2].charAt(0)) >= 0 || P.length < 2; });
+          var pk = await Promise.all(ps.map(function (k) { return F.depo.oku(k).catch(function () { return null; }); }));
+          for (var i = 0; i < ps.length; i++) { var s = ps[i].split('/')[2], p = pk[i]; KAYIT.push({ k: ps[i], kayitId: P[j].id, sinif: s, no: p && p.meta ? String(p.meta.no || '') : ps[i].split('/')[3], baslik: p && p.meta ? p.meta.baslik || '' : '' }); }
         }
         if (!$('bP')) return;
-        KAYIT.sort(function (x, y) { return (+x.sinif - +y.sinif) || ((+x.no || 99) - (+y.no || 99)); });
+        KAYIT.sort(function (x, y) { return (parseInt(x.sinif, 10) - parseInt(y.sinif, 10)) || ((+x.no || 99) - (+y.no || 99)); });
         el.innerHTML = KAYIT.length ? '<table class="t2"><thead><tr><th>Sınıf</th><th style="text-align:left">Ünite / Tema</th><th></th></tr></thead><tbody>' + KAYIT.map(function (x, i) {
-          return '<tr><td>' + esc(x.sinif) + '. sınıf</td><td style="text-align:left">' + esc((x.no && !/^\s*\d/.test(x.baslik) ? x.no + '. ' : '') + (x.baslik || '')) + '</td><td style="white-space:nowrap"><button class="btn x" data-pdeg="' + i + '">Değiştir</button> <button class="btn r" data-psil="' + i + '">Sil</button></td></tr>';
+          return '<tr><td>' + esc(x.sinif.charAt(0)) + '. sınıf' + (x.sinif === '8m' ? ' (2027-2028)' : '') + '</td><td style="text-align:left">' + esc((x.no && !/^\s*\d/.test(x.baslik) ? x.no + '. ' : '') + (x.baslik || '')) + '</td><td style="white-space:nowrap">' + (x.sinif === '8m' ? '' : '<button class="btn x" data-pdeg="' + i + '">Değiştir</button> ') + '<button class="btn r" data-psil="' + i + '">Sil</button></td></tr>';
         }).join('') + '</tbody></table>' : '<span class="bad">Yüklenmemiş.</span> Günlük planın kazanım dışındaki bölümleri boş kalır.';
       } catch (e) { hataYaz($('bP'), e); }
     }

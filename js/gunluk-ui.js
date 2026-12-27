@@ -52,7 +52,12 @@
     function planSinif(k) { if (k.sinif) return String(k.sinif).charAt(0); var m = /^(\d)\./.exec(k.ad || k.dosyaAdi || ''); return m ? m[1] : ''; }
     function belgeListe() { if (F.belgeler && F.belgeler.kutu) F.belgeler.kutu($('gBel'), function (k) { return k.aile === 'gunluk' && planSinif(k) === String(st.sinif); }); /* yalnız seçili sınıfın planları */ else $('gBel').textContent = ''; }
     belgeListe();
-    async function programlar() { var ks = await depo.liste('program/' + st.dersId + '/' + st.sinif + '/'), out = []; for (var i = 0; i < ks.length; i++) { var p = await depo.oku(ks[i]); if (p) out.push(p); } return out; }
+    /* 8. sınıf Maarif programları 'program/<ders>/8m/' altında: 2027-2028'den itibaren kullanılır (bu yılın 8. sınıf çerçevesi 2018 programı, ünite numaraları karışmasın) */
+    async function programlar() {
+      var kok = 'program/' + st.dersId + '/', ks = await depo.liste(kok + st.sinif + '/');
+      if (st.sinif === '8' && yilBas(S.bilgi.yil) >= 2027) { var km = await depo.liste(kok + '8m/'); if (km.length) ks = km; }
+      return (await Promise.all(ks.map(function (k) { return depo.oku(k); }))).filter(Boolean);
+    }
     var SIRA = 0;
     async function yenile() {
       var tok = ++SIRA, hs = $('gHafta'), b = $('gOlustur'), du = $('gDurum'), hata = '';
@@ -76,7 +81,7 @@
       var cs = await depo.liste('cerceve/'), ps = await depo.liste('program/'), h = '';
       function satir(k, ad) { return '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #e2e8f0"><span>' + esc(ad) + '</span><button class="btn r" style="padding:3px 10px" data-sil="' + esc(k) + '">Sil</button></div>'; }
       for (var i = 0; i < cs.length; i++) h += satir(cs[i], 'Çerçeve · ' + cs[i].split('/')[1]);
-      for (var j = 0; j < ps.length; j++) { var p = await depo.oku(ps[j]); h += satir(ps[j], 'Program · ' + (p && p.meta ? p.meta.dersAd + ' ' + p.meta.sinif + '. sınıf ' + (p.meta.no ? p.meta.no + '. ' : '') + p.meta.baslik : ps[j])); }
+      if (ps.length) h += '<div style="padding:5px 0">Öğretim programı: ' + ps.length + ' ünite / tema</div>'; /* tek tek liste Branşlar > branş > Program'da */
       $('gListe').innerHTML = h || 'Henüz dosya yok.';
     }
     if ($('gDers')) $('gDers').onchange = function () { st.dersId = sinifDers(this.value, st.sinif); yenile(); };
