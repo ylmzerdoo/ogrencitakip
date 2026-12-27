@@ -136,11 +136,13 @@
   var BANT_SIRA = ['Yıllık planlar ve BEP', 'Zümre', 'ŞÖK', 'Sınıf rehberlik', 'Kulüp', 'DYK', 'Sınav raporları (EBA)', 'Ölçekler', 'Günlük planlar', 'Nöbet listeleri', 'Dilekçe ve raporlar', 'Diğer'];
   function bant(k) { var y = yeriBul(k); return BANT[y.bolum + '/' + y.dilim] || 'Diğer'; }
 
-  // İdari İşlemler: bir dönemin belgeleri bantlara göre (mevzuat ve Atatürk belgeleri dönem dışı)
+  /* İdari İşlemler'in dönem listesine girer mi? Mevzuat dönem dışı; günlük planlar idareye verilmez (Günlük Plan ekranında ve Öğretmen Dosyası'nda durur). */
+  function donemde(k, did) { return k.donem === did && k.bolum !== 'mevzuat' && k.aile !== 'gunluk' && yeriBul(k).dilim !== 'gunluk'; }
+  // İdari İşlemler: bir dönemin belgeleri bantlara göre
   function donemListesi(kayitlar, did) {
     var g = {};
     kayitlar.forEach(function (k) {
-      if (k.donem !== did || k.bolum === 'mevzuat') return;
+      if (!donemde(k, did)) return;
       var b = bant(k); (g[b] = g[b] || []).push(k);
     });
     return BANT_SIRA.filter(function (b) { return g[b]; }).map(function (b) { return { bant: b, kayitlar: sirala(g[b]) }; });
@@ -155,8 +157,23 @@
   }
   function sinifNo(s) { var m = /(\d+)\s*\/?\s*([A-ZÇĞİÖŞÜ])?/i.exec(String(s || '')); return m ? (+m[1]) * 100 + (m[2] ? m[2].toLocaleUpperCase('tr-TR').charCodeAt(0) % 100 : 0) : 9999; }
   function basNo(ad) { var m = /^\s*(\d{1,2})\s*[.\-]/.exec(String(ad || '')); return m ? +m[1] : 1000; }
+  /* Sıra: yüklenen belgede baştaki numara → sınıf/şube → bölümdeki madde → eğitim yılı sırası (Eylül … Haziran) → ad (2. hafta, 10. haftadan önce) */
+  function aySira(ad) {
+    var t = kucuk(ad), i = -1;
+    t.split(/[^a-zçğıöşü]+/).some(function (w) { i = AYLAR.indexOf(w); return i >= 0; });
+    if (i >= 0) return i;
+    if (/y[ıi]l sonu|2\s*\.?\s*dönem sonu/.test(t)) return 20;
+    if (/dönem sonu|1\s*\.?\s*dönem raporu/.test(t)) return 4.5;
+    if (/2\s*\.?\s*dönem/.test(t)) return 4.7;
+    return -1;
+  }
+  function anahtar(k) {
+    var ad = String(k.ad || ''), ur = k.tur === 'uretilen', s = k.sinif || ((/^\s*(\d\s*[\/-]\s*[A-ZÇĞİÖŞÜ])(?![a-zçğıöşü])/.exec(ad) || /^\s*(\d)\s*\.?\s*s[ıi]n[ıi]f/i.exec(ad) || [])[1] || '');
+    var y = yeriBul(k), b = bolum(y.bolum), d = -1; if (b) b.dilimler.forEach(function (x, i) { if (x.id === y.dilim) d = i; });
+    return { k: k, no: ur ? 1000 : basNo(ad), sinif: sinifNo(String(s).replace(/\s*-\s*/, '/')), dilim: d, ay: aySira(ad), ad: ad, zaman: String(k.zaman || '') };
+  }
   function sirala(l) {
-    return l.slice().sort(function (a, b) { return basNo(a.ad) - basNo(b.ad) || sinifNo(a.sinif) - sinifNo(b.sinif) || String(a.ad).localeCompare(String(b.ad), 'tr') || String(a.zaman || '').localeCompare(String(b.zaman || '')); });
+    return l.map(anahtar).sort(function (a, b) { return a.no - b.no || a.sinif - b.sinif || a.dilim - b.dilim || a.ay - b.ay || a.ad.localeCompare(b.ad, 'tr', { numeric: true }) || a.zaman.localeCompare(b.zaman); }).map(function (x) { return x.k; });
   }
 
   // EBA sınav raporu: ad ve yer
@@ -177,5 +194,5 @@
   var SINIR = 8 * 1024 * 1024; // eski sitedeki gibi 8 MB
 
   F.dosya = { BOLUMLER: BOLUMLER, DONEMLER: DONEMLER, SINIR: SINIR, bolum: bolum, dilim: dilim, donem: donem, yerlestir: yerlestir, aileYeri: aileYeri, donemTahmin: donemTahmin,
-    bant: bant, yeriBul: yeriBul, donemListesi: donemListesi, bolumListesi: bolumListesi, sirala: sirala, ebaKayit: ebaKayit, ayniMi: ayniMi, boyutYaz: boyutYaz };
+    bant: bant, yeriBul: yeriBul, donemListesi: donemListesi, bolumListesi: bolumListesi, sirala: sirala, donemde: donemde, ebaKayit: ebaKayit, ayniMi: ayniMi, boyutYaz: boyutYaz };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -86,8 +86,11 @@
      (yalnız Evrak kartları ve EBA kartı verir; silinen belge her listeden gider, çünkü hepsi aynı dizini okur). */
   var SVG_IN = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var SVG_SIL = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2m-7 0 1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  /* yüklenen Kapak, İçindekiler, Bayrak ve Atatürk, And, İstiklal Marşı, Hitabe: yalnız Word */
+  function yalnizWord(k) { if (k.tur !== 'yukleme') return false; var y = D.yeriBul(k); return y.bolum === 'idari' && /^(ataturk|istiklal|hitabe)$/.test(y.dilim); }
   function acDugme(k) {
     var id = esc(k.id), b = function (mod, yazi, sinif) { return '<button class="bl-b ' + sinif + '" type="button" data-ac="' + id + '"' + (mod ? ' data-mod="' + mod + '"' : '') + ' title="' + yazi + ' olarak indir">' + SVG_IN + '<span>' + yazi + '</span></button>'; }, t = turu(k);
+    if (t === 'docx' && yalnizWord(k)) return b('', 'Word', 'bl-ik2');
     if (t === 'docx') return b('pdf', 'PDF', 'bl-pdf') + b('', 'Word', 'bl-ik2');
     if (t === 'xlsx' && yillikMi(k)) return b('', 'Excel', 'bl-ik2'); // FAZ 18: yıllık plan yalnız Excel
     if (t === 'xlsx') return b('pdf', 'PDF', 'bl-pdf') + b('word', 'Word', 'bl-ik2') + b('', 'Excel', 'bl-ik2');
@@ -148,9 +151,11 @@
   });
   /* Evrak kartındaki belge listesi (PDF / Word / Sil). filtre(k): hangi kayıtlar. ops.sil: true (varsayılan) */
   belgeler.kutu = async function (el, filtre, bosYazi, ops) {
-    if (!el) return; ops = Object.assign({ sil: true }, ops || {});
+    if (!el) return; ops = Object.assign({ sil: true }, ops || {}); var tok = el._kutuTok = (el._kutuTok || 0) + 1;
     if (!ops.sessiz) el.innerHTML = '<p class="mut">Yükleniyor...</p>';
     var L = []; try { L = (await belgeler.liste()).filter(function (k) { return (ops.ebaDa ? (k.tur === 'uretilen' || k.tur === 'eba') : k.tur === 'uretilen') && filtre(k); }); } catch (e) { el.innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
+    if (tok !== el._kutuTok) return L.length; /* bu arada başka sınıf seçildi */
+    L = D.sirala(L);
     el.innerHTML = L.length ? tablo(L, ops) : (bosYazi === '' ? '' : '<p class="mut bl-bos">' + esc(bosYazi || 'Henüz belge yok.') + '</p>');
     baglaTablo(el, L, function () { belgeler.kutu(el, filtre, bosYazi, Object.assign({}, ops, { sessiz: true })); });
     return L.length;
@@ -187,7 +192,7 @@
     // yalnız 4 dönem kartı (2x2); EBA sınav raporu yüklemesi Evrak > Rehberlik > Raporlar kartında, kayıtları dönem listelerinde
     app.innerHTML = geri('#/ana', 'Ana Sayfa') + '<h1>İdari İşlemler</h1>' + bulutNotu() + bulutUyari() + '<div class="tiles" id="dI"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) {}
-    $('dI').innerHTML = D.DONEMLER.map(function (d) { var n = L.filter(function (k) { return k.donem === d.id && k.bolum !== 'mevzuat'; }).length; return '<a class="tile ic" href="#/evrak/idari/' + d.id + '">' + d.ad + '<small class="etiket">' + (n ? n + ' belge' : 'Belge yok') + '</small></a>'; }).join('');
+    $('dI').innerHTML = D.DONEMLER.map(function (d) { var n = L.filter(function (k) { return D.donemde(k, d.id); }).length; return '<a class="tile ic" href="#/evrak/idari/' + d.id + '">' + d.ad + '<small class="etiket">' + (n ? n + ' belge' : 'Belge yok') + '</small></a>'; }).join('');
   }
   async function idariDonem(did) {
     var d = D.donem(did); if (!d) { location.hash = '#/evrak/idari'; return; }
@@ -260,6 +265,15 @@
       k.guncelDegil = degisti ? 'Güncel değil (şubelerin değişti), yeniden oluştur' : '';
     });
   }
+  /* günlük planlar: sınıf seçilir, yalnız o sınıfın planları listelenir (sınıfı belli olmayan yükleme her seçimde görünür) */
+  var gunlukSec = '';
+  function planSinif(k) { var m = /^\s*(\d)/.exec(k.sinif || '') || /(\d)\s*\.?\s*s[ıi]n[ıi]f/i.exec(k.ad || k.dosyaAdi || ''); return m ? m[1] : ''; }
+  function gunlukSuz(L) { return L.filter(function (k) { var s = planSinif(k); return !s || s === gunlukSec; }); }
+  function gunlukHtml(L) {
+    var S_ = L.map(planSinif).filter(function (s, i, a) { return s && a.indexOf(s) === i; }).sort(); if (!S_.length) return tablo(L);
+    if (S_.indexOf(gunlukSec) < 0) gunlukSec = S_[0];
+    return '<label style="max-width:220px">Sınıf<select id="dGs">' + S_.map(function (s) { return '<option value="' + s + '"' + (s === gunlukSec ? ' selected' : '') + '>' + s + '. Sınıf</option>'; }).join('') + '</select></label><div id="dGl">' + tablo(gunlukSuz(L)) + '</div>';
+  }
   async function bolumEkrani(bid) {
     var b = D.bolum(bid); if (!b) { location.hash = '#/evrak/dosya'; return; }
     app.innerHTML = geri('#/evrak/dosya', 'Öğretmen Dosyası') + '<h1>' + esc(b.ad) + '</h1>' + bulutNotu() + bulutUyari() + '<div class="btns">' + (yonetici() ? '<a class="btn o" href="#/evrak/dosya/yukle">+ Dosya yükle</a>' : '') + '' + '</div><div id="dL"><p class="mut">Yükleniyor...</p></div>';
@@ -274,7 +288,7 @@
       // belgesi olan (ya da sistemden oluşturulabilen) maddeler kart; boş maddeler altta tek kutuda kısa liste
       G.filter(function (g) { return g.kayitlar.length || olusturHtml(bid, g.dilim.id); }).map(function (g) {
         return '<div class="panel madde" id="dM_' + esc(g.dilim.id) + '"><h2 style="margin-top:0">' + (g.sira ? '<span class="madde-no">' + g.sira + '</span>' : '') + esc(g.dilim.ad) + '</h2>' +
-          (g.kayitlar.length ? tablo(g.kayitlar) : '') + olusturHtml(bid, g.dilim.id) +
+          (!g.kayitlar.length ? '' : g.dilim.id === 'gunluk' ? gunlukHtml(g.kayitlar) : tablo(g.kayitlar)) + olusturHtml(bid, g.dilim.id) +
           (mesaj && olusturHtml(bid, g.dilim.id) ? '<div class="olustur-sonuc">' + mesaj.html + '</div>' : '') + '</div>';
       }).join('') + (function () {
         var B = G.filter(function (g) { return !g.kayitlar.length && !olusturHtml(bid, g.dilim.id) && !g.dilim.ek; });
@@ -284,6 +298,7 @@
       var o = e.target.closest && e.target.closest('[data-olustur]'); if (o) { e.preventDefault(); e.stopPropagation(); return sinifListesiOlustur(o.getAttribute('data-olustur'), o, function () { bolumEkrani(bid); }); }
       var t = e.target.closest && e.target.closest('[data-git]'); if (!t) return; e.preventDefault(); var p = $('dM_' + t.getAttribute('data-git')); if (p) p.scrollIntoView({ behavior: 'smooth' });
     }, true);
+    if ($('dGs')) $('dGs').onchange = function () { gunlukSec = this.value; $('dGl').innerHTML = tablo(gunlukSuz(G.filter(function (g) { return g.dilim.id === 'gunluk'; })[0].kayitlar)); };
     baglaTablo($('dL'), L, function () { bolumEkrani(bid); });
   }
   function oku(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsArrayBuffer(f); }); }
