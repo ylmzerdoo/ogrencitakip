@@ -139,14 +139,22 @@
   /* İdareye verilen belgeler: kullanıcının dönem listeleri. Yalnız bu maddeler, bu sırayla. [yer, başlık, ek koşul] */
   function belgeAdi(k) { return kucuk((k.ad || '') + ' ' + (k.sablonAd || '')); }
   function ocak(k) { return aySira(k.ad) === 4; }
+  function haziran(k) { return aySira(k.ad) === 9; }
+  function dykRapor(k) { return planDegil(k) && !/aylık|aylik/.test(belgeAdi(k)); }
+  /* sistemde üretilmeyen, yüklenen yıl sonu evrakı: adından tanınır */
+  var DERS_KESIM = /ders\s*kesim/, YAZILI_TESLIM = /(yaz[ıi]l[ıi]|s[ıi]nav)[^.]*teslim/, YAZ_TATILI = /yaz\s*tatil/;
+  function adla(re) { return function (k) { return re.test(belgeAdi(k)); }; }
   function planDegil(k) { return !/plan/.test(belgeAdi(k)); }
   var IDARI = {
     d1b: [['idari/takvim', 'İş takvimi'], ['idari/yillik', 'Yıllık planlar'], ['kulup/yonetmelik', 'Kulüp yönetmeliği'], ['idari/sok', 'Sınıf ŞÖK'], ['idari/zumre', 'Zümre tutanağı'], ['idari/ilzumre', 'İlçe zümre tutanağı']],
     d1s: [['kulup/aylik', 'Kulüp Ocak aylık raporu', ocak], ['kulup/rapor', 'Kulüp dönem sonu faaliyet raporu'], ['idari/proje', 'Ders içi etkinlik / proje ölçekleri'], ['rehber/aylik', 'Sınıf Ocak aylık faaliyet raporu', ocak],
-      ['rehber/donem', 'Sınıf dönem sonu raporu'], ['idari/bep', 'BEP değerlendirme raporları', planDegil], ['idari/dyk', 'DYK dönem sonu raporları', function (k) { return planDegil(k) && !/aylık|aylik/.test(belgeAdi(k)); }]],
-    d2b: [['idari/sok', '2. dönem başı ŞÖK'], ['idari/zumre', '2. dönem başı zümre']]
+      ['rehber/donem', 'Sınıf dönem sonu raporu'], ['idari/bep', 'BEP değerlendirme raporları', planDegil], ['idari/dyk', 'DYK dönem sonu raporları', dykRapor]],
+    d2b: [['idari/sok', '2. dönem başı ŞÖK'], ['idari/zumre', '2. dönem başı zümre']],
+    d2s: [['kulup/aylik', 'Kulüp Haziran aylık raporu', haziran], ['kulup/rapor', 'Kulüp yıllık faaliyet raporu'], ['idari/proje', '2. dönem ders içi katılım / proje ölçekleri'], ['idari/zumre', 'Zümre yıl sonu raporu'],
+      ['rehber/aylik', 'Sınıf Haziran aylık faaliyet raporu', haziran], ['rehber/donem', 'Sınıf yıl sonu faaliyet raporu'], ['idari/bep', '2. dönem BEP değerlendirme raporları', planDegil],
+      ['idari/*', 'Ders kesim raporu', adla(DERS_KESIM)], ['idari/*', 'Yazılı teslim tutanağı', adla(YAZILI_TESLIM)], ['idari/*', 'Yaz tatili dilekçesi', adla(YAZ_TATILI)], ['idari/dyk', 'DYK yıllık raporu', dykRapor]]
   };
-  function maddeNo(k, did) { var y = yeriBul(k), t = y.bolum + '/' + y.dilim, n = -1; IDARI[did].forEach(function (x, i) { if (x[0] === t && (!x[2] || x[2](k))) n = i; }); return n; }
+  function maddeNo(k, did) { var y = yeriBul(k), t = y.bolum + '/' + y.dilim, n = -1; IDARI[did].forEach(function (x, i) { if (n < 0 && (x[0] === t || x[0] === y.bolum + '/*') && (!x[2] || x[2](k))) n = i; }); return n; }
   /* Eski şablon formundan kalan zümre/ŞÖK belgeleri: yeni kartlar bunları göstermiyor, İdari ve Öğretmen Dosyası'nda da görünmez;
      Evrak > Zümre / ŞÖK sayfasındaki "Eski belgeler" bölümünde durur, oradan silinir. */
   function eskiToplanti(k) { return k.tur === 'uretilen' && (k.aile === 'zumre' || k.aile === 'sok') && !/^(1\. Dönem Başı|2\. Dönem Başı|Sene Sonu) (Zümre|ŞÖK) Toplantısı/.test(String(k.sablonAd || '')); }
@@ -154,6 +162,7 @@
   function idariDonemi(k, t) {
     if (t === 'idari/takvim') return 'd1b';
     if (t === 'idari/proje') return k.donem === 'd1b' ? 'd1s' : k.donem === 'd2b' ? 'd2s' : k.donem;
+    var a = belgeAdi(k); if (k.bolum === 'idari' && (DERS_KESIM.test(a) || YAZ_TATILI.test(a) || (YAZILI_TESLIM.test(a) && !/1\s*\.?\s*dönem/.test(a)))) return 'd2s';
     return k.donem || (t === 'idari/ilzumre' ? 'd1b' : '');
   }
   /* İdari İşlemler'in dönem listesine girer mi? Mevzuat dönem dışı; günlük planlar idareye verilmez. */
