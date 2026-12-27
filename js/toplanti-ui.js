@@ -89,7 +89,9 @@
 
   async function turlerEkrani() {
     var d = dersId(), g = Y.geri ? Y.geri() : ['#/evrak', 'Evrak'], TS = turSira();
-    app.innerHTML = geriHtml(g[0], g[1]) + '<h1>' + aileAd() + '</h1>' + (yonetici() ? bransSecHtml(d) : '') + '<div class="tiles ana-kart" id="tpT"><p class="mut">Yükleniyor...</p></div>';
+    app.innerHTML = geriHtml(g[0], g[1]) + '<h1>' + aileAd() + '</h1>' + (yonetici() ? bransSecHtml(d) : '') + '<div class="tiles ana-kart" id="tpT"><p class="mut">Yükleniyor...</p></div><details class="panel" id="tpEski" style="margin-top:18px" hidden><summary><b>Eski belgeler</b></summary><div id="evBel" style="margin-top:10px"></div></details>';
+    /* eski şablon formuyla hazırlanmış belgeler: hiçbir kartta görünmüyordu, silinemiyordu */
+    if (F.belgeler && F.belgeler.kutu && F.dosya && F.dosya.eskiToplanti) { var eskiEl = $('tpEski'), al = AILE; F.belgeler.kutu($('evBel'), function (k) { return k.aile === al && F.dosya.eskiToplanti(k); }, '').then(function (n) { eskiEl.hidden = !n; }); }
     bransBagla();
     var et = {};
     if (yonetici()) for (var i = 0; i < TS.length; i++) { var r = await modelGetir(d, TS[i]); et[TS[i]] = r ? (r.kaynak === 'kayit' ? 'Hazır' : 'Eski şablondan') : 'Hazırlanmadı'; }

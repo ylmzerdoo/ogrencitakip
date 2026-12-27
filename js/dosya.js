@@ -129,22 +129,30 @@
   function donem(id) { return DONEMLER.filter(function (d) { return d.id === id; })[0] || null; }
 
   // Belgenin İdari İşlemler'deki bandı (eski openIdariTerm bantları)
-  var BANT = { 'idari/yillik': 'Yıllık planlar ve BEP', 'idari/bep': 'Yıllık planlar ve BEP', 'idari/zumre': 'Zümre', 'idari/ilzumre': 'Zümre', 'idari/sok': 'ŞÖK', 'idari/dyk': 'DYK', 'idari/sinav': 'Sınav raporları (EBA)', 'idari/proje': 'Ölçekler',
+  var BANT = { 'idari/takvim': 'İş takvimi', 'idari/yillik': 'Yıllık planlar', 'idari/bep': 'BEP', 'idari/zumre': 'Zümre', 'idari/ilzumre': 'Zümre', 'idari/sok': 'ŞÖK', 'idari/dyk': 'DYK', 'idari/sinav': 'Sınav raporları (EBA)', 'idari/proje': 'Ölçekler',
     'idari/gunluk': 'Günlük planlar', 'idari/dilekce': 'Dilekçe ve raporlar', 'rehber/yillik': 'Sınıf rehberlik', 'rehber/aylik': 'Sınıf rehberlik', 'rehber/donem': 'Sınıf rehberlik',
     'rehber/oturma': 'Sınıf rehberlik', 'rehber/secim': 'Sınıf rehberlik', 'rehber/velitop': 'Sınıf rehberlik',
     'rehber/nobet': 'Nöbet listeleri', 'kulup/yonetmelik': 'Kulüp', 'kulup/tuzuk': 'Kulüp', 'kulup/yillik': 'Kulüp', 'kulup/aylik': 'Kulüp', 'kulup/rapor': 'Kulüp', 'kulup/liste': 'Kulüp', 'kulup/toplanti': 'Kulüp' };
-  var BANT_SIRA = ['Yıllık planlar ve BEP', 'Zümre', 'ŞÖK', 'Sınıf rehberlik', 'Kulüp', 'DYK', 'Sınav raporları (EBA)', 'Ölçekler', 'Günlük planlar', 'Nöbet listeleri', 'Dilekçe ve raporlar', 'Diğer'];
+  var BANT_SIRA = ['İş takvimi', 'Yıllık planlar', 'BEP', 'Zümre', 'ŞÖK', 'Sınıf rehberlik', 'Kulüp', 'DYK', 'Sınav raporları (EBA)', 'Ölçekler', 'Günlük planlar', 'Nöbet listeleri', 'Dilekçe ve raporlar', 'Diğer'];
   function bant(k) { var y = yeriBul(k); return BANT[y.bolum + '/' + y.dilim] || 'Diğer'; }
 
-  /* İdari İşlemler'in dönem listesine girer mi? Mevzuat dönem dışı; günlük planlar idareye verilmez (Günlük Plan ekranında ve Öğretmen Dosyası'nda durur). */
-  function donemde(k, did) { return k.donem === did && k.bolum !== 'mevzuat' && k.aile !== 'gunluk' && yeriBul(k).dilim !== 'gunluk'; }
-  // İdari İşlemler: bir dönemin belgeleri bantlara göre
-  function donemListesi(kayitlar, did) {
-    var g = {};
-    kayitlar.forEach(function (k) {
-      if (!donemde(k, did)) return;
-      var b = bant(k); (g[b] = g[b] || []).push(k);
-    });
+  /* 1. dönem başında idareye verilenler: yalnız bu altı madde, bu sırayla (kullanıcının listesi) */
+  var D1B = [['idari/takvim', 'İş takvimi'], ['idari/yillik', 'Yıllık planlar'], ['kulup/yonetmelik', 'Kulüp yönetmeliği'], ['idari/sok', 'Sınıf ŞÖK'], ['idari/zumre', 'Zümre tutanağı'], ['idari/ilzumre', 'İlçe zümre tutanağı']];
+  function d1bNo(k) { var y = yeriBul(k), t = y.bolum + '/' + y.dilim, n = -1; D1B.forEach(function (x, i) { if (x[0] === t) n = i; }); return n; }
+  /* Eski şablon formundan kalan zümre/ŞÖK belgeleri: yeni kartlar bunları göstermiyor, İdari ve Öğretmen Dosyası'nda da görünmez;
+     Evrak > Zümre / ŞÖK sayfasındaki "Eski belgeler" bölümünde durur, oradan silinir. */
+  function eskiToplanti(k) { return k.tur === 'uretilen' && (k.aile === 'zumre' || k.aile === 'sok') && !/^(1\. Dönem Başı|2\. Dönem Başı|Sene Sonu) (Zümre|ŞÖK) Toplantısı/.test(String(k.sablonAd || '')); }
+  /* İdari İşlemler'in dönem listesine girer mi? Mevzuat dönem dışı; günlük planlar idareye verilmez. İş takvimi her zaman 1. dönem başında. */
+  function donemde(k, did) {
+    var y = yeriBul(k), t = y.bolum + '/' + y.dilim, dn = t === 'idari/takvim' ? 'd1b' : k.donem || (t === 'idari/ilzumre' ? 'd1b' : '');
+    if (dn !== did || k.bolum === 'mevzuat' || k.aile === 'gunluk' || y.dilim === 'gunluk' || eskiToplanti(k)) return false;
+    return did !== 'd1b' || d1bNo(k) >= 0;
+  }
+  // İdari İşlemler: bir dönemin belgeleri bantlara göre (1. dönem başı: numaralı altı madde, boş olanlar da)
+  function donemListesi(kayitlar, did, tum) {
+    var L = kayitlar.filter(function (k) { return donemde(k, did); });
+    if (did === 'd1b') return D1B.map(function (x, i) { return { bant: x[1], no: i + 1, kayitlar: sirala(L.filter(function (k) { return d1bNo(k) === i; })) }; }).filter(function (g) { return tum || g.kayitlar.length; });
+    var g = {}; L.forEach(function (k) { var b = bant(k); (g[b] = g[b] || []).push(k); });
     return BANT_SIRA.filter(function (b) { return g[b]; }).map(function (b) { return { bant: b, kayitlar: sirala(g[b]) }; });
   }
   // Öğretmen dosyası: bölümün dilimleri
@@ -152,7 +160,7 @@
   function bolumListesi(kayitlar, bid, tum) {
     var b = bolum(bid); if (!b) return [];
     var n = 0;
-    return b.dilimler.map(function (d) { return { dilim: d, sira: d.ek ? 0 : ++n, kayitlar: sirala(kayitlar.filter(function (k) { if (k.bolum !== bid) return false; return yeriBul(k).dilim === d.id; })) }; })
+    return b.dilimler.map(function (d) { return { dilim: d, sira: d.ek ? 0 : ++n, kayitlar: sirala(kayitlar.filter(function (k) { if (k.bolum !== bid || eskiToplanti(k)) return false; return yeriBul(k).dilim === d.id; })) }; })
       .filter(function (x) { return x.kayitlar.length || (tum && !x.dilim.ek); });
   }
   function sinifNo(s) { var m = /(\d+)\s*\/?\s*([A-ZÇĞİÖŞÜ])?/i.exec(String(s || '')); return m ? (+m[1]) * 100 + (m[2] ? m[2].toLocaleUpperCase('tr-TR').charCodeAt(0) % 100 : 0) : 9999; }
@@ -194,5 +202,5 @@
   var SINIR = 8 * 1024 * 1024; // eski sitedeki gibi 8 MB
 
   F.dosya = { BOLUMLER: BOLUMLER, DONEMLER: DONEMLER, SINIR: SINIR, bolum: bolum, dilim: dilim, donem: donem, yerlestir: yerlestir, aileYeri: aileYeri, donemTahmin: donemTahmin,
-    bant: bant, yeriBul: yeriBul, donemListesi: donemListesi, bolumListesi: bolumListesi, sirala: sirala, donemde: donemde, ebaKayit: ebaKayit, ayniMi: ayniMi, boyutYaz: boyutYaz };
+    bant: bant, yeriBul: yeriBul, donemListesi: donemListesi, bolumListesi: bolumListesi, sirala: sirala, donemde: donemde, eskiToplanti: eskiToplanti, ebaKayit: ebaKayit, ayniMi: ayniMi, boyutYaz: boyutYaz };
 })(typeof window !== 'undefined' ? window : globalThis);

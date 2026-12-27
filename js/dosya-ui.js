@@ -198,8 +198,8 @@
     var d = D.donem(did); if (!d) { location.hash = '#/evrak/idari'; return; }
     app.innerHTML = geri('#/evrak/idari', 'İdari İşlemler') + '<h1>' + d.ad + '</h1>' + bulutNotu() + bulutUyari() + '<div id="dL"><p class="mut">Yükleniyor...</p></div>';
     var L = []; try { L = await hepsi(); } catch (e) { $('dL').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
-    var G = D.donemListesi(L, did);
-    $('dL').innerHTML = G.length ? G.map(function (g) { return '<div class="panel"><h2 style="margin-top:0">' + esc(g.bant) + '</h2>' + tablo(g.kayitlar) + '</div>'; }).join('') : '<div class="panel"><p class="mut">Bu döneme ait belge yok.</p></div>';
+    var T = D.donemListesi(L, did, true), G = T.filter(function (g) { return g.kayitlar.length; }), B = T.filter(function (g) { return !g.kayitlar.length; });
+    $('dL').innerHTML = G.length ? G.map(function (g) { return '<div class="panel madde"><h2 style="margin-top:0">' + (g.no ? '<span class="madde-no">' + g.no + '</span>' : '') + esc(g.bant) + '</h2>' + tablo(g.kayitlar) + '</div>'; }).join('') + (B.length ? '<div class="panel"><h2 style="margin-top:0">Henüz belgesi olmayanlar</h2><ul class="bos-madde">' + B.map(function (g) { return '<li><span class="madde-no">' + g.no + '</span>' + esc(g.bant) + '</li>'; }).join('') + '</ul></div>' : '') : '<div class="panel"><p class="mut">Bu döneme ait belge yok.</p></div>';
     baglaTablo($('dL'), L, function () { idariDonem(did); });
   }
 
@@ -211,7 +211,7 @@
     function say(f) { var n = L.filter(f).length; return n ? n + ' dosya' : 'Boş'; }
     // FAZ 5: öğretmende "Dosya yükle" kartı yok (belgeler evrak/plan ekranlarından kendiliğinden gelir); yönetici ortak mevzuat yükler
     $('dA').innerHTML = (yonetici() ? '<a class="tile proje" href="#/evrak/dosya/yukle">Dosya yükle<small class="etiket">' + say(function (k) { return k.tur === 'yukleme' && !k.paylasilan; }) + '</small></a>' : '') +
-      D.BOLUMLER.map(function (b) { return '<a class="tile ic" href="#/evrak/dosya/' + b.id + '">' + esc(b.ad) + '<small class="etiket">' + say(function (k) { return k.bolum === b.id; }) + '</small></a>'; }).join(''); // FAZ 19: EBA kartı Evrak'ta
+      D.BOLUMLER.map(function (b) { return '<a class="tile ic" href="#/evrak/dosya/' + b.id + '">' + esc(b.ad) + '<small class="etiket">' + say(function (k) { return k.bolum === b.id && !D.eskiToplanti(k); }) + '</small></a>'; }).join(''); // FAZ 19: EBA kartı Evrak'ta
   }
   /* FAZ 10: sınıf listeleri sistemden (öğretmenin kayıtlı öğrencileri). idari/siniflar = dersine girdiği bütün şubeler (her şube ayrı sayfa),
      rehber/liste = seçilen tek şube (sınıf öğretmenliği). Üretilen Word ilgili maddeye "Sistemde hazırlandı" olarak kaydedilir ve iner. */
