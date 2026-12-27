@@ -507,13 +507,11 @@
   /* ---------- tablolar: çerçeve haftaları, BEP, kulüp (js/tablo.js doldurur) ---------- */
   var TAD = { kulupSayfa: 'ayrı sayfada başlayan bölüm', yillik: 'yıllık plan haftaları', ek: 'ek açıklama satırları', dyk: 'DYK hafta-konu-kazanım', bepPlan: 'BEP yıllık plan haftaları', bepOgrenci: 'BEP öğrenci bilgileri', bepRapor: 'BEP gelişim alanları ve ✓', kulupGorev: 'kulüp görev tablosu', kulupUye: 'kulüp üye listesi', kulupSayi: 'kulüp katılımcı sayısı', katilimci: 'toplantıya katılanlar (Katılımcılar kutusundan)', ogrenciListe: 'öğrenci listesi (formdaki şubeden)',
     kulupPlan: 'kulüp etkinlikleri (aylar)', kulupAylik: 'ayın çalışmaları', kulupSonuc: 'alınan sonuçlar', kulupAlan: 'kulübün çalışma alanları' };
-  var DURUM = ['—', 'Başarılı', 'Gelişti', 'Başarısız'];
   async function cerceveHaftalar(dersId, seviye) {
     var cer = await F.depo.oku('cerceve/' + dersId); if (!cer) throw new Error('Bu dersin çerçevesi yüklenmemiş (yönetici Günlük plan ekranından yükler).');
     var sh = await F.xlsx.oku(cer), ad = F.gunlukUret.sayfaBul(sh, String(seviye)); if (!ad) throw new Error('Çerçevede ' + seviye + '. sınıf sayfası yok.');
     var h = F.cerceve.oku(sh[ad]); if (!h.length) throw new Error('Çerçeve sayfasında hafta okunamadı.'); return h;
   }
-  function hedefAnahtar(h) { return (/^[A-ZÇĞİÖŞÜ]{1,4}\.\d+(?:\.\d+){2,3}/.exec(h.metin) || [h.metin])[0]; }
   function satirOku(t) { return String(t || '').split('\n').map(function (l) { var p = l.split(/\s+-\s+|\t/).map(function (x) { return x.trim(); }); return p.length >= 3 ? { sinif: p[0], no: p[1], ad: p.slice(2).join(' ') } : null; }).filter(Boolean); }
   // turler: incele().tablolar; s: şablon; H: hafıza; onceki: bu şablonun kayıtlı değerleri
   // ayar: {seviye: sihirbazdan, oto: çerçeve öğretmenin branşından (yıllık plan, DYK dönem/yıl raporu), kapsam: '1'|'2'|'yil', haftaGeldi(haftalar)}
@@ -529,35 +527,27 @@
     var bepOg = var_('bepOgrenci') || var_('bepRapor') || var_('bepPlan'), bepSec = (satirOku(eski.bepOg || '')[0]) || null;
     // FAZ 9: formda "Öğrenci adı soyadı" açılır listesi varsa (BEP raporları) öğrenci oradan seçilir; buradaki Şube/Öğrenci kutuları gösterilmez
     var formOg = bepOg && typeof ayar.formOg === 'function' ? ayar.formOg : null, bepKutu = bepOg && !formOg;
+    /* 2026-12-27: BEP dönem raporunda gelişim alanları sorulmaz: dönemin bütün kazanımları "Başarılı" yazılır; dönem şablon türünden, sınıf formdaki şubeden, çerçeve öğretmenin branşından */
+    var gizli = var_('bepRapor') && !!formOg, cerOto = ayar.oto || gizli, donem = ayar.donem || (/2/.test(E.kapsamTahmin(s) || '') ? '2' : '1');
     var h = '<div class="panel" id="evTab">' + (ayar.oto ? '<h2 style="margin-top:0">Sınıf seviyesi</h2>' : '');
     if (hafta) h += '<div class="grid2"><label id="evCerL"' + (ayar.oto ? ' style="display:none"' : '') + '>Çerçeve (ders)<select id="evCer"></select></label><label>Sınıf seviyesi<select id="evSev">' + [5, 6, 7, 8].map(function (n) { return '<option>' + n + '</option>'; }).join('') + '</select></label>' +
       (var_('dyk') ? '<label id="evKapL"' + (ayar.kapsam ? ' style="display:none"' : '') + '>Hangi haftalar<select id="evKap"><option value="form">Formdaki ay</option>' + E.AY_ADLARI.slice(0, 10).map(function (a) { return '<option value="ay:' + a + '">' + a + '</option>'; }).join('') + '<option value="1">1. dönem</option><option value="2">2. dönem</option><option value="yil">Tüm yıl</option></select></label>' : '') +
-      (var_('bepRapor') ? '<label>Dönem<select id="evDon"><option value="1">1. dönem</option><option value="2">2. dönem</option></select></label>' : '') +
-      (bepKutu ? '<label>Şube<select id="evBepSb"></select></label><label>Öğrenci<select id="evBepO"><option value="">Önce şube seç</option></select></label>' : '') + '</div><div id="evCerD" class="mut"></div>';
+            (bepKutu ? '<label>Şube<select id="evBepSb"></select></label><label>Öğrenci<select id="evBepO"><option value="">Önce şube seç</option></select></label>' : '') + '</div><div id="evCerD" class="mut"></div>';
     else if (bepKutu) h += '<div class="grid2"><label>Sınıf<select id="evSev">' + [5, 6, 7, 8].map(function (n) { return '<option>' + n + '</option>'; }).join('') + '</select></label><label>Şube<select id="evBepSb"></select></label><label>Öğrenci<select id="evBepO"><option value="">Önce şube seç</option></select></label></div>';
     if (bepKutu) h += '<div id="evBepD" class="mut" style="font-size:13px"></div>';
-    if (var_('bepRapor')) h += '<details open style="margin-top:8px"><summary><b>Gelişim alanları</b> — "—" seçilen kazanım belgeye girmez</summary><div class="btns">Hepsine: ' + DURUM.map(function (d, i) { return '<button class="btn x" type="button" data-hep="' + i + '">' + d + '</button>'; }).join(' ') + '</div><div id="evHed" style="max-height:420px;overflow:auto"></div></details>';
     if (var_('bepPlan')) h += '<p class="mut" style="font-size:13px">Uzun dönemli amaçlar haftanın konularından, kısa dönemli amaçlar çerçevedeki kazanımlardan yazılır.</p>';
     if (kulupForm) h += '<h3 style="margin-bottom:4px">Kulüp üyeleri ve görevleri</h3><div class="btns satir-dug"><select id="evKSb">' + (subeler().length ? subeler() : tumSubeler('')).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select><button class="btn x" type="button" id="evKLis">Şubeden öğrenci ekle</button></div><div id="evKL"></div><div id="evKU"></div>';
     else if (kulup) h += '<p class="mut">Kulüp üyeleri: <b>' + st.uyeler.length + '</b> öğrenci (Yönetmelik evrakında seçilen liste).' + (st.uyeler.length ? '' : ' <span class="bad">Önce bu kulübün Yönetmelik evrakını oluşturup üyeleri seç.</span>') + '</p>';
     h += '<datalist id="evSb2">' + subeler().map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>';
 
-    function hedefCiz() {
-      var d = $('evHed'); if (!d) return;
-      d.innerHTML = st.hedefler.length ? '<table class="t2"><tbody>' + st.hedefler.map(function (x, i) {
-        return x.baslik ? '<tr><td colspan="2" style="text-align:left;background:#f1f5f9"><b>' + esc(x.metin) + '</b></td></tr>' :
-          '<tr><td style="white-space:nowrap"><select data-hd="' + i + '">' + DURUM.map(function (dd, k) { return '<option value="' + k + '"' + (k === x.durum ? ' selected' : '') + '>' + dd + '</option>'; }).join('') + '</select></td><td style="text-align:left;font-size:13px">' + esc(F.cerceve && F.cerceve.anaMetin ? F.cerceve.anaMetin(x.metin) : x.metin) + '</td></tr>'; // FAZ 13: ekranda alt maddeler yok
-      }).join('') + '</tbody></table>' : '<p class="bad">Bu dönem için çerçevede kazanım yok.</p>';
-    }
     function hedefKur() {
-      if (!$('evHed')) return; var dur = eski.durum || {};
-      st.hedefler = T.hedefler(st.haftalar, +$('evDon').value).map(function (x) { var k = hedefAnahtar(x); return Object.assign({ durum: x.baslik ? 0 : (dur[k] != null ? dur[k] : 1) }, x); });
-      hedefCiz();
+      if (var_('bepRapor')) st.hedefler = T.hedefler(st.haftalar, +donem).map(function (x) { return Object.assign({ durum: x.baslik ? 0 : 1 }, x); });
     }
     async function yukle() {
+      var no = st.no = (st.no || 0) + 1; /* şube hızlı değişirse geç gelen eski sınıfın çerçevesi yazılmaz */
       st.haftalar = []; st.hata = ''; var d = $('evCerD'); d.className = 'mut'; d.textContent = 'Çerçeve okunuyor...';
-      try { st.haftalar = await cerceveHaftalar($('evCer').value, $('evSev').value); var n = st.haftalar.filter(function (w) { return !w.tatil; }).length; d.textContent = 'Çerçeve: ' + n + ' hafta, ' + (st.haftalar.length - n) + ' tatil satırı.'; }
-      catch (e) { st.hata = e.message; d.className = 'bad'; d.textContent = e.message; }
+      try { var hL = await cerceveHaftalar($('evCer').value, $('evSev').value); if (no !== st.no) return; st.haftalar = hL; var n = st.haftalar.filter(function (w) { return !w.tatil; }).length; d.textContent = 'Çerçeve: ' + n + ' hafta, ' + (st.haftalar.length - n) + ' tatil satırı.'; }
+      catch (e) { if (no !== st.no) return; st.hata = e.message; d.className = 'bad'; d.textContent = e.message; }
       hedefKur(); if (ayar.haftaGeldi && st.haftalar.length) ayar.haftaGeldi(st.haftalar);
     }
     // Otomatik modda çerçeve: öğretmenin branşı (8. sınıf Sosyal → İnkılap Tarihi çerçevesi varsa o)
@@ -613,21 +603,16 @@
     function baslat(formSinif) {
       if (hafta) {
         var sev = ayar.seviye || E.evrakSinif(s) || (bepSec && bepSec.sinif.charAt(0)) || (/^[5-8]/.exec(formSinif || '') || [])[0] || eski.sev || '5'; $('evSev').value = sev;
-        F.depo.liste('cerceve/').then(function (ks) {
+        st.bas = F.depo.liste('cerceve/').then(function (ks) {
           var vars = (BEN && F.dersBul(BEN.ders)) || S.dersId || 'fen', ids = cerIds = ks.map(function (k) { return k.split('/')[1]; });
           if (!ids.length) { $('evCer').innerHTML = '<option value="' + esc(vars) + '">(çerçeve yok)</option>'; } else
             $('evCer').innerHTML = ids.map(function (id) { var dd = F.DERSLER.filter(function (x) { return x.id === id; })[0]; return '<option value="' + esc(id) + '">' + esc(dd ? dd.ad : id) + '</option>'; }).join('');
-          if (ayar.oto) otoCer(); else $('evCer').value = ids.indexOf(eski.cer) >= 0 ? eski.cer : (ids.indexOf(vars) >= 0 ? vars : (ids[0] || vars));
-          yukle();
-        }).catch(function (e) { $('evCerD').className = 'bad'; $('evCerD').textContent = e.message; });
-        $('evCer').onchange = yukle; $('evSev').onchange = function () { if (ayar.oto) otoCer(); yukle(); };
-        if ($('evDon')) { $('evDon').value = ayar.donem || eski.don || '1'; $('evDon').onchange = hedefKur; }
+          if (cerOto) otoCer(); else $('evCer').value = ids.indexOf(eski.cer) >= 0 ? eski.cer : (ids.indexOf(vars) >= 0 ? vars : (ids[0] || vars));
+          return yukle();
+        }).catch(function (e) { st.hata = e.message; if (!$('evCerD')) return; $('evCerD').className = 'bad'; $('evCerD').textContent = e.message; });
+        $('evCer').onchange = yukle; $('evSev').onchange = function () { if (cerOto) otoCer(); st.bas = yukle(); };
         if ($('evKap')) { var formAy = !!app.querySelector('[data-k="AY"]'); if (!formAy) $('evKap').querySelector('[value=form]').remove(); $('evKap').value = ayar.kapsam || (eski.kap && $('evKap').querySelector('[value="' + eski.kap + '"]') ? eski.kap : (formAy ? 'form' : '1')); }
-        var si = app.querySelector('[data-k="SINIF"]'); if (si) si.addEventListener('change', function () { var m = /^[5-8]/.exec(si.value); if (m && m[0] !== $('evSev').value) { $('evSev').value = m[0]; if (ayar.oto) otoCer(); yukle(); } });
-      }
-      if ($('evHed')) {
-        $('evHed').onchange = function (e) { var i = e.target.getAttribute('data-hd'); if (i != null) st.hedefler[+i].durum = +e.target.value; };
-        $('evTab').querySelectorAll('[data-hep]').forEach(function (b) { b.onclick = function () { var k = +b.getAttribute('data-hep'); st.hedefler.forEach(function (x) { if (!x.baslik) x.durum = k; }); hedefCiz(); }; });
+        var si = app.querySelector('[data-k="SINIF"]'); if (si) si.addEventListener('change', function () { var m = /^[5-8]/.exec(si.value); if (m && m[0] !== $('evSev').value) { $('evSev').value = m[0]; if (cerOto) otoCer(); st.bas = yukle(); } });
       }
       if (bepKutu) bepBaslat();
       if (kulupForm) {
@@ -649,10 +634,9 @@
           if (!T.sec(st.haftalar, v.kapsam).length) return { hata: 'Çerçevede seçilen ' + (v.kapsam.ay || 'dönem') + ' için hafta yok.' };
         }
       }
-      if ($('evHed')) {
-        kay.don = $('evDon').value; kay.durum = {}; st.hedefler.forEach(function (x) { if (!x.baslik) kay.durum[hedefAnahtar(x)] = x.durum; });
+      if (var_('bepRapor')) {
         var hd = st.hedefler.filter(function (x) { return x.baslik || x.durum; }); hd = hd.filter(function (x, i) { return !x.baslik || (hd[i + 1] && !hd[i + 1].baslik); });
-        if (!hd.length) return { hata: 'BEP gelişim alanlarından en az birini işaretle.' };
+        if (!hd.length) return { hata: 'Çerçevede ' + v.sinif + '. sınıf ' + donem + '. dönem için kazanım bulunamadı.' };
         v.bep = { hedefler: hd };
       }
       if (bepOg) {
@@ -674,7 +658,14 @@
       }
       return { veri: v, kayit: kay };
     }
-    return { html: h, baslat: baslat, veri: veri, uyeler: function () { return st.uyeler; } };
+    /* gizli panel: kaydetmeden önce formdaki şubenin sınıfı ve çerçevesi okunmuş olsun */
+    async function hazir() {
+      try { await st.bas; } catch (e) {}
+      var si = app.querySelector('[data-k="SINIF"]'), g = si ? (/^[5-8]/.exec(si.value) || [])[0] : '';
+      if (g && $('evSev') && $('evSev').value !== g) { $('evSev').value = g; if (cerOto) otoCer(); st.bas = yukle(); }
+      try { await st.bas; } catch (e) {}
+    }
+    return { html: h, gizli: gizli, hazir: hazir, baslat: baslat, veri: veri, uyeler: function () { return st.uyeler; } };
   }
 
   /* ---------- doldur ---------- */
@@ -871,11 +862,11 @@
     var bilgiP = bilgilerHtml() + (notTablo ? notPaneli() : '') + '</div>';
     var ADIM = [];
     if (katP) { ADIM.push(['Katılımcılar', kulupP + katP]); ADIM.push(['Bilgiler', bilgiP]); } else ADIM.push(['Bilgiler', kulupP + bilgiP]);
-    if (TP) ADIM.push([aid === 'kulup' ? 'Üyeler' : aid === 'bep' ? 'Gelişim alanları' : 'Tablolar', TP.html]);
+    if (TP && !TP.gizli) ADIM.push([aid === 'kulup' ? 'Üyeler' : 'Tablolar', TP.html]);
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak/' + aid + '">← ' + esc(A.ad) + '</a></div><h1>' + esc(belgeBaslik(aid, s, seviye, klp)) + '</h1>' + (yonetici() ? '<p class="mut sablon-ad">Şablon: ' + esc(s.ad) + '</p>' : '') +
       (inc.isaretler.length || TP ? '' : '<div class="note">Bu taslakta işaret yok; olduğu gibi iner.</div>') +
       '<ol class="adim-yolu" id="evYol"></ol>' +
-      ADIM.map(function (x, i) { return '<section class="adim" data-i="' + i + '" data-ad="' + esc(x[0]) + '">' + x[1] + '</section>'; }).join('') +
+      ADIM.map(function (x, i) { return '<section class="adim" data-i="' + i + '" data-ad="' + esc(x[0]) + '">' + x[1] + '</section>'; }).join('') + (TP && TP.gizli ? '<div hidden>' + TP.html + '</div>' : '') +
       '<div class="panel adim-alt" id="evAlt"><div class="btns" style="margin-top:0"><button class="btn x" type="button" id="evGeri">← Geri</button><button class="btn o" type="button" id="evIleri">İleri →</button>' + kdDugme('evIndir') + '</div><div id="evSon"></div></div>' + belgelerimHtml();
     // adım geçişleri: boş kalan adım (ör. içinde ayar olmayan tablo paneli) atlanır
     var adimNo = 0;
@@ -1019,6 +1010,7 @@
       if ($('evKat')) H.ortak[katKey] = $('evKat').value; if ($('evYaz')) kayit.__yazman = $('evYaz').value; if (form.MUDUR_YRD) kayit.__yrd = form.MUDUR_YRD;
       var perf2 = $('evPerf') && $('evPerf').value === '2'; if ($('evPerf')) kayit.__perf = +$('evPerf').value;
       if (perf2) delete form.PERFORMANS_3;
+      if (TP && TP.gizli) { d.className = 'mut'; d.textContent = 'Hazırlanıyor...'; await TP.hazir(); }
       var tv = TP ? TP.veri(form) : null; if (tv && tv.kayit) kayit.__tablo = tv.kayit;
       H.sablon[id] = kayit; hafizaYaz(H);
       if (tv && tv.hata) { d.className = 'bad'; d.textContent = tv.hata + ' (dosya indirilmedi)'; return; }
