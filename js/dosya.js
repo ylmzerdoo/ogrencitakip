@@ -136,22 +136,35 @@
   var BANT_SIRA = ['İş takvimi', 'Yıllık planlar', 'BEP', 'Zümre', 'ŞÖK', 'Sınıf rehberlik', 'Kulüp', 'DYK', 'Sınav raporları (EBA)', 'Ölçekler', 'Günlük planlar', 'Nöbet listeleri', 'Dilekçe ve raporlar', 'Diğer'];
   function bant(k) { var y = yeriBul(k); return BANT[y.bolum + '/' + y.dilim] || 'Diğer'; }
 
-  /* 1. dönem başında idareye verilenler: yalnız bu altı madde, bu sırayla (kullanıcının listesi) */
-  var D1B = [['idari/takvim', 'İş takvimi'], ['idari/yillik', 'Yıllık planlar'], ['kulup/yonetmelik', 'Kulüp yönetmeliği'], ['idari/sok', 'Sınıf ŞÖK'], ['idari/zumre', 'Zümre tutanağı'], ['idari/ilzumre', 'İlçe zümre tutanağı']];
-  function d1bNo(k) { var y = yeriBul(k), t = y.bolum + '/' + y.dilim, n = -1; D1B.forEach(function (x, i) { if (x[0] === t) n = i; }); return n; }
+  /* İdareye verilen belgeler: kullanıcının dönem listeleri. Yalnız bu maddeler, bu sırayla. [yer, başlık, ek koşul] */
+  function belgeAdi(k) { return kucuk((k.ad || '') + ' ' + (k.sablonAd || '')); }
+  function ocak(k) { return aySira(k.ad) === 4; }
+  function planDegil(k) { return !/plan/.test(belgeAdi(k)); }
+  var IDARI = {
+    d1b: [['idari/takvim', 'İş takvimi'], ['idari/yillik', 'Yıllık planlar'], ['kulup/yonetmelik', 'Kulüp yönetmeliği'], ['idari/sok', 'Sınıf ŞÖK'], ['idari/zumre', 'Zümre tutanağı'], ['idari/ilzumre', 'İlçe zümre tutanağı']],
+    d1s: [['kulup/aylik', 'Kulüp Ocak aylık raporu', ocak], ['kulup/rapor', 'Kulüp dönem sonu faaliyet raporu'], ['idari/proje', 'Ders içi etkinlik / proje ölçekleri'], ['rehber/aylik', 'Sınıf Ocak aylık faaliyet raporu', ocak],
+      ['rehber/donem', 'Sınıf dönem sonu raporu'], ['idari/bep', 'BEP değerlendirme raporları', planDegil], ['idari/dyk', 'DYK dönem sonu raporları', function (k) { return planDegil(k) && !/aylık|aylik/.test(belgeAdi(k)); }]]
+  };
+  function maddeNo(k, did) { var y = yeriBul(k), t = y.bolum + '/' + y.dilim, n = -1; IDARI[did].forEach(function (x, i) { if (x[0] === t && (!x[2] || x[2](k))) n = i; }); return n; }
   /* Eski şablon formundan kalan zümre/ŞÖK belgeleri: yeni kartlar bunları göstermiyor, İdari ve Öğretmen Dosyası'nda da görünmez;
      Evrak > Zümre / ŞÖK sayfasındaki "Eski belgeler" bölümünde durur, oradan silinir. */
   function eskiToplanti(k) { return k.tur === 'uretilen' && (k.aile === 'zumre' || k.aile === 'sok') && !/^(1\. Dönem Başı|2\. Dönem Başı|Sene Sonu) (Zümre|ŞÖK) Toplantısı/.test(String(k.sablonAd || '')); }
-  /* İdari İşlemler'in dönem listesine girer mi? Mevzuat dönem dışı; günlük planlar idareye verilmez. İş takvimi her zaman 1. dönem başında. */
-  function donemde(k, did) {
-    var y = yeriBul(k), t = y.bolum + '/' + y.dilim, dn = t === 'idari/takvim' ? 'd1b' : k.donem || (t === 'idari/ilzumre' ? 'd1b' : '');
-    if (dn !== did || k.bolum === 'mevzuat' || k.aile === 'gunluk' || y.dilim === 'gunluk' || eskiToplanti(k)) return false;
-    return did !== 'd1b' || d1bNo(k) >= 0;
+  /* Belgenin İdari İşlemler'deki dönemi. İş takvimi her zaman 1. dönem başı; ölçeklerin dönemi indirildiği tarihten gelir, dönem sonunda verilir. */
+  function idariDonemi(k, t) {
+    if (t === 'idari/takvim') return 'd1b';
+    if (t === 'idari/proje') return k.donem === 'd1b' ? 'd1s' : k.donem === 'd2b' ? 'd2s' : k.donem;
+    return k.donem || (t === 'idari/ilzumre' ? 'd1b' : '');
   }
-  // İdari İşlemler: bir dönemin belgeleri bantlara göre (1. dönem başı: numaralı altı madde, boş olanlar da)
+  /* İdari İşlemler'in dönem listesine girer mi? Mevzuat dönem dışı; günlük planlar idareye verilmez. */
+  function donemde(k, did) {
+    var y = yeriBul(k);
+    if (idariDonemi(k, y.bolum + '/' + y.dilim) !== did || k.bolum === 'mevzuat' || k.aile === 'gunluk' || y.dilim === 'gunluk' || eskiToplanti(k)) return false;
+    return !IDARI[did] || maddeNo(k, did) >= 0;
+  }
+  // İdari İşlemler: bir dönemin belgeleri (IDARI listesi olan dönemde numaralı maddeler, tum: boş olanlar da; diğerlerinde bantlar)
   function donemListesi(kayitlar, did, tum) {
     var L = kayitlar.filter(function (k) { return donemde(k, did); });
-    if (did === 'd1b') return D1B.map(function (x, i) { return { bant: x[1], no: i + 1, kayitlar: sirala(L.filter(function (k) { return d1bNo(k) === i; })) }; }).filter(function (g) { return tum || g.kayitlar.length; });
+    if (IDARI[did]) return IDARI[did].map(function (x, i) { return { bant: x[1], no: i + 1, kayitlar: sirala(L.filter(function (k) { return maddeNo(k, did) === i; })) }; }).filter(function (g) { return tum || g.kayitlar.length; });
     var g = {}; L.forEach(function (k) { var b = bant(k); (g[b] = g[b] || []).push(k); });
     return BANT_SIRA.filter(function (b) { return g[b]; }).map(function (b) { return { bant: b, kayitlar: sirala(g[b]) }; });
   }
