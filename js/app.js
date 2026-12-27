@@ -225,13 +225,14 @@
       '<li>E-Okul → İlkokul-Ortaokul Kurum İşlemleri → Not İşlemleri → <b>Hızlı Ders Notu Girişi</b>. Sınıf ve dersi seç, tik işaretlerini kaldırıp <b>Listele</b>.</li>' +
       '<li>Tabloyu <b>ilk öğrencinin okul numarasından son öğrencinin satırının sonuna kadar</b> seçip kopyala (Ctrl+C).</li>' +
       '<li>Aşağıdaki turuncu kutuya tıkla ve yapıştır (Ctrl+V).</li></ol>' +
+      (BEN ? '<label style="max-width:220px;display:block;margin-bottom:10px">Dönem <select id="eokD"><option value="1"' + (eokDonem() === 1 ? ' selected' : '') + '>1. dönem notları</option><option value="2"' + (eokDonem() === 2 ? ' selected' : '') + '>2. dönem notları</option></select></label>' : '') +
       '<div class="paste" id="paste" contenteditable="true" spellcheck="false">Buraya yapıştır…</div>' +
       '<div id="durum" class="mut" style="margin-top:6px"></div>' +
       '<div class="btns"><button class="btn r" id="temizle">Listeyi temizle</button></div></div>' +
       '<div class="panel"><h2 style="margin-top:0">Öğrenciler ve notlar <span class="mut" id="say"></span></h2>' +
       '<div class="note">Yapıştırma yanlış okunduysa notları buradan elle düzeltebilirsin. Boş bırakılan not için ölçekte satır boş çıkar.</div>' +
       '<div class="scroll"><table class="t" id="tab"></table></div></div>';
-    var box = document.getElementById('paste');
+    var box = document.getElementById('paste'), ed = document.getElementById('eokD'); if (ed) ed.onchange = function () { EOK_D = +ed.value; };
     box.onfocus = function () { if (box.textContent === 'Buraya yapıştır…') box.textContent = ''; };
     box.onpaste = function (e) {
       e.preventDefault();
@@ -241,11 +242,18 @@
       var list = F.paste.ogrenciler(grid, prof()), d = document.getElementById('durum');
       if (!list.length) { d.className = 'bad'; d.textContent = 'Öğrenci satırı bulunamadı. Okul numarası ve ad soyad sütunlarını da seçtiğinden emin ol.'; return; }
       if (S.ogrenciler.length && !confirm('Listede ' + S.ogrenciler.length + ' öğrenci var. Yenisiyle değiştirilsin mi?')) return;
-      S.ogrenciler = list; save(); box.textContent = 'Buraya yapıştır…';
+      S.ogrenciler = list; S.eok = BEN && S.bilgi.sinif ? { ben: BEN.id, yil: BEN.yil || S.bilgi.yil || '', sube: S.bilgi.sinif, ders: S.dersId, dersAd: S.bilgi.ders, donem: eokDonem() } : null; save(); yaziliSay(0); box.textContent = 'Buraya yapıştır…';
       d.className = 'ok'; d.textContent = list.length + ' öğrenci aktarıldı. Notları aşağıda kontrol et.'; tablo();
     };
-    document.getElementById('temizle').onclick = function () { if (confirm('Tüm öğrenci listesi silinsin mi?')) { S.ogrenciler = []; save(); tablo(); } };
+    document.getElementById('temizle').onclick = function () { if (confirm('Tüm öğrenci listesi silinsin mi?')) { S.ogrenciler = []; S.eok = null; save(); tablo(); } };
     tablo();
+  }
+  /* Yazılı teslim tutanağı için: yapıştırılan (ve sonra elle düzeltilen) notlardan şube + dönem başına 1. ve 2. sınav kâğıdı sayısı */
+  var EOK_D = 0, EOK_Z = null;
+  function eokDonem() { var ay = new Date().getMonth(); return EOK_D || (ay >= 1 && ay <= 7 ? 2 : 1); }
+  function yaziliSay(ms) {
+    var m = S.eok, L = S.ogrenciler; if (!m || !BEN || m.ben !== BEN.id || !F.yilSonu || !prof().alanlar.some(function (x) { return x.id === 's1'; })) return;
+    clearTimeout(EOK_Z); EOK_Z = setTimeout(function () { F.yilSonu.sayimYaz(m.ben, m, L).catch(function () {}); }, ms);
   }
   function tablo() {
     var p = prof(), t = document.getElementById('tab'); if (!t) return;
@@ -260,9 +268,9 @@
       var tr = e.target.closest('tr'); if (!tr) return; var o = S.ogrenciler[+tr.getAttribute('data-i')]; if (!o) return;
       if (e.target.hasAttribute('data-k')) o[e.target.getAttribute('data-k')] = e.target.value;
       else if (e.target.hasAttribute('data-f')) { var n = F.notaCevir(e.target.value); o.v[e.target.getAttribute('data-f')] = n; }
-      save();
+      save(); yaziliSay(800);
     };
-    t.onclick = function (e) { var b = e.target.closest('[data-del]'); if (!b) return; S.ogrenciler.splice(+b.closest('tr').getAttribute('data-i'), 1); save(); tablo(); };
+    t.onclick = function (e) { var b = e.target.closest('[data-del]'); if (!b) return; S.ogrenciler.splice(+b.closest('tr').getAttribute('data-i'), 1); save(); yaziliSay(800); tablo(); };
   }
 
   /* ---------- Ölçekler ---------- */

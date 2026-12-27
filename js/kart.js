@@ -48,7 +48,7 @@
   };
   // başlık (küçük harf) → ikon; özelden genele, ilk eşleşen kazanır
   var KURAL = [
-    [/belirli gün/, 'bayrak'], [/değerler/, 'kalp'], [/okullar|öğretmenler/, 'okul'], [/branşlar/, 'katman'], [/yıllık plan/, 'takvim'], [/günlük plan/, 'gun'],
+    [/ders kesim/, 'rapor'], [/yazılı teslim/, 'tablo'], [/yaz tatili/, 'gun'], [/yıl sonu evrak/, 'canta'], [/belirli gün/, 'bayrak'], [/değerler/, 'kalp'], [/okullar|öğretmenler/, 'okul'], [/branşlar/, 'katman'], [/yıllık plan/, 'takvim'], [/günlük plan/, 'gun'],
     [/ders içi katılım|proje ölçe/, 'olcek'], [/idari/, 'canta'], [/öğretmen dosyası/, 'klasor'], [/bilgilerim/, 'kisi'],
     [/rehberlik/, 'pusula'], [/zümre/, 'grup'], [/kulüp/, 'yildiz'], [/^bep\b|\bbep\b/, 'yapboz'], [/^dyk\b|destekleme/, 'kitapArti'],
     [/nöbet/, 'saat'], [/şök|öğretmenler kurulu/, 'grup'], [/oturma/, 'oturma'], [/seçim|tutanak/, 'secim'],

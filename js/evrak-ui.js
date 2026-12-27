@@ -138,6 +138,7 @@
     if (a === 'oturma') return oturma();
     if (a === 'secim') return secim();
     if (a === 'belirli' && F.belirliGun && F.toplanti) return F.belirliGun.render(el, ctx, args.slice(1), { subeler: subeler, ogrenciler: ogrenciler });
+    if (a === 'yilsonu' && F.yilSonu && F.toplanti) return F.yilSonu.render(el, ctx, args.slice(1), { subeler: subeler, geri: evrakGeri });
     if (a === 'degerler' && F.degerler && F.toplanti) return F.degerler.render(el, ctx, args.slice(1), { subeler: subeler, ayHaftalari: function (ay) { return ayHaftalari((subeler()[0] || ''), ay); } });
     if ((a === 'idari' || a === 'dosya' || a === 'eba') && F.dosyaUI) return F.dosyaUI.render(el, ctx, args);
     // FAZ 7: yıllık plan, BEP planı ve DYK yıllık planı şablonsuz (çerçeveden koddan)
@@ -177,7 +178,7 @@
       '<a class="tile buyuk k2" href="#/notlar">Ders İçi Katılım ve Proje Ölçekleri<small>E-okul notlarını yapıştır, ölçekleri indir</small></a>' : '';
     return yil + ek + A.map(function (a) {
       return '<a class="tile buyuk ' + KRENK[a.id] + '" href="#/evrak/' + a.id + '">' + esc(a.ad) + '<small>' + esc(KACIK[a.id] || a.aciklama) + '</small></a>';
-    }).join('') + (F.belirliGun ? '<a class="tile buyuk k5" href="#/evrak/belirli">Belirli Gün ve Haftalar</a>' : '') + (F.degerler ? '<a class="tile buyuk k4" href="#/evrak/degerler">Değerler Eğitimi</a>' : ''); // EBA sınav raporu yüklemesi İdari İşlemler sayfasında
+    }).join('') + (F.belirliGun ? '<a class="tile buyuk k5" href="#/evrak/belirli">Belirli Gün ve Haftalar</a>' : '') + (F.degerler ? '<a class="tile buyuk k4" href="#/evrak/degerler">Değerler Eğitimi</a>' : '') + (F.yilSonu ? '<a class="tile buyuk k6" href="#/evrak/yilsonu">Yıl Sonu Evrakları</a>' : ''); // EBA sınav raporu yüklemesi İdari İşlemler sayfasında
   }
   // "Oluşturulan Belgelerim" paneli (Öğretmen Dosyası'ndaki kayıtlardan bu karta ait olanlar)
   // 3: genel "Oluşturulan Belgelerim" yok; formun sayfasında yalnız o karta ait belgeler (başlıksız, kartın parçası)
