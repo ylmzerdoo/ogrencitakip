@@ -268,11 +268,11 @@
   /* günlük planlar: sınıf seçilir, yalnız o sınıfın planları listelenir (sınıfı belli olmayan yükleme her seçimde görünür) */
   var gunlukSec = '';
   function planSinif(k) { var m = /^\s*(\d)/.exec(k.sinif || '') || /(\d)\s*\.?\s*s[ıi]n[ıi]f/i.exec(k.ad || k.dosyaAdi || ''); return m ? m[1] : ''; }
-  function gunlukSuz(L) { return L.filter(function (k) { var s = planSinif(k); return !s || s === gunlukSec; }); }
+  function gunlukSuz(L) { return !gunlukSec ? [] : L.filter(function (k) { var s = planSinif(k); return !s || s === gunlukSec; }); }
   function gunlukHtml(L) {
     var S_ = L.map(planSinif).filter(function (s, i, a) { return s && a.indexOf(s) === i; }).sort(); if (!S_.length) return tablo(L);
-    if (S_.indexOf(gunlukSec) < 0) gunlukSec = S_[0];
-    return '<label style="max-width:220px">Sınıf<select id="dGs">' + S_.map(function (s) { return '<option value="' + s + '"' + (s === gunlukSec ? ' selected' : '') + '>' + s + '. Sınıf</option>'; }).join('') + '</select></label><div id="dGl">' + tablo(gunlukSuz(L)) + '</div>';
+    gunlukSec = ''; /* liste ancak sınıf seçilince açılır */
+    return '<label style="max-width:220px">Sınıf<select id="dGs"><option value="">Sınıf seç</option>' + S_.map(function (s) { return '<option value="' + s + '">' + s + '. Sınıf</option>'; }).join('') + '</select></label><div id="dGl" style="margin-top:10px"></div>';
   }
   async function bolumEkrani(bid) {
     var b = D.bolum(bid); if (!b) { location.hash = '#/evrak/dosya'; return; }
@@ -298,7 +298,7 @@
       var o = e.target.closest && e.target.closest('[data-olustur]'); if (o) { e.preventDefault(); e.stopPropagation(); return sinifListesiOlustur(o.getAttribute('data-olustur'), o, function () { bolumEkrani(bid); }); }
       var t = e.target.closest && e.target.closest('[data-git]'); if (!t) return; e.preventDefault(); var p = $('dM_' + t.getAttribute('data-git')); if (p) p.scrollIntoView({ behavior: 'smooth' });
     }, true);
-    if ($('dGs')) $('dGs').onchange = function () { gunlukSec = this.value; $('dGl').innerHTML = tablo(gunlukSuz(G.filter(function (g) { return g.dilim.id === 'gunluk'; })[0].kayitlar)); };
+    if ($('dGs')) $('dGs').onchange = function () { gunlukSec = this.value; $('dGl').innerHTML = gunlukSec ? tablo(gunlukSuz(G.filter(function (g) { return g.dilim.id === 'gunluk'; })[0].kayitlar)) : ''; };
     baglaTablo($('dL'), L, function () { bolumEkrani(bid); });
   }
   function oku(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsArrayBuffer(f); }); }
