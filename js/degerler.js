@@ -175,7 +175,10 @@
     var q0 = sessionStorage.getItem('fen_deger_ara') || '';
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak">← Evrak</a></div><h1>Değerler Eğitimi</h1>' +
       (buAy ? '<a class="deger-buay" href="#/evrak/degerler/' + buAy.id + '"><span class="dg-et">' + esc(AYLAR[ay - 1]) + ' ayının değeri</span><b>' + esc(buAy.ad) + '</b><span class="dg-t">' + esc(buAy.t) + '</span></a>' : '') +
+      '<details class="panel" id="dgBel" hidden><summary><b>Oluşturduğum belgeler</b></summary><div id="evBel" style="margin-top:10px"></div></details>' +
       '<div class="bg-ara"><input id="dgAra" type="search" placeholder="Değer ara… (' + liste().length + ' değer)" autocomplete="off" value="' + esc(q0) + '"></div><div id="dgL"></div>';
+    /* bütün değerlerin kayıtlı belgeleri; yoksa bölüm gizli */
+    if (F.belgeler && F.belgeler.kutu) { var kutuEl = $('dgBel'); F.belgeler.kutu($('evBel'), function (x) { return x.aile === 'deger'; }, '').then(function (n) { kutuEl.hidden = !n; }); }
     function ciz() {
       var q = $('dgAra').value.trim(); sessionStorage.setItem('fen_deger_ara', q);
       var L = q ? ara(q) : liste(), T0 = takvimDuz(hafiza().takvim);

@@ -155,7 +155,7 @@
     if (!ops.sessiz) el.innerHTML = '<p class="mut">Yükleniyor...</p>';
     var L = []; try { L = (await belgeler.liste()).filter(function (k) { return (ops.ebaDa ? (k.tur === 'uretilen' || k.tur === 'eba') : k.tur === 'uretilen') && filtre(k); }); } catch (e) { el.innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; return; }
     if (tok !== el._kutuTok) return L.length; /* bu arada başka sınıf seçildi */
-    L = D.sirala(L);
+    L = D.sirala(L); if (ops.sira) L = L.map(function (k, i) { return [ops.sira(k), i, k]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
     el.innerHTML = L.length ? tablo(L, ops) : (bosYazi === '' ? '' : '<p class="mut bl-bos">' + esc(bosYazi || 'Henüz belge yok.') + '</p>');
     baglaTablo(el, L, function () { belgeler.kutu(el, filtre, bosYazi, Object.assign({}, ops, { sessiz: true })); });
     return L.length;

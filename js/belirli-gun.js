@@ -346,7 +346,9 @@
     if (!/^\d{1,2}$/.test(sAy)) sAy = '';
     app.innerHTML = '<div class="btns no-print"><a class="btn x" href="#/evrak">← Evrak</a></div><h1>Belirli Gün ve Haftalar</h1>' +
       '<div class="bg-ara"><input id="bgAra" type="search" placeholder="Gün ya da hafta ara…" autocomplete="off" value="' + esc(sAra) + '"></div>' +
-      '<div class="bg-aylar" id="bgAylar"><button type="button" data-ay="">Yaklaşanlar</button>' + YIL_SIRA.map(function (a) { return '<button type="button" data-ay="' + a + '">' + (a ? AYLAR[a - 1] : 'Diğer') + '</button>'; }).join('') + '</div><div id="bgL"></div>';
+      '<div class="bg-aylar" id="bgAylar"><button type="button" data-ay="">Yaklaşanlar</button>' + YIL_SIRA.map(function (a) { return '<button type="button" data-ay="' + a + '">' + (a ? AYLAR[a - 1] : 'Diğer') + '</button>'; }).join('') + '</div><div id="bgL"></div><section class="panel bkart-sayfa" id="bgBel" style="margin-top:18px" hidden><h2 style="margin-top:0">Oluşturduğum belgeler</h2><div id="evBel"></div></section>';
+    /* bütün günlerin kayıtlı belgeleri, çizelge sırasıyla; yoksa bölüm gizli */
+    if (F.belgeler && F.belgeler.kutu) { var kutuEl = $('bgBel'); F.belgeler.kutu($('evBel'), function (x) { return x.aile === 'belirli'; }, '', { sira: function (x) { var no = +String(x.sablonAd || '').replace('belirli-', ''), i = LISTE.map(function (g) { return g.no; }).indexOf(no); return i < 0 ? 999 : i; } }).then(function (n) { kutuEl.hidden = !n; }); }
     function satir(x) {
       var r = rozet(x);
       return '<li><a href="#/evrak/belirli/' + x.no + '"><span class="bg-ad">' + esc(x.ad) + '</span><span class="bg-tarih">' + esc(x.tarih) + '</span>' +
